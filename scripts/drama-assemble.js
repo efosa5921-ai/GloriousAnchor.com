@@ -8,7 +8,7 @@
  * line over it in the narrator's voice (edge-tts, en-NG-AbeoNeural). A narrated shot whose actors also speak plays the
  * narration first over its opening frame, then the clip with its own sound; a narrated shot without dialogue keeps
  * the clip moving under the narrator with its sound lowered, holding the last frame if the narration runs longer.
- * A title card opens the film and an end card closes it. Writes <out>/<slug>.mp4, <slug>.png and <slug>.youtube.txt.
+ * The film's poster (<out>/<slug>-poster.jpg), if present, is its first frame; then a title card opens the film and an end card closes it. Writes <out>/<slug>.mp4, <slug>.png and <slug>.youtube.txt.
  *
  * Needs ffmpeg, Chromium via Playwright and `pip install edge-tts`.
  */
@@ -136,6 +136,10 @@ async function main() {
   const dawn = path.join(CLIPS, '01-theatre-dawn.mp4');
   let bgUrl = null;
   if (existsSync(dawn)) { await run('ffmpeg', [...FF, '-ss', '2', '-i', dawn, '-frames:v', '1', '-q:v', '3', titleBg]); bgUrl = `data:image/jpeg;base64,${(await readFile(titleBg)).toString('base64')}`; }
+  // The poster first, when there is one (<out>/<slug>-poster.jpg, 1920x1080): chat apps and paused players show a
+  // video's first frame as its picture, so the film opens on its own thumbnail for two and a half seconds.
+  const poster = path.join(OUT, `${slug}-poster.jpg`);
+  if (existsSync(poster)) { const posterSeg = path.join(work, 'seg-00000.mp4'); await cardSegment(poster, 2.5, posterSeg, { fadeIn: false }); segments.push(posterSeg); total += 2.5; }
   // Opening card, at full brightness from the first frame: many apps show a video's first frame as its thumbnail.
   const prodPng = path.join(work, 'production.png');
   await page.setContent(productionHtml(bgUrl), { waitUntil: 'load' });

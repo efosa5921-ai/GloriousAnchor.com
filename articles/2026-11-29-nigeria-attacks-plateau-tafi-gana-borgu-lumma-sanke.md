@@ -7,17 +7,17 @@ draft: true
 summary: "Gunmen killed at least 17 in Tafi-Gana, Plateau, and burned Lumma-Sanke in Niger State. What happened, who died, and what a viral post got wrong."
 image: images/nigeria-attacks-plateau-borgu-november-2026.jpg
 categories: news
-keywords: Nigeria attacks November 2026, Tafi-Gana attack Plateau, Bassa Plateau killings, Lumma-Sanke Borgu attack, Wawa Gada Oli reprisal killings, Christians killed in Nigeria, Christian towns burned in Nigeria, Alex Jones Nigeria post, Irigwe attack Jebbu Miango, Ephesians 4:25 speak truth
+keywords: Nigeria attacks November 2026, Tafi-Gana attack Plateau, Bassa Plateau killings, Lumma-Sanke Borgu attack, Wawa Gada Oli reprisal killings, Christians killed in Nigeria, Christian towns burned in Nigeria, viral post Nigeria Christians, Irigwe attack Jebbu Miango, Ephesians 4:25 speak truth
 about: Plateau State|https://en.wikipedia.org/wiki/Plateau_State, Niger State|https://en.wikipedia.org/wiki/Niger_State, Borgu|https://en.wikipedia.org/wiki/Borgu,_Nigeria
 ---
 
 > *Wherefore putting away lying, speak every man truth with his neighbour: for we are members one of another.* (Ephesians 4:25)
 
-On Saturday 28 November the American broadcaster Alex Jones told his 4.4 million followers on X: "Christian towns in Nigeria were burned to the ground yesterday and there was zero coverage of it in the Western Media. Meanwhile, Muslims are marching in every major Western capital demanding islamic law." Two videos went with it. Within a day the post had been seen more than 126,000 times.
+On Saturday 28 November a post on X declared: "Christian towns in Nigeria were burned to the ground yesterday and there was zero coverage of it in the Western Media. Meanwhile, Muslims are marching in every major Western capital demanding islamic law." Two videos went with it. Within a day it had been seen more than 126,000 times, and it is still being passed around.
 
 Christians were killed in Nigeria that week, and a village was burned. But they were not the same event, they were not in the same state, and the post gets wrong almost every particular that can be checked. This is what the reports say happened, set out so that it can be prayed over and passed on truthfully.
 
-*Cover: a frame from one of the videos in the post. Where and when it was filmed has not been established.*
+*Cover: the hills at Mazah, near Jos in Plateau State. Photograph by Victor Salami Oyale, CC BY-SA 4.0, via Wikimedia Commons.*
 
 ## What happened in Plateau State: the Tafi-Gana attack
 
@@ -77,7 +77,6 @@ Related: ["Give us rifles to go and kill Christians": the viral video, the arres
 
 ## Sources
 
-- The post: [Alex Jones on X](https://x.com/RealAlexJones/status/2126721816798679149), 28 November 2026.
 - Tafi-Gana: ThePoint, [17 killed as gunmen attack Plateau village, govt warns against reprisals](https://www.thepointng.com/17-killed-as-gunmen-attack-plateau-village-govt-warns-against-reprisals/), 27 November 2026; Reuters, [Armed men kill 17 villagers in Nigeria's Plateau state, police say](https://www.usnews.com/news/world/articles/2026-11-27/armed-men-kill-17-villagers-in-nigerias-plateau-state-police-say), 27 November 2026.
 - Plateau, 15 and 16 November: International Christian Concern, [Fulani militants kill 14 Christians in Plateau State](https://persecution.org/2026/11/17/fulani-militants-kill-14-christians-in-plateau-state-nigeria/), 17 November 2026.
 - Lumma-Sanke: Daily Nigerian (News Agency of Nigeria), [14 killed as Niger govt condemns fresh attack in Borgu](https://dailynigerian.com/killed-niger-govt-condemns/), 29 November 2026; AIT, [Police confirm terrorists attack on another Niger State community](https://ait.live/police-confirm-terrorists-attack-on-another-niger-state-community/), 28 November 2026.
