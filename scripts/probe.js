@@ -34,6 +34,8 @@ if (targets.length === 1 && targets[0].startsWith('ytapi:')) {
 if (targets.every((t) => t.startsWith('web:'))) {
   for (const t of targets) {
     const url = t.slice(4), started = Date.now();
+    // head-bytes: for a large file, ask only for its length (shows which version of a file the site is serving)
+    if (url.endsWith('.mp4')) { const h = await fetch(url, { method: 'HEAD', headers: { 'cache-control': 'no-cache' } }); console.log(`web ${h.status} length=${h.headers.get('content-length')} modified=${h.headers.get('last-modified')} ${url}`); continue; }
     try {
       const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', origin: 'https://gloriousanchor.com', referer: 'https://gloriousanchor.com/', accept: '*/*' }, signal: AbortSignal.timeout(40000) });
       const text = await res.text();
