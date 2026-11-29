@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 29 November 2026
+
+- **Nigeria, 25 to 27 November**: what the reports say happened in Tafi-Gana in Plateau State and Lumma-Sanke in Niger State that week, who was killed, and what a widely shared post about "Christian towns burned to the ground" got wrong.
+
 ## 28 November 2026
 
 - **Church finder, complete and quick**: the finder now lists the hundred churches nearest to you in a second or two, in order of distance, with a "Show more churches" button for the next hundred.
