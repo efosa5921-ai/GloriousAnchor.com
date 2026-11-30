@@ -6,7 +6,7 @@ summary: A running list of what has been added to the site, newest first.
 
 ## 30 November 2026
 
-- **Nigeria, 25 to 27 November**: what the reports say happened in Tafi-Gana in Plateau State and Lumma-Sanke in Niger State that week, who was killed, and what a widely shared post about "Christian towns burned to the ground" got wrong.
+- **Nigeria, 25 to 27 November**: what the reports say happened in Tafi-Gana in Plateau State, where at least seventeen Christians were killed, and in Lumma-Sanke in Niger State, which was burned; who the dead were, and how to pray.
 
 ## 29 November 2026
 
