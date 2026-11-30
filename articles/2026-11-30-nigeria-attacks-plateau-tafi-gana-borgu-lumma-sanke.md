@@ -1,9 +1,8 @@
 ---
 title: "Nigeria attacks, 25 to 27 November: 17 Christians killed in Plateau, a village burned in Niger State, and what a viral post got wrong"
 searchTitle: "Nigeria Attacks: Plateau Killings, Borgu Burning, the Facts"
-date: 2026-11-29T16:00:00Z
+date: 2026-11-30T01:01:00Z
 author: The Glorious Anchor team
-draft: true
 summary: "Gunmen killed at least 17 in Tafi-Gana, Plateau, and burned Lumma-Sanke in Niger State. What happened, who died, and what a viral post got wrong."
 image: images/nigeria-attacks-plateau-borgu-november-2026.jpg
 categories: news

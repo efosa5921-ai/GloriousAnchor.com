@@ -4,10 +4,13 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 30 November 2026
+
+- **Nigeria, 25 to 27 November**: what the reports say happened in Tafi-Gana in Plateau State and Lumma-Sanke in Niger State that week, who was killed, and what a widely shared post about "Christian towns burned to the ground" got wrong.
+
 ## 29 November 2026
 
 - **Nigeria: The Lease**: the film now opens on its poster, so its first frame, which is what chat apps show as the preview, is the poster and no longer a plain card.
-- **Nigeria, 25 to 27 November**: what the reports say happened in Tafi-Gana in Plateau State and Lumma-Sanke in Niger State that week, who was killed, and what a widely shared post about "Christian towns burned to the ground" got wrong.
 
 ## 28 November 2026
 
