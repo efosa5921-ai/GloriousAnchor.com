@@ -1,9 +1,8 @@
 ---
 title: "Adam Smith-Connor cleared: the army veteran convicted for praying silently near an abortion clinic has his conviction quashed, four years on"
 searchTitle: "Adam Smith-Connor Cleared: Silent Prayer Conviction Quashed"
-date: 2026-11-30T23:30:00Z
+date: 2026-12-01T20:16:00Z
 author: The Glorious Anchor team
-draft: true
 summary: "Army veteran Adam Smith-Connor, convicted in 2024 for praying silently near a Bournemouth abortion clinic, was cleared on appeal on 30 November 2026."
 image: images/adam-smith-connor-cleared.jpg
 categories: news

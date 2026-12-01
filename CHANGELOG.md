@@ -4,9 +4,12 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
-## 30 November 2026
+## 1 December 2026
 
 - **Adam Smith-Connor cleared**: the whole story of the army veteran convicted for praying silently near an abortion clinic in Bournemouth, from the three minutes of prayer in 2022 to the quashing of his conviction on 30 November 2026, and what the ruling does and does not settle.
+
+## 30 November 2026
+
 - **Nigeria, 25 to 27 November**: what the reports say happened in Tafi-Gana in Plateau State, where at least seventeen Christians were killed, and in Lumma-Sanke in Niger State, which was burned; who the dead were, and how to pray.
 
 ## 29 November 2026
