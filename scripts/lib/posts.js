@@ -23,6 +23,7 @@ import { marked } from 'marked';
 import { stripHtml, truncate, makeId } from './articles.js';
 import { articleJsonLd, metaTags, shareBarHtml } from './seo.js';
 import { pinActive } from './pins.js';
+import { writerFor, bylineHtml, writerBoxHtml } from './writers.js';
 import { anniversaryFor } from './anniversaries.js';
 
 export const OWN_SOURCE = { id: 'ours', name: 'Glorious Anchor', category: 'ours', kind: 'article', featured: true, homepage: '/articles/' };
@@ -157,19 +158,20 @@ export function postToArticle(post, site) {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = (t) => new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
-/** Fill the article page template. Placeholders: {{title}} {{description}} {{url}} {{image}} {{author}} {{date}} {{isoDate}} {{minutes}} {{body}} {{share}} {{more}} {{site}} {{verse}} {{robots}} {{draftBanner}} {{anniversaryLine}} */
-export function renderPostPage(template, post, site, others) {
+/** Fill the article page template. Placeholders: {{title}} {{description}} {{url}} {{image}} {{author}} {{date}} {{isoDate}} {{minutes}} {{body}} {{share}} {{more}} {{site}} {{verse}} {{robots}} {{draftBanner}} {{anniversaryLine}} {{writerBox}}. `writers` are the profiles from writers.json: an author who has one gets a linked byline and an "About the writer" box. */
+export function renderPostPage(template, post, site, others, writers = []) {
+  const writer = writerFor(post.author, writers);
   const more = others.filter((p) => p.slug !== post.slug).slice(0, 4)
     .map((p) => `<li><a href="../${esc(p.slug)}/">${esc(p.title)}</a> <span class="muted">${esc(fmtDate(p.publishedAt))}</span></li>`).join('');
   const vars = {
     title: esc(post.title), pageTitle: esc(post.searchTitle || post.title), description: esc(post.summary), url: esc(post.url), image: esc(post.image || ''),
-    author: esc(post.author), date: esc(fmtDate(post.publishedAt)), isoDate: new Date(post.publishedAt).toISOString(),
+    author: bylineHtml(post.author, writers), writerBox: writerBoxHtml(post.author, writers), date: esc(fmtDate(post.publishedAt)), isoDate: new Date(post.publishedAt).toISOString(),
     minutes: String(post.readingMinutes), body: post.html, more: more ? `<ul class="article__more">${more}</ul>` : '',
     site: esc(site.name), verse: esc(site.verse || ''),
     hero: post.image ? `<img class="article__hero" src="${esc(post.image)}" alt="${esc(post.title)}">` : '',
     meta: metaTags({ title: post.searchTitle || post.title, description: post.summary, url: post.url, image: post.image || `${site.url.replace(/\/$/, '')}/assets/social.jpg`, type: 'article', site,
       published: post.publishedAt, modified: post.updatedAt || post.publishedAt, author: post.author, tags: post.keywords }),
-    jsonld: articleJsonLd(post, site),
+    jsonld: articleJsonLd(post, site, writer ? `${site.url.replace(/\/$/, '')}/writers/${writer.slug}/` : ''),
     share: post.draft ? '' : shareBarHtml({ url: post.url, title: post.searchTitle || post.title, summary: post.summary, site, label: 'Share this article' }),
     robots: post.draft ? '<meta name="robots" content="noindex, nofollow">' : '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">',
     anniversaryLine: post.anniversaryHeadline ? `<p class="article__eyebrow">${esc(post.anniversaryHeadline)}</p>` : '',

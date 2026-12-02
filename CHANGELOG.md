@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 2 December 2026
+
+- **Writer profiles**: the people who write for Glorious Anchor now have a page of their own, with their ministry, how to reach them and their articles. A writer's name on an article links to it, and the profiles are listed on the About us page. The first is Apostle Cyril Ineh of God's Kingdom and Glory Ministries, Benin City.
+
 ## 1 December 2026
 
 - **Adam Smith-Connor cleared**: the whole story of the army veteran convicted for praying silently near an abortion clinic in Bournemouth, from the three minutes of prayer in 2022 to the quashing of his conviction on 30 November 2026, and what the ruling does and does not settle.

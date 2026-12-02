@@ -1,0 +1,16 @@
+{
+  "_help": "The people who write for the site. Each gets a page at /writers/<slug>/ and a linked byline on articles whose author line names them (see scripts/lib/writers.js). This file is public: put in only what the writer wants published. Never a date of birth.",
+  "writers": [
+    {
+      "slug": "cyril-ineh",
+      "name": "Cyril Ineh",
+      "title": "Apostle",
+      "aliases": ["Apst. Cyril Ineh", "Apostle Cyril Ineh", "Cyril Ineh"],
+      "ministry": "God's Kingdom and Glory Ministries",
+      "location": "Benin City, Nigeria",
+      "address": "No 4, Agbonmwanre Street, between Arbico and Goody-Goody, by Ogbalo Junction, off Upper Sakponba Road, Benin City, Nigeria",
+      "phone": ["+234 805 781 5401", "+234 901 371 4192"],
+      "email": "ucyril388@gmail.com"
+    }
+  ]
+}

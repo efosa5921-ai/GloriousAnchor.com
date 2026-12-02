@@ -130,7 +130,7 @@ const row = ({ name, label, url }) => `<li class="about__item"><span class="abou
  * @param site     the "site" block of feeds.json
  * @param mission  { path, bytes, pages } of the mission document inside the site, or null when there is none
  */
-export function renderAboutPage(site, { mission = null, now = new Date() } = {}) {
+export function renderAboutPage(site, { mission = null, now = new Date(), writers = [] } = {}) {
   const hours = prayerSchedule(site, now);
   const b = base(site);
   const network = site.network || site.name;
@@ -229,7 +229,14 @@ ${site.whatsappCommunity ? `    <section class="about__section about__mission" i
       </ul>
     </section>
 
-    <section class="about__section" id="contact">
+${writers.length ? `    <section class="about__section" id="writers">
+      <h2>Our writers</h2>
+      <ul class="about__list">
+        ${writers.map((w) => `<li class="about__item"><span class="about__name"><a href="../writers/${esc(w.slug)}/">${esc(w.displayName)}</a></span><span class="about__value">${esc([w.ministry, w.location].filter(Boolean).join(', '))}</span></li>`).join('\n        ')}
+      </ul>
+    </section>
+
+` : ''}    <section class="about__section" id="contact">
       <h2>Contact us</h2>
       <ul class="about__list">
         ${contacts.map(row).join('\n        ')}

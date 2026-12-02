@@ -34,12 +34,12 @@ export function homeJsonLd(site) {
   ] });
 }
 
-export function articleJsonLd(post, site) {
+export function articleJsonLd(post, site, authorUrl = '') {
   const b = base(site);
   return jsonLd({ '@context': 'https://schema.org', '@graph': [
     { '@type': 'Article', '@id': `${post.url}#article`, headline: post.title, description: post.summary, url: post.url, mainEntityOfPage: post.url,
       datePublished: new Date(post.publishedAt).toISOString(), dateModified: new Date(post.updatedAt || post.publishedAt).toISOString(), inLanguage: 'en',
-      author: post.author && post.author !== site.name ? { '@type': 'Person', name: post.author } : { '@id': `${b}/#org` },
+      author: post.author && post.author !== site.name ? { '@type': 'Person', name: post.author, ...(authorUrl ? { url: authorUrl, '@id': `${authorUrl}#person` } : {}) } : { '@id': `${b}/#org` },
       publisher: { '@id': `${b}/#org` }, ...(post.image ? { image: [post.image] } : {}), wordCount: post.wordCount || post.readingMinutes * 220,
       isAccessibleForFree: true, speakable: { '@type': 'SpeakableSpecification', cssSelector: ['.article__title', '.article__body > p:first-of-type'] },
       ...(post.about?.length ? { about: post.about.map((a) => ({ '@type': 'Thing', name: a.name, ...(a.sameAs ? { sameAs: a.sameAs } : {}) })) } : {}),

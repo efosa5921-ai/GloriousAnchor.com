@@ -23,6 +23,7 @@ import { computeHealth } from './lib/health.js';
 import { compilePost, postToArticle, renderPostPage, renderIndexPage, renderFeed, seoWarnings, OWN_SOURCE } from './lib/posts.js';
 import { normaliseChurch, geocodeKey, nominatimUrl, parseNominatim } from './lib/churches.js';
 import { renderAboutPage } from './lib/about.js';
+import { validateWriters, renderWriterPage } from './lib/writers.js';
 import { subscribeHtml, followHtml, sitemapXml, homeJsonLd, churchJsonLd, sectionJsonLd, sectionLinksHtml, prerenderCards, metaTags, churchSlug, base as siteBase } from './lib/seo.js';
 import { readdir } from 'node:fs/promises';
 import { shareUrl, renderSharePage, relatedStories } from './lib/share.js';
@@ -305,7 +306,7 @@ async function walkHtml(dir) {
   return out;
 }
 
-async function finalizeSeo({ site, articles, posts, churches, categories = [] }) {
+async function finalizeSeo({ site, articles, posts, churches, categories = [], writers = [] }) {
   const b = siteBase(site);
   const social = `${b}/assets/social.jpg`;
   // Home page
@@ -403,6 +404,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [] })
     { url: `${b}/about/`, changefreq: 'monthly', priority: 0.8 },
     { url: `${b}/articles/`, changefreq: 'weekly', priority: 0.8 },
     ...posts.map((p) => ({ url: p.url, lastmod: p.publishedAt, changefreq: 'monthly', priority: 0.9 })),
+    ...writers.map((w) => ({ url: `${b}/writers/${w.slug}/`, changefreq: 'monthly', priority: 0.6 })),
     { url: `${b}/church-finder/`, changefreq: 'weekly', priority: 0.8 },
     { url: `${b}/digest/`, changefreq: 'daily', priority: 0.8 },
     { url: `${b}/harvest/`, changefreq: 'daily', priority: 0.8 },
@@ -437,6 +439,7 @@ async function buildOwnArticles(site, catIds = null) {
   const dir = path.join(ROOT, 'articles');
   let files = [];
   try { files = (await readdir(dir)).filter((f) => /\.(md|markdown)$/i.test(f)).sort(); } catch { return { posts: [], articles: [] }; }
+  const writers = validateWriters(await readJson(path.join(ROOT, 'writers.json'), { writers: [] }));
   const posts = [], drafts = [];
   for (const f of files) {
     const post = compilePost(f, await readFile(path.join(dir, f), 'utf8'), site);
@@ -466,20 +469,26 @@ async function buildOwnArticles(site, catIds = null) {
   for (const p of drafts) {
     const out = path.join(DIST, p.path);
     await mkdir(path.dirname(out), { recursive: true });
-    await writeFile(out, renderPostPage(template, p, site, posts));
+    await writeFile(out, renderPostPage(template, p, site, posts, writers));
     if (verbose) console.log(`  · draft preview: ${p.title} → /drafts/${p.slug}/`);
   }
-  if (!posts.length) return { posts, articles: [] };
+  // Writer profiles: a page each at /writers/<slug>/, listing that writer's published articles.
+  for (const w of writers) {
+    await mkdir(path.join(DIST, 'writers', w.slug), { recursive: true });
+    await writeFile(path.join(DIST, 'writers', w.slug, 'index.html'), renderWriterPage(w, posts, site));
+    if (verbose) console.log(`  ✓ writer: ${w.displayName} → /writers/${w.slug}/`);
+  }
+  if (!posts.length) return { posts, articles: [], writers };
   for (const p of posts) {
     const out = path.join(DIST, p.path);
     await mkdir(path.dirname(out), { recursive: true });
-    await writeFile(out, renderPostPage(template, p, site, posts));
+    await writeFile(out, renderPostPage(template, p, site, posts, writers));
     if (verbose) console.log(`  ✓ article: ${p.title} → /articles/${p.slug}/`);
   }
   await writeFile(path.join(DIST, 'articles', 'index.html'), renderIndexPage(template, posts, site));
   await writeFile(path.join(DIST, 'articles', 'feed.xml'), renderFeed(posts, site));
   try { await cp(path.join(dir, 'images'), path.join(DIST, 'articles', 'images'), { recursive: true }); } catch { /* no images folder */ }
-  return { posts, articles: posts.map((p) => postToArticle(p, site)) };
+  return { posts, articles: posts.map((p) => postToArticle(p, site)), writers };
 }
 
 /** Build cards for every URL in picks.json, using a week-long cache of fetched metadata. */
@@ -682,7 +691,7 @@ async function main() {
     mission = { path: 'assets/gain-mission.pdf', bytes: pdf.length, pages: (pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) || []).length || null };
   } catch { /* no mission document yet: the page leaves that section out */ }
   await mkdir(path.join(DIST, 'about'), { recursive: true });
-  await writeFile(path.join(DIST, 'about', 'index.html'), renderAboutPage(site, { mission }));
+  await writeFile(path.join(DIST, 'about', 'index.html'), renderAboutPage(site, { mission, writers: own.writers || [] }));
 
   // The Harvest: Muslims leaving Islam, as far as it can be counted (see lib/harvest.js and harvest.json).
   const harvestConfig = await readJson(path.join(ROOT, 'harvest.json'), { channels: [], figures: [] });
@@ -700,7 +709,7 @@ async function main() {
   await writeFile(path.join(DIST, 'digest', 'feed.xml'), renderDigestFeed(digests, site));
   await writeFile(path.join(DIST, 'feed.xml'), renderTopFeed(published, site));
   await writeFile(path.join(DIST, '.nojekyll'), ''); // tell GitHub Pages not to run Jekyll
-  const seo = await finalizeSeo({ site, articles, posts: own.posts, churches: directory.churches, categories: metaCategories });
+  const seo = await finalizeSeo({ site, articles, posts: own.posts, writers: own.writers || [], churches: directory.churches, categories: metaCategories });
   if (verbose) console.log(`  ✓ seo: ${seo.sitemapEntries} sitemap entries, ${seo.pages} church pages, headlines pre-rendered`);
   // Stamp the service worker so every deploy invalidates the cached app shell.
   const swPath = path.join(DIST, 'sw.js');
