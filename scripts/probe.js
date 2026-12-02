@@ -35,7 +35,11 @@ if (targets.every((t) => t.startsWith('web:'))) {
   for (const t of targets) {
     const url = t.slice(4), started = Date.now();
     // head-bytes: for a large file, ask only for its length (shows which version of a file the site is serving)
-    if (url.endsWith('.mp4')) { const h = await fetch(url, { method: 'HEAD', headers: { 'cache-control': 'no-cache' } }); console.log(`web ${h.status} length=${h.headers.get('content-length')} modified=${h.headers.get('last-modified')} ${url}`); continue; }
+    if (url.endsWith('.mp4')) {
+      try { const h = await fetch(url, { method: 'HEAD', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(40000) }); console.log(`web ${h.status} length=${h.headers.get('content-length')} modified=${h.headers.get('last-modified')} ${url}`); }
+      catch (err) { console.log(`web FAILED after ${Date.now() - started} ms: ${err.name} ${err.message} ${url}`); }
+      continue;
+    }
     try {
       const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', origin: 'https://gloriousanchor.com', referer: 'https://gloriousanchor.com/', accept: '*/*' }, signal: AbortSignal.timeout(40000) });
       const text = await res.text();
@@ -89,11 +93,20 @@ if (targets.length > 1 || targets[0].startsWith('podcast:')) {
   process.exit(0);
 }
 
+// A target that never answers or refuses the connection is a result to report, not a crash: give up after 40 seconds,
+// print why, and end the run green, so the probe's own failures don't read as problems with the site.
 async function get(url) {
   const t0 = Date.now();
-  const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, text/html;q=0.8, */*;q=0.7', 'Accept-Encoding': 'gzip, br' } });
-  const ttfb = Date.now() - t0;
-  const body = await res.text();
+  let res, body, ttfb;
+  try {
+    res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(40000), headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, text/html;q=0.8, */*;q=0.7', 'Accept-Encoding': 'gzip, br' } });
+    ttfb = Date.now() - t0;
+    body = await res.text();
+  } catch (err) {
+    const why = err.name === 'TimeoutError' ? 'no answer within 40 seconds' : `${err.name}: ${String(err.cause?.code || err.cause?.message || err.message).split('\n')[0]}`;
+    console.log(`\n=== ${url}\nUNREACHABLE after ${Date.now() - t0} ms (${why})`);
+    process.exit(0);
+  }
   console.log(`\n=== ${url}`);
   console.log(`status: ${res.status} ${res.statusText}  final url: ${res.url}  ttfb: ${ttfb} ms  total: ${Date.now() - t0} ms  content-encoding: ${res.headers.get('content-encoding') || 'none'}`);
   for (const h of ['content-type', 'server', 'cf-ray', 'x-cache', 'cache-control', 'content-length']) if (res.headers.get(h)) console.log(`${h}: ${res.headers.get(h)}`);
