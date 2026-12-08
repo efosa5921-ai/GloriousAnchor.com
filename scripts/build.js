@@ -32,7 +32,7 @@ import { dropGoneVideos } from './lib/videos.js';
 import { applyHidden } from './lib/articles.js';
 import { youtubeApiUrl, apiToFeed } from './lib/youtube.js';
 import { validateQuizzes, renderQuizPage } from './lib/quiz.js';
-import { pickDigest, digestDate, digestText, digestHtml, renderDigestPage, renderDigestFeed, renderTopFeed } from './lib/digest.js';
+import { pickDigest, digestDate, digestText, digestHtml, renderDigestPage, renderDigestFeed, renderTopFeed, scrubDigests } from './lib/digest.js';
 import { updateHarvest, renderHarvestPage, harvestWidgetHtml, emptyState as emptyHarvest } from './lib/harvest.js';
 let harvestWidget = ''; // filled once the Harvest counts are known; shown on the home page
 
@@ -589,6 +589,14 @@ async function main() {
     articles = applyHidden(articles, config.hidden);
     if (verbose && before !== articles.length) console.log(`  · hidden: ${before - articles.length} story(ies) removed by the hidden list in feeds.json`);
   }
+  // Stories that left the site on purpose (their source was taken out of feeds.json, or the hidden list now covers
+  // them) are also forgotten by the picture cache and the saved daily digests, so nothing of them is still published.
+  const liveSourceIds = new Set(sourceStatus.map((x) => x.id));
+  const feedPrevious = previous.filter((p) => p && typeof p === 'object' && p.sourceId !== PICKS_SOURCE.id && p.sourceId !== OWN_SOURCE.id);
+  const stillAllowed = new Set(applyHidden(feedPrevious, config.hidden).map((p) => p.id));
+  const removedStories = feedPrevious.filter((p) => !liveSourceIds.has(p.sourceId) || !stillAllowed.has(p.id));
+  for (const p of removedStories) delete ogCache[p.url];
+  if (removedStories.length) console.log(`  · ${removedStories.length} story(ies) from removed sources or the hidden list taken off the site`);
 
   // Videos that were made private or deleted since the feed listed them (ended livestreams, mostly).
   if (!fixturesDir) {
@@ -674,6 +682,7 @@ async function main() {
   // Daily digest (page + WhatsApp text + RSS-to-email feed) and a plain top-stories feed.
   const digestFile = path.join(DATA_DIR, 'digests.json');
   const digests = await readJson(digestFile, {});
+  scrubDigests(digests, removedStories.map((p) => p.id));
   const today = digestDate();
   const digestItems = pickDigest(published, { count: 8 });
   const text = digestText(digestItems, site, today);

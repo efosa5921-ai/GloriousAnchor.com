@@ -75,6 +75,26 @@ export function digestHtml(items, site, date, { inline = true } = {}) {
   return `<p${st.date}>${esc(longDate(date))}</p>\n<ul${st.ul}>\n${rows}\n</ul>\n<p>More every day at <a href="${esc(base(site))}/">${esc(base(site).replace(/^https?:\/\//, ''))}</a>.</p>`;
 }
 
+/**
+ * Take stories that were removed from the site (a source dropped from feeds.json, or a link added to the hidden list)
+ * out of the saved daily digests, so they also leave the digest feed. Returns how many rows were removed.
+ */
+export function scrubDigests(history, goneIds) {
+  const gone = new Set(goneIds);
+  if (!gone.size) return 0;
+  let removed = 0;
+  for (const day of Object.values(history || {})) {
+    if (!day || !Array.isArray(day.items) || !day.items.some((id) => gone.has(id))) continue;
+    day.items = day.items.filter((id) => !gone.has(id));
+    day.html = String(day.html || '').replace(/<li\b[^>]*>[\s\S]*?<\/li>\n?/g, (row) => {
+      const id = /href="[^"]*\/s\/([^"/]+)\/"/.exec(row)?.[1];
+      if (id && gone.has(decodeURIComponent(id))) { removed += 1; return ''; }
+      return row;
+    });
+  }
+  return removed;
+}
+
 /** The /digest/ page: readable on its own, with one-tap copy for WhatsApp. */
 export function renderDigestPage(items, site, date, text) {
   const b = base(site);

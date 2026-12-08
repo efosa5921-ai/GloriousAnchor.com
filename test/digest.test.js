@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickDigest, digestText, digestHtml, renderDigestFeed, renderTopFeed, renderDigestPage } from '../scripts/lib/digest.js';
+import { pickDigest, digestText, digestHtml, renderDigestFeed, renderTopFeed, renderDigestPage, scrubDigests } from '../scripts/lib/digest.js';
 
 const now = Date.parse('2026-10-17T08:00:00Z');
 const h = (n) => now - n * 3600 * 1000;
@@ -87,4 +87,20 @@ test('digest page carries the data and button for the shareable picture', () => 
   assert.match(page, /"url":"https:\/\/gloriousanchor\.com\//);
   assert.match(page, /data-copy-item="0"/); assert.match(page, /Post story by story/);
   assert.match(page, /"image":"https:\/\/ex\.com\/p\.jpg"/);
+});
+
+test('scrubDigests takes removed stories out of the saved digests and leaves the rest', () => {
+  const items = [mk('keep1', { title: 'Stays' }), mk('gone1', { title: 'Removed story' }), mk('keep2', { title: 'Also stays' })];
+  const history = {
+    '2026-12-06': { html: digestHtml(items, site, '2026-12-06'), items: items.map((a) => a.id) },
+    '2026-12-07': { html: digestHtml([items[0]], site, '2026-12-07'), items: ['keep1'] },
+  };
+  const untouched = history['2026-12-07'].html;
+  assert.equal(scrubDigests(history, ['gone1', 'never-listed']), 1);
+  assert.deepEqual(history['2026-12-06'].items, ['keep1', 'keep2']);
+  assert.ok(!history['2026-12-06'].html.includes('Removed story'));
+  assert.ok(history['2026-12-06'].html.includes('Stays') && history['2026-12-06'].html.includes('Also stays'));
+  assert.equal(history['2026-12-07'].html, untouched);
+  assert.ok(!renderDigestFeed(history, site).includes('Removed story'));
+  assert.equal(scrubDigests(history, []), 0);
 });

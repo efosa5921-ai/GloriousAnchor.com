@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 8 December 2026
+
+- **The Roys Report is no longer one of our sources.** Its stories, and their pages on this site, have been taken down.
+
 ## 2 December 2026
 
 - **Writer profiles**: the people who write for Glorious Anchor now have a page of their own, with their ministry, how to reach them and their articles. A writer's name on an article links to it, and the profiles are listed on the About us page. The first is Apostle Cyril Ineh of God's Kingdom and Glory Ministries, Benin City.
