@@ -11,7 +11,7 @@ about: FESTAC 77|https://en.wikipedia.org/wiki/FESTAC_77, Nigeria|https://en.wik
 draft: true
 ---
 
-*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the first of his FESTAC '77 prayers, first prayed from Monday 23 to Friday 27 November 2026 and good for any week. There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/about/#pray). The prayers continue in [Part 2](/articles/festac-77-prayer-points-part-2/).*
+*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the first of his FESTAC '77 prayers. There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/about/#pray). The prayers continue in [Part 2](/articles/festac-77-prayer-points-part-2/).*
 
 ## Before you pray: watch and read the story of FESTAC 77
 
@@ -23,13 +23,13 @@ These prayers go with our film and our article on FESTAC 77. Watch the film firs
 
 Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/). It sets out what happened from 15 January to 12 February 1977, why the fifty years end on 12 February 2027, and the two jubilees Nigeria must choose between. Knowing what was done makes these prayers pointed.
 
-## FESTAC 77 prayer points: this week's focus
+## FESTAC 77 prayer points: the prayer focus
 
-**Prophetic prayer focus, Monday 23 to Friday 27 November 2026:** O Lord, terminate the evil of FESTAC '77 and loose its stronghold on Nigeria our nation!
+**Prophetic prayer focus:** O Lord, terminate the evil of FESTAC '77 and loose its stronghold on Nigeria our nation!
 
 **Theme:** FESTAC '77 is terminated! Nigeria is free!
 
-## Day 1, Monday 23 November: Terminate the foundation
+## Day 1, Monday: Terminate the foundation
 
 **1.** O Lord, terminate the evil foundation laid by FESTAC '77 in Nigeria, and destroy its fruits forever!
 
@@ -61,7 +61,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 *Generate your own prayer points as the Spirit leads.*
 
-## Day 2, Tuesday 24 November: Loose the stronghold
+## Day 2, Tuesday: Loose the stronghold
 
 **8.** Father, close every evil gate opened in Lagos, in Nigeria, during FESTAC '77!
 
@@ -93,7 +93,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 *Generate your own prayer points as the Spirit leads.*
 
-## Day 3, Wednesday 25 November: Loose Nigeria (continued)
+## Day 3, Wednesday: Loose Nigeria (continued)
 
 **15.** O Lord, let the thunder of God scatter every gathering of darkness still celebrating FESTAC '77 in the spirit!
 
@@ -125,7 +125,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 *Generate your own prayer points as the Spirit leads.*
 
-## Day 4, Thursday 26 November: Loose the people
+## Day 4, Thursday: Loose the people
 
 **22.** Father, loose Nigeria from the spirit of backwardness and stagnation tied to FESTAC '77!
 
@@ -157,7 +157,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 *Generate your own prayer points as the Spirit leads.*
 
-## Day 5, Friday 27 November: A voice that prevails: Nigeria is free!
+## Day 5, Friday: A voice that prevails: Nigeria is free!
 
 **29.** O Lord, loose the minds of Nigerians from the spirit of idolatry and fear of idols!
 

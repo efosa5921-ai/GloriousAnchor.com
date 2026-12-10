@@ -11,7 +11,7 @@ about: FESTAC 77|https://en.wikipedia.org/wiki/FESTAC_77, Nigeria|https://en.wik
 draft: true
 ---
 
-*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the second of his FESTAC '77 prayers, for Monday 7 to Friday 11 December 2026 and good for any week after. It follows [Part 1](/articles/festac-77-prayer-points-part-1/). There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/about/#pray).*
+*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the second of his FESTAC '77 prayers. It follows [Part 1](/articles/festac-77-prayer-points-part-1/). There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/about/#pray).*
 
 ## Before you pray: watch and read the story of FESTAC 77
 
@@ -23,11 +23,11 @@ These prayers go with our film and our article on FESTAC 77. Watch the film firs
 
 Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/). It sets out what happened from 15 January to 12 February 1977, why the fifty years end on 12 February 2027, and the two jubilees Nigeria must choose between. Knowing what was done makes these prayers pointed.
 
-## FESTAC 77 prayer points: this week's focus
+## FESTAC 77 prayer points: the prayer focus
 
-**Prophetic prayer focus, Monday 7 to Friday 11 December 2026:** Continuation: O Lord, terminate the evil of FESTAC '77 in our nation Nigeria.
+**Prophetic prayer focus:** Continuation: O Lord, terminate the evil of FESTAC '77 in our nation Nigeria.
 
-## Day 1, Monday 7 December: Purge the land, O Lord
+## Day 1, Monday: Purge the land, O Lord
 
 **1.** Father, loose Nigeria from the spirit of corruption and bribery that grew after FESTAC '77!
 
@@ -59,7 +59,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **8.** Generate your own prayer points as the Spirit leads.
 
-## Day 2, Tuesday 8 December: Cleanse the venues, O Lord
+## Day 2, Tuesday: Cleanse the venues, O Lord
 
 **9.** O Lord, destroy every evil monument and relic of FESTAC '77 that still speaks evil!
 
@@ -91,7 +91,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **16.** Generate your own prayer points as the Spirit leads.
 
-## Day 3, Wednesday 9 December: Repentance and restoration
+## Day 3, Wednesday: Repentance and restoration
 
 **17.** Father, let every king, oba, emir and chief under the yoke of FESTAC '77 be delivered and turn to God!
 
@@ -123,7 +123,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **24.** Generate your own prayer points as the Spirit leads.
 
-## Day 4, Thursday 10 December: Deliverance for the people
+## Day 4, Thursday: Deliverance for the people
 
 **25.** O Lord, let every demonic festival that followed the pattern of FESTAC '77 be terminated!
 
@@ -155,7 +155,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **32.** Generate your own prayer points as the Spirit leads.
 
-## Day 5, Friday 11 December: Unity and healing
+## Day 5, Friday: Unity and healing
 
 **33.** Father, deliver our markets and businesses from the evil economy of FESTAC '77!
 
