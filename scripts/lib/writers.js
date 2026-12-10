@@ -3,7 +3,8 @@
  *
  *   { "writers": [ { "slug": "cyril-ineh", "name": "Cyril Ineh", "title": "Apostle",
  *       "aliases": ["Apst. Cyril Ineh"], "ministry": "…", "location": "Benin City, Nigeria",
- *       "address": "…", "bio": "One paragraph.\n\nAnother.", "photo": "images/…jpg",
+ *       "role": "Founder", "address": "…", "bio": "One paragraph.\n\nAnother.", "quote": "In the writer's words.",
+ *       "beliefs": ["…"], "photo": "images/…jpg",
  *       "phone": ["…"], "email": "…", "website": "https://…", "links": [{ "label": "YouTube", "url": "https://…" }] } ] }
  *
  * Each writer gets a page at /writers/<slug>/ listing their articles. An article whose `author:` names a writer
@@ -35,7 +36,7 @@ export function validateWriters(raw) {
       slug, name, title, displayName: title ? `${title} ${name}` : name,
       keys: new Set([name, ...list(w.aliases)].map(nameKey).filter(Boolean)),
       ministry: String(w.ministry || '').trim(), role: String(w.role || '').trim(), location: String(w.location || '').trim(), address: String(w.address || '').trim(),
-      bio: String(w.bio || '').trim(), photo: String(w.photo || '').trim(),
+      bio: String(w.bio || '').trim(), quote: String(w.quote || '').trim(), beliefs: list(w.beliefs), photo: String(w.photo || '').trim(),
       phone: list(w.phone), email: String(w.email || '').trim(), website: String(w.website || '').trim(),
       links: (Array.isArray(w.links) ? w.links : []).filter((l) => l && l.url && /^https?:\/\//i.test(l.url)).map((l) => ({ label: String(l.label || l.url).trim(), url: String(l.url).trim() })),
     });
@@ -136,6 +137,14 @@ ${w.bio ? `
     <section class="about__section">
       <h2>About</h2>
       ${w.bio.split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('\n      ')}
+      ${w.quote ? `<blockquote class="writer__quote"><p>“${esc(w.quote)}”</p><footer>${esc(w.displayName)}</footer></blockquote>` : ''}
+    </section>
+` : ''}${w.beliefs.length ? `
+    <section class="about__section" id="beliefs">
+      <h2>Statement of faith</h2>
+      <ul class="writer__beliefs">
+        ${w.beliefs.map((x) => `<li>${esc(x)}</li>`).join('\n        ')}
+      </ul>
     </section>
 ` : ''}${w.ministry || w.address ? `
     <section class="about__section">

@@ -613,5 +613,10 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .writer__photo { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; flex: none; border: 3px solid var(--gold); }
 .writer__line { text-transform: none; letter-spacing: 0; font-size: 1.05rem; }
 .writer__articles { margin: 0; }
+.writer__quote { margin: 18px 0 0; padding: 12px 18px; border-left: 4px solid var(--gold); font-family: var(--serif); font-size: 1.2rem; line-height: 1.5; }
+.writer__quote p { margin: 0; }
+.writer__quote footer { margin-top: 6px; font-family: var(--font); font-size: .9rem; color: var(--muted); }
+.writer__beliefs { margin: 0; padding-left: 1.2em; }
+.writer__beliefs li { margin: 0 0 .4em; }
 .about__name a { color: var(--text); }
 @media (max-width: 560px) { .writer__head { flex-direction: column; align-items: flex-start; } .writer__photo { width: 104px; height: 104px; } }

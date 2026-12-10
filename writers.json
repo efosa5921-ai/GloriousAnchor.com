@@ -3,12 +3,16 @@
   "writers": [
     {
       "slug": "cyril-ineh",
-      "name": "Cyril Ineh",
+      "name": "Cyril Ugochukwu Ineh",
       "title": "Apostle",
-      "aliases": ["Apst. Cyril Ineh", "Apostle Cyril Ineh", "Cyril Ineh"],
+      "aliases": ["Cyril Ineh", "Apst. Cyril Ineh", "Cyril U. Ineh"],
+      "role": "Founder",
       "ministry": "God's Kingdom and Glory Ministries",
       "location": "Benin City, Nigeria",
-      "address": "No 4, Agbonmwanre Street, between Arbico and Goody-Goody, by Ogbalo Junction, off Upper Sakponba Road, Benin City, Nigeria",
+      "address": "No. 4 Agbonmwanre Street, between Arbico and Goody-Goody, by Ogbalo Junction, off Upper Sakponba Road, Benin City, Edo State, Nigeria",
+      "bio": "Apostle Cyril Ugochukwu Ineh is the founder of God's Kingdom and Glory Ministries in Benin City, called to save souls, depopulate hell, and pray and deliver in this end-time Gospel Revolution.\n\nThe calling is carried out through the ministry of reconciliation: bringing people back to God, and praying for and delivering idol worshippers and those under curses.",
+      "quote": "My strength lies in the Holy Spirit of God.",
+      "beliefs": ["Baptism by immersion", "The baptism of the Holy Spirit", "The name of Jesus Christ"],
       "phone": ["+234 805 781 5401", "+234 901 371 4192"],
       "email": "ucyril388@gmail.com"
     }

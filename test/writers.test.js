@@ -46,3 +46,15 @@ test('an article by a writer carries the linked byline, the box and the author a
   const plain = renderPostPage(tpl, { ...post, author: 'The Glorious Anchor team' }, site, [], writers);
   assert.ok(!plain.includes('About the writer') && !plain.includes('rel="author"'));
 });
+
+test('a profile shows the writer\'s own words and statement of faith when the file has them', () => {
+  const [w] = validateWriters({ writers: [{ name: 'Cyril Ugochukwu Ineh', title: 'Apostle', slug: 'cyril-ineh', aliases: ['Cyril Ineh'], role: 'Founder', ministry: 'God\'s Kingdom and Glory Ministries',
+    bio: 'First.\n\nSecond.', quote: 'My strength lies in the Holy Spirit of God.', beliefs: ['Baptism by immersion', 'The name of Jesus Christ'] }] });
+  assert.ok(writerFor('Apostle Cyril Ineh', [w]) && writerFor('Apst. Cyril Ugochukwu Ineh', [w]), 'short and full names both find the writer');
+  const html = renderWriterPage(w, [], { name: 'Glorious Anchor', url: 'https://gloriousanchor.com' });
+  assert.match(html, /<blockquote class="writer__quote"><p>“My strength lies in the Holy Spirit of God\.”/);
+  assert.match(html, /Statement of faith[\s\S]*<li>Baptism by immersion<\/li>[\s\S]*<li>The name of Jesus Christ<\/li>/);
+  assert.match(html, /Founder, God&#39;s Kingdom and Glory Ministries/);
+  const plain = renderWriterPage(validateWriters({ writers: [{ name: 'A Writer' }] })[0], [], { name: 'Glorious Anchor', url: 'https://gloriousanchor.com' });
+  assert.ok(!plain.includes('Statement of faith') && !plain.includes('writer__quote'));
+});

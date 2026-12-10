@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 10 December 2026
+
+- **Apostle Cyril Ugochukwu Ineh's writer profile is filled in**: the calling, a statement of faith and the ministry the Apostle founded, God's Kingdom and Glory Ministries in Benin City. See it at [/writers/cyril-ineh/](/writers/cyril-ineh/).
+
 ## 8 December 2026
 
 - **The Roys Report is no longer one of our sources.** Its stories, and their pages on this site, have been taken down.
