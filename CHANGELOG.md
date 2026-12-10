@@ -6,6 +6,7 @@ summary: A running list of what has been added to the site, newest first.
 
 ## 10 December 2026
 
+- **The film in the FESTAC 77 article now plays at full width.** *Nigeria: The Lease* used to show in a small box in the middle of [the article](/articles/festac-77-nigeria-idolatry-repentance/); it now fills the column on phones and computers.
 - **Apostle Cyril Ugochukwu Ineh's writer profile is filled in**: a photograph, the calling, a statement of faith and the ministry the Apostle founded, God's Kingdom and Glory Ministries in Edo State, Nigeria. See it at [/writers/cyril-ineh/](/writers/cyril-ineh/).
 
 ## 8 December 2026
