@@ -5,7 +5,7 @@ import { renderPostPage } from '../scripts/lib/posts.js';
 
 const site = { name: 'Glorious Anchor', url: 'https://gloriousanchor.com', verse: 'v' };
 const writers = validateWriters({ writers: [
-  { name: 'Cyril Ineh', title: 'Apostle', aliases: ['Apst. Cyril Ineh'], ministry: "God's Kingdom and Glory Ministries", location: 'Benin City, Nigeria', address: 'No 4, Agbonmwanre Street', phone: ['+234 805 781 5401'], email: 'c@example.com', bio: 'First paragraph.\n\nSecond.' },
+  { name: 'Cyril Ineh', title: 'Apostle', aliases: ['Apst. Cyril Ineh'], ministry: "God's Kingdom and Glory Ministries", location: 'Benin City, Nigeria', address: '1 Example Street', phone: ['+234 805 781 5401'], email: 'c@example.com', bio: 'First paragraph.\n\nSecond.' },
   { name: '' }, { name: 'Cyril Ineh' },
 ] });
 
@@ -32,7 +32,7 @@ test('the byline links to the profile and the box shows the first paragraph of t
 test('the profile page lists the writer\'s own articles and shows only what the file holds', () => {
   const posts = [{ slug: 'a', title: 'By Cyril', author: 'Apostle Cyril Ineh', publishedAt: Date.UTC(2026, 11, 1) }, { slug: 'b', title: 'By another', author: 'Efosa Adun', publishedAt: Date.UTC(2026, 11, 2) }];
   const html = renderWriterPage(writers[0], posts, site);
-  for (const want of ['Apostle Cyril Ineh', "God&#39;s Kingdom and Glory Ministries", 'No 4, Agbonmwanre Street', 'tel:+2348057815401', 'mailto:c@example.com', 'By Cyril', '"@type":"Person"', 'https://gloriousanchor.com/writers/cyril-ineh/']) assert.ok(html.includes(want), want);
+  for (const want of ['Apostle Cyril Ineh', "God&#39;s Kingdom and Glory Ministries", '1 Example Street', 'tel:+2348057815401', 'mailto:c@example.com', 'By Cyril', '"@type":"Person"', 'https://gloriousanchor.com/writers/cyril-ineh/']) assert.ok(html.includes(want), want);
   assert.ok(!html.includes('By another'));
   assert.ok(!/born|birth|1962/i.test(html), 'no date of birth');
   assert.ok(renderWriterPage(writers[0], [], site).includes('will be listed here'));
