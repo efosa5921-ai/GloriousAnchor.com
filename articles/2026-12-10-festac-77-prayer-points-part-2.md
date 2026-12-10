@@ -13,6 +13,16 @@ draft: true
 
 *From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the second of his FESTAC '77 prayers, for Monday 7 to Friday 11 December 2026 and good for any week after. It follows [Part 1](/articles/festac-77-prayer-points-part-1/). There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/about/#pray).*
 
+## Before you pray: watch and read the story of FESTAC 77
+
+These prayers go with our film and our article on FESTAC 77. Watch the film first: *Nigeria: The Lease* tells in eight minutes what was done in Nigeria's name in 1977 and what it has cost since. It is a dramatisation with AI-generated actors and a narrator; the dates and facts are the ones in the article.
+
+<iframe src="https://www.youtube.com/embed/cvPHKK3gamE" title="Nigeria: The Lease" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+*Watch on YouTube: [Nigeria: The Lease](https://www.youtube.com/watch?v=cvPHKK3gamE).*
+
+Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/). It sets out what happened from 15 January to 12 February 1977, why the fifty years end on 12 February 2027, and the two jubilees Nigeria must choose between. Knowing what was done makes these prayers pointed.
+
 ## FESTAC 77 prayer points: this week's focus
 
 **Prophetic prayer focus, Monday 7 to Friday 11 December 2026:** Continuation: O Lord, terminate the evil of FESTAC '77 in our nation Nigeria.
@@ -187,7 +197,7 @@ draft: true
 
 These prayers began in [FESTAC 77 prayer points, Part 1: O Lord, terminate the evil of FESTAC '77](/articles/festac-77-prayer-points-part-1/).
 
-For the history behind these prayers, read [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) and [Nigeria before and after FESTAC 77](/articles/nigeria-before-and-after-festac-77/). To pray with others, join the [GAIN prayer room](/about/#pray).
+For the history behind these prayers, watch our film [Nigeria: The Lease](https://www.youtube.com/watch?v=cvPHKK3gamE) and read [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) and [Nigeria before and after FESTAC 77](/articles/nigeria-before-and-after-festac-77/). To pray with others, join the [GAIN prayer room](/about/#pray).
 
 ## Questions this article answers
 
@@ -197,7 +207,7 @@ Part 2 continues the prayers for Nigeria written by Apostle Cyril Ugochukwu Ineh
 
 ### What was FESTAC 77, and which venues do these prayers name?
 
-FESTAC 77 was the Second World Black and African Festival of Arts and Culture, held in Lagos and Kaduna from 15 January to 12 February 1977. Day 2 prays for the National Theatre, Festac Town and every venue used for the festival to be cleansed. Our article [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) tells the story, and [Nigeria before and after FESTAC 77](/articles/nigeria-before-and-after-festac-77/) sets the fifty years side by side.
+FESTAC 77 was the Second World Black and African Festival of Arts and Culture, held in Lagos and Kaduna from 15 January to 12 February 1977. Day 2 prays for the National Theatre, Festac Town and every venue used for the festival to be cleansed. Our film [Nigeria: The Lease](https://www.youtube.com/watch?v=cvPHKK3gamE) and our article [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) tell the story, and [Nigeria before and after FESTAC 77](/articles/nigeria-before-and-after-festac-77/) sets the fifty years side by side.
 
 ### Which scriptures can I pray for repentance and the healing of Nigeria?
 

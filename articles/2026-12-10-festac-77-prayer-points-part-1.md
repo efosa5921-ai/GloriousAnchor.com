@@ -13,6 +13,16 @@ draft: true
 
 *From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the first of his FESTAC '77 prayers, first prayed from Monday 23 to Friday 27 November 2026 and good for any week. There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/about/#pray). The prayers continue in [Part 2](/articles/festac-77-prayer-points-part-2/).*
 
+## Before you pray: watch and read the story of FESTAC 77
+
+These prayers go with our film and our article on FESTAC 77. Watch the film first: *Nigeria: The Lease* tells in eight minutes what was done in Nigeria's name in 1977 and what it has cost since. It is a dramatisation with AI-generated actors and a narrator; the dates and facts are the ones in the article.
+
+<iframe src="https://www.youtube.com/embed/cvPHKK3gamE" title="Nigeria: The Lease" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+*Watch on YouTube: [Nigeria: The Lease](https://www.youtube.com/watch?v=cvPHKK3gamE).*
+
+Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/). It sets out what happened from 15 January to 12 February 1977, why the fifty years end on 12 February 2027, and the two jubilees Nigeria must choose between. Knowing what was done makes these prayers pointed.
+
 ## FESTAC 77 prayer points: this week's focus
 
 **Prophetic prayer focus, Monday 23 to Friday 27 November 2026:** O Lord, terminate the evil of FESTAC '77 and loose its stronghold on Nigeria our nation!
@@ -199,7 +209,7 @@ draft: true
 
 These prayers continue in [FESTAC 77 prayer points, Part 2: purge the land and heal Nigeria](/articles/festac-77-prayer-points-part-2/).
 
-For the history behind these prayers, read [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) and [Nigeria before and after FESTAC 77](/articles/nigeria-before-and-after-festac-77/). To pray with others, join the [GAIN prayer room](/about/#pray).
+For the history behind these prayers, watch our film [Nigeria: The Lease](https://www.youtube.com/watch?v=cvPHKK3gamE) and read [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) and [Nigeria before and after FESTAC 77](/articles/nigeria-before-and-after-festac-77/). To pray with others, join the [GAIN prayer room](/about/#pray).
 
 ## Questions this article answers
 
@@ -209,7 +219,7 @@ They are prayers for Nigeria written by Apostle Cyril Ugochukwu Ineh, asking God
 
 ### What was FESTAC 77, and why do Christians pray about it?
 
-FESTAC 77 was the Second World Black and African Festival of Arts and Culture, held in Lagos and Kaduna from 15 January to 12 February 1977. Many Nigerian Christians believe the rites, libations and shrines of those four weeks dedicated the nation to idols. Our article [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) tells the story in full.
+FESTAC 77 was the Second World Black and African Festival of Arts and Culture, held in Lagos and Kaduna from 15 January to 12 February 1977. Many Nigerian Christians believe the rites, libations and shrines of those four weeks dedicated the nation to idols. Our film [Nigeria: The Lease](https://www.youtube.com/watch?v=cvPHKK3gamE) and our article [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) tell the story in full.
 
 ### Which scriptures are used in these prayers against evil foundations and altars?
 
