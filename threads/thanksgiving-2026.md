@@ -12,7 +12,7 @@ Connecting Nations • Empowering People • Transforming Lives
 Pray with us. Our goal is a 24/7 prayer platform, where prayer never stops until the Lord returns. For now we pray Monday to Friday, 5pm to 5am GMT.
 ---
 See the prayer hours in your own time zone and join our WhatsApp prayer community:
-https://gloriousanchor.com/about/#pray
+https://gloriousanchor.com/pray/
 
 Who we are, and our mission document to download:
 https://gloriousanchor.com/about/
@@ -37,7 +37,7 @@ Connecting Nations • Empowering People • Transforming Lives
 Pray with us
 Our goal is a 24/7 prayer platform, where prayer never stops until the Lord returns.
 For now we pray Monday to Friday, 5pm to 5am GMT.
-See the hours in your own time zone: https://www.gloriousanchor.com/about/#pray
+See the hours in your own time zone: https://www.gloriousanchor.com/pray/
 Join our WhatsApp prayer community: https://chat.whatsapp.com/KDDkJ7PSZyq2Kn3nDpKBqe
 
 Website: https://www.gloriousanchor.com

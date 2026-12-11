@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 11 December 2026
+
+- **Prayer times in your own time zone, at one short link: [gloriousanchor.com/pray](/pray/).** It opens straight on the hours of the GAIN prayer room on your own clock, says whether the room is open now or when it next opens, and lets you check another time zone for family and friends. Older links to the prayer section of the About page now open it too.
+
 ## 10 December 2026
 
 - **The film in the FESTAC 77 article now plays at full width.** *Nigeria: The Lease* used to show in a small box in the middle of [the article](/articles/festac-77-nigeria-idolatry-repentance/); it now fills the column on phones and computers.

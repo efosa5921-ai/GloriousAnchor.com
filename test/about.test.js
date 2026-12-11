@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { socialLinks, contactDetails, detailsText, renderAboutPage, prayerSchedule, clock, whatsappSignupHtml } from '../scripts/lib/about.js';
+import { socialLinks, contactDetails, detailsText, renderAboutPage, renderPrayPage, prayerSchedule, clock, whatsappSignupHtml } from '../scripts/lib/about.js';
 import { missionBody } from '../scripts/mission-pdf.js';
 
 const site = {
@@ -73,4 +73,25 @@ test('the WhatsApp sign-up collects the number with consent, and only when a But
   const html = whatsappSignupHtml({ ...site, newsletter: 'https://buttondown.com/gloriousanchor' });
   for (const want of ['action="https://buttondown.com/api/emails/embed-subscribe/gloriousanchor"', 'name="metadata__whatsapp" required', 'name="tag" value="whatsapp-updates"', 'type="checkbox" required', 'name="email" required', 'I agree to receive messages']) assert.ok(html.includes(want), want);
   assert.ok(renderAboutPage({ ...site, newsletter: 'https://buttondown.com/gloriousanchor' }).includes('id="whatsapp-updates"'));
+});
+
+test('the prayer-times page opens on the hours, with the join link, the zone checker and the set hours for no-JavaScript readers', () => {
+  const s = { ...site, whatsappCommunity: 'https://chat.whatsapp.com/xyz', prayerDays: 'Monday to Friday', prayerFrom: '17:00', prayerTo: '05:00', prayerTimeZone: 'UTC', prayerZoneLabel: 'GMT' };
+  const html = renderPrayPage(s, { now: new Date('2026-12-11T10:00:00Z') });
+  assert.match(html, /<link rel="canonical" href="https:\/\/gloriousanchor\.com\/pray\/">/);
+  assert.match(html, /id="prayTime">5pm to 5am</);
+  assert.match(html, /id="prayDays">Monday to Friday</);
+  assert.match(html, /href="https:\/\/chat\.whatsapp\.com\/xyz"/);
+  assert.match(html, /<select id="prayZone">[\s\S]*America\/New_York/);
+  assert.match(html, /window\.PRAY=\{"from":"17:00","to":"05:00","zone":"UTC","days":\[1,5\]\}/);
+  assert.match(html, /Monday to Friday, 5pm to 5am GMT/);
+  assert.ok(!/<\/script>[^]*<\/script>[^]*<\/script>[^]*<\/script>/.test(html.split('</head>')[0]), 'no script in the head');
+  const none = renderPrayPage({ ...site });
+  assert.ok(!none.includes('window.PRAY') && !none.includes('prayZone'), 'no hours set: no checker');
+});
+
+test('old links to the About page prayer section open the prayer-times page', () => {
+  const html = renderAboutPage({ ...site, whatsappCommunity: 'https://chat.whatsapp.com/xyz', prayerDays: 'Monday to Friday', prayerFrom: '17:00', prayerTo: '05:00', prayerTimeZone: 'UTC' });
+  assert.match(html, /location\.hash==='#pray'\)location\.replace\('\.\.\/pray\/'\)/);
+  assert.match(html, /href="\.\.\/pray\/">Prayer times in your time zone</);
 });

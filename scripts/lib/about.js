@@ -176,6 +176,7 @@ export function renderAboutPage(site, { mission = null, now = new Date(), writer
   <link rel="icon" href="../assets/anchor.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../styles.css">
   <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
+  <script>if(location.hash==='#pray')location.replace('../pray/');</script>
 </head>
 <body class="article-page about-page">
   <header class="masthead"><div class="wrap masthead__row">
@@ -217,7 +218,7 @@ ${site.whatsappCommunity ? `    <section class="about__section about__mission" i
       <p>For now, our prayer community meets on WhatsApp${hours ? `, ${esc(hours.text)}` : ''}. Everyone is welcome.</p>
       ${hours?.from ? `<p class="about__local" id="prayLocal" data-from="${hours.from}" data-to="${hours.to}" data-base="${esc(`${clock(site.prayerFrom)} to ${clock(site.prayerTo)}`)}" data-day="${hours.day}"${hours.days ? ` data-days="${hours.days.join(',')}"` : ''} hidden></p>
       <script>(function(){var e=document.getElementById('prayLocal');if(!e)return;try{var a=new Date(e.dataset.from),f=function(d){var h=d.getHours(),m=d.getMinutes();if(!m&&h===12)return'12 noon';if(!m&&!h)return'12 midnight';return(h%12||12)+(m?':'+(m<10?'0':'')+m:'')+(h<12?'am':'pm');};var t=f(a)+' to '+f(new Date(e.dataset.to));if(t===e.dataset.base)return;var z='';try{z=(Intl.DateTimeFormat().resolvedOptions().timeZone||'').split('/').pop().replace(/_/g,' ');}catch(x){}var w='';if(e.dataset.days){var n=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],s=(a.getDay()-Number(e.dataset.day)+7)%7,r=e.dataset.days.split(',');w=', '+n[(Number(r[0])+s)%7]+' to '+n[(Number(r[1])+s)%7];}e.innerHTML='<strong>In your time zone'+(z?' ('+z+')':'')+':</strong> '+t+w+'.';e.hidden=false;}catch(x){}})();</script>` : ''}
-      <p><a class="btn" href="${esc(site.whatsappCommunity)}" target="_blank" rel="noopener">Join the prayer community on WhatsApp</a></p>
+      <p><a class="btn" href="${esc(site.whatsappCommunity)}" target="_blank" rel="noopener">Join the prayer community on WhatsApp</a> <a class="btn btn--ghost" href="../pray/">Prayer times in your time zone</a></p>
     </section>
 
 ` : ''}${whatsappSignupHtml(site) ? `    ${whatsappSignupHtml(site)}` : ''}    <section class="about__section" id="follow">
@@ -254,3 +255,122 @@ ${writers.length ? `    <section class="about__section" id="writers">
 </html>
 `;
 }
+
+/**
+ * The prayer-times page (/pray/): the one link to share when someone asks "when do you pray, in my time?".
+ * It opens on the answer: the prayer hours in the visitor's own time zone, worked out on their device, whether the
+ * prayer room is open now or when it next opens, and a time-zone checker for anyone praying with family or friends
+ * elsewhere. The hours come from prayerDays, prayerFrom, prayerTo and prayerTimeZone in the site settings, so a
+ * change there (or a daylight-saving change) needs no code change. Without JavaScript the page still shows the hours
+ * in the set time zone.
+ */
+const CHECK_ZONES = [
+  ['Africa/Lagos', 'Lagos, Abuja, Kinshasa'], ['Africa/Accra', 'Accra, Dakar'], ['Africa/Johannesburg', 'Johannesburg, Harare'],
+  ['Africa/Nairobi', 'Nairobi, Kampala, Addis Ababa'], ['Africa/Cairo', 'Cairo'], ['Europe/London', 'London, Dublin'],
+  ['Europe/Berlin', 'Berlin, Paris, Rome, Madrid'], ['Asia/Dubai', 'Dubai'], ['Asia/Kolkata', 'India'], ['Asia/Singapore', 'Singapore, Manila'],
+  ['Asia/Seoul', 'Seoul, Tokyo'], ['Australia/Sydney', 'Sydney, Melbourne'], ['America/Sao_Paulo', 'São Paulo'],
+  ['America/New_York', 'New York, Toronto, Atlanta (Eastern)'], ['America/Chicago', 'Chicago, Houston, Dallas (Central)'],
+  ['America/Denver', 'Denver (Mountain)'], ['America/Los_Angeles', 'Los Angeles, Seattle (Pacific)'],
+];
+
+export function renderPrayPage(site, { now = new Date() } = {}) {
+  const hours = prayerSchedule(site, now);
+  const b = base(site);
+  const network = site.network || site.name;
+  const short = (network.match(/\(([^)]+)\)/) || [])[1] || site.name;
+  const names = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const span = String(site.prayerDays || '').toLowerCase().match(new RegExp(`(${names.join('|')})\\s*(?:to|-|–)\\s*(${names.join('|')})`));
+  const cfg = hours?.from && span ? { from: site.prayerFrom, to: site.prayerTo, zone: site.prayerTimeZone || 'UTC', days: [names.indexOf(span[1]), names.indexOf(span[2])] } : null;
+  const setText = hours ? hours.text : '';
+  const description = `When ${short} prays, in your own time zone${setText ? `: ${setText}` : ''}. Join the prayer room on WhatsApp.`;
+  const title = `Prayer times in your time zone — ${short} prayer room`;
+  const options = CHECK_ZONES.map(([z, label]) => `<option value="${esc(z)}">${esc(label)}</option>`).join('');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${esc(title)}</title>
+  <meta name="description" content="${esc(description)}">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0b1f3a">
+  <link rel="canonical" href="${esc(b)}/pray/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${esc(title)}">
+  <meta property="og:description" content="${esc(description)}">
+  <meta property="og:image" content="${esc(b)}/assets/social.jpg">
+  <meta property="og:url" content="${esc(b)}/pray/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/anchor.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="article-page about-page pray-page">
+  <header class="masthead"><div class="wrap masthead__row">
+    <a class="brand" href="../" aria-label="${esc(site.name)} home"><svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><use href="../assets/anchor.svg#anchor"/></svg><span class="brand__text"><span class="brand__name">${esc(site.name)}</span><span class="brand__tag">Pray with us</span></span></a>
+    <nav class="masthead__tools article-nav"><a href="../about/">About us</a></nav>
+  </div></header>
+  <main class="wrap about">
+    <section class="pray" id="your-time" aria-live="polite">
+      <p class="digest__kicker">${esc(short)} prayer room</p>
+      <h1 class="pray__h1">When we pray, in your time</h1>
+      <div class="pray__card">
+        <p class="pray__where" id="prayWhere">${hours ? `Set in ${esc(site.prayerZoneLabel || site.prayerTimeZone || 'UTC')}` : ''}</p>
+        <p class="pray__time" id="prayTime">${hours ? esc(`${clock(site.prayerFrom)} to ${clock(site.prayerTo)}`) : esc(setText)}</p>
+        <p class="pray__days" id="prayDays">${site.prayerDays ? esc(site.prayerDays) : ''}</p>
+        <p class="pray__status" id="prayStatus" hidden></p>
+        ${site.whatsappCommunity ? `<p class="pray__join"><a class="btn" href="${esc(site.whatsappCommunity)}" target="_blank" rel="noopener">Join the prayer room on WhatsApp</a></p>` : ''}
+      </div>
+${cfg ? `      <div class="pray__check">
+        <label for="prayZone">Check another time zone</label>
+        <select id="prayZone"><option value="">My time zone</option>${options}</select>
+        <p class="pray__other" id="prayOther" hidden></p>
+      </div>` : ''}
+      <p class="pray__set">${hours ? `The hours are set in ${esc(site.prayerZoneLabel || site.prayerTimeZone || 'UTC')}: ${esc(hours.text)}.` : ''} Each night's prayer runs past midnight into the next morning.</p>
+    </section>
+
+    <section class="about__section">
+      <h2>A prayer room that never closes</h2>
+      <p>We pray to gather, even as we gather to pray. Our goal is a prayer platform that runs 24 hours a day, seven days a week, where prayer never stops until the Lord returns. As more people join, we add hours until the watch runs day and night.</p>
+      <p>Everyone is welcome. Come in for an hour or stay the night. <a href="../about/">More about ${esc(short)}</a>.</p>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer__row">
+      <div><p class="footer__verse">${esc(site.verse || '')}</p><p><strong>${esc(site.name)}</strong> · <a href="../">Headlines</a> · <a href="../about/">About us</a></p></div>
+    </div>
+  </footer>
+${cfg ? `  <script>window.PRAY=${JSON.stringify(cfg)};</script>
+  <script>${PRAY_SCRIPT}</script>` : ''}
+</body>
+</html>
+`;
+}
+
+// Runs in the visitor's browser. Works out each prayer night as real instants from the hours set in the site's time
+// zone (following daylight saving), then shows them on the visitor's clock, or on the clock of the zone they pick.
+const PRAY_SCRIPT = `(function(){var P=window.PRAY;if(!P)return;
+function parts(z,d){var o={};new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',weekday:'short'}).formatToParts(d).forEach(function(p){o[p.type]=p.value;});return o;}
+function off(z,d){var p=parts(z,d);return (Date.UTC(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute,+p.second)-d.getTime())/60000;}
+function at(y,m,d,hm){var t=hm.split(':'),g=Date.UTC(y,m,d,+t[0],+t[1]);return new Date(g-off(P.zone,new Date(g))*60000);}
+var WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAY=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function inRun(w){var a=P.days[0],b=P.days[1];return a<=b?(w>=a&&w<=b):(w>=a||w<=b);}
+function nights(now){var out=[],p=parts(P.zone,now),base=Date.UTC(+p.year,+p.month-1,+p.day);for(var i=-1;i<9;i++){var d=new Date(base+i*864e5);if(!inRun(d.getUTCDay()))continue;var s=at(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),P.from),e=at(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),P.to);if(e<=s)e=new Date(e.getTime()+864e5);out.push([s,e]);}return out;}
+function clock(z,d){var p=parts(z,d),h=+p.hour%24,m=+p.minute;if(!m&&h===12)return '12 noon';if(!m&&!h)return '12 midnight';return (h%12||12)+(m?':'+(m<10?'0':'')+m:'')+(h<12?'am':'pm');}
+function wd(z,d){return DAY[WD.indexOf(parts(z,d).weekday)];}
+function first(z,list){var seen={},o=[];list.forEach(function(n){var k=wd(z,n[0]);if(!seen[k]){seen[k]=1;o.push(n);}});return o;}
+function describe(z,now){var list=nights(now),wk=[],p=parts(P.zone,now),base=Date.UTC(+p.year,+p.month-1,+p.day),w0=new Date(base).getUTCDay();
+ for(var i=0;i<7;i++){var dd=(P.days[0]+i)%7;if(!inRun(dd))continue;var shift=(dd-w0+7)%7,d=new Date(base+shift*864e5);wk.push(at(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),P.from));}
+ var s=list[0][0],e=list[0][1],days=wk.length?wd(z,wk[0])+' to '+wd(z,wk[wk.length-1]):'';
+ for(var j=0;j<list.length;j++){if(list[j][1]>now){s=list[j][0];e=list[j][1];break;}}
+ return {time:clock(z,s)+' to '+clock(z,e),days:days,open:s<=now&&now<e,start:s,end:e};}
+function span(ms){var m=Math.max(1,Math.round(ms/6e4)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60,o=[];if(d)o.push(d+(d>1?' days':' day'));if(h)o.push(h+(h>1?' hours':' hour'));if(!d&&mm&&h<3)o.push(mm+(mm>1?' minutes':' minute'));return o.join(' ');}
+var here='';try{here=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(x){}
+function name(z){return z?z.split('/').pop().replace(/_/g,' '):'';}
+function show(){var now=new Date(),z=here||P.zone,r=describe(z,now);
+ document.getElementById('prayWhere').textContent='In your time zone'+(here?' ('+name(here)+')':'');
+ document.getElementById('prayTime').textContent=r.time;document.getElementById('prayDays').textContent=r.days;
+ var st=document.getElementById('prayStatus');st.hidden=false;st.className='pray__status'+(r.open?' pray__status--open':'');
+ st.textContent=r.open?'The prayer room is open now, until '+clock(z,r.end)+'.':'Next prayer: '+wd(z,r.start)+' at '+clock(z,r.start)+', in '+span(r.start-now)+'.';
+ var sel=document.getElementById('prayZone'),o=document.getElementById('prayOther');if(sel&&o){if(sel.value){var q=describe(sel.value,now),lab=sel.options[sel.selectedIndex].text;o.innerHTML='';var b=document.createElement('strong');b.textContent=lab+': ';o.appendChild(b);o.appendChild(document.createTextNode(q.time+', '+q.days+'.'));o.hidden=false;}else o.hidden=true;}}
+try{show();var sel=document.getElementById('prayZone');if(sel)sel.addEventListener('change',show);setInterval(show,60000);}catch(x){}
+})();`;

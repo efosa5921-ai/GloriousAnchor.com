@@ -22,7 +22,7 @@ import { fetchWithFallbacks } from './lib/fallbacks.js';
 import { computeHealth } from './lib/health.js';
 import { compilePost, postToArticle, renderPostPage, renderIndexPage, renderFeed, seoWarnings, OWN_SOURCE } from './lib/posts.js';
 import { normaliseChurch, geocodeKey, nominatimUrl, parseNominatim } from './lib/churches.js';
-import { renderAboutPage } from './lib/about.js';
+import { renderAboutPage, renderPrayPage } from './lib/about.js';
 import { validateWriters, renderWriterPage } from './lib/writers.js';
 import { subscribeHtml, followHtml, sitemapXml, homeJsonLd, churchJsonLd, sectionJsonLd, sectionLinksHtml, prerenderCards, metaTags, churchSlug, base as siteBase } from './lib/seo.js';
 import { readdir } from 'node:fs/promises';
@@ -252,7 +252,7 @@ function validate(config) {
     if (s.fallbacks !== undefined && !Array.isArray(s.fallbacks)) throw new Error(`feeds.json: "fallbacks" on "${s.id}" must be a list`);
   }
   // Section landing pages live at /<slug>/, so a category's slug may not be one of the site's fixed paths.
-  const reserved = new Set(['articles', 'churches', 'digest', 'quiz', 's', 'data', 'assets', 'admin', 'videos', 'harvest']);
+  const reserved = new Set(['articles', 'churches', 'digest', 'quiz', 's', 'data', 'assets', 'admin', 'videos', 'harvest', 'about', 'pray', 'drafts', 'church-finder']);
   for (const c of config.categories) {
     const slug = c.slug || c.id;
     if (!['top', 'ours'].includes(c.id) && reserved.has(slug) && !Object.values(config.site?.brands || {}).some((br) => br?.category === c.id)) throw new Error(`feeds.json: category "${c.id}" needs a "slug" that is not a fixed path (${slug} is taken)`);
@@ -340,7 +340,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
       .replace(/<span class="brand__name">[^<]*<\/span>/, `<span class="brand__name">${escHtml(name)}</span>`)
       .replace(/<span class="brand__tag">[^<]*<\/span>/, `<span class="brand__tag">${escHtml(tagline || '')}</span>`)
       .replaceAll('href="assets/', 'href="../assets/').replaceAll('src="assets/', 'src="../assets/').replaceAll('href="styles.css"', 'href="../styles.css"').replaceAll('src="app.js"', 'src="../app.js"')
-      .replaceAll('href="data/', 'href="../data/').replaceAll('href="feed.xml"', 'href="../feed.xml"').replaceAll('href="digest/', 'href="../digest/').replaceAll('href="quiz/', 'href="../quiz/').replaceAll('href="articles/', 'href="../articles/').replaceAll('href="churches/', 'href="../churches/').replaceAll('href="church-finder/', 'href="../church-finder/').replaceAll('href="admin/', 'href="../admin/').replaceAll('href="about/', 'href="../about/').replaceAll('href="harvest/', 'href="../harvest/');
+      .replaceAll('href="data/', 'href="../data/').replaceAll('href="feed.xml"', 'href="../feed.xml"').replaceAll('href="digest/', 'href="../digest/').replaceAll('href="quiz/', 'href="../quiz/').replaceAll('href="articles/', 'href="../articles/').replaceAll('href="churches/', 'href="../churches/').replaceAll('href="church-finder/', 'href="../church-finder/').replaceAll('href="pray/', 'href="../pray/').replaceAll('href="admin/', 'href="../admin/').replaceAll('href="about/', 'href="../about/').replaceAll('href="harvest/', 'href="../harvest/');
     await mkdir(path.join(DIST, slug), { recursive: true });
     await writeFile(path.join(DIST, slug, 'index.html'), page);
   };
@@ -402,6 +402,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
   const entries = [
     { url: `${b}/`, changefreq: 'hourly', priority: 1.0 },
     { url: `${b}/about/`, changefreq: 'monthly', priority: 0.8 },
+    { url: `${b}/pray/`, changefreq: 'monthly', priority: 0.8 },
     { url: `${b}/articles/`, changefreq: 'weekly', priority: 0.8 },
     ...posts.map((p) => ({ url: p.url, lastmod: p.publishedAt, changefreq: 'monthly', priority: 0.9 })),
     ...writers.map((w) => ({ url: `${b}/writers/${w.slug}/`, changefreq: 'monthly', priority: 0.6 })),
@@ -420,7 +421,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
   const llms = [`# ${site.name}`, '', `> ${site.tagline || 'Christian news, voices and video, anchored in one place.'}`, '',
     `${site.name} is a Christian news and teaching site published from Nigeria for believers everywhere. It gathers headlines from trusted Christian publishers, publishes its own reported articles and teaching, and keeps a directory of churches.`, '',
     '## Our articles', '', ...posts.map((p) => `- [${p.title}](${p.url}): ${p.summary}`), '',
-    '## Sections', '', `- [Headlines](${b}/)`, `- [All articles](${b}/articles/)`, ...sections.map((s) => `- [${s.label}](${b}/${s.slug}/)`), `- [Church finder](${b}/church-finder/)`, `- [Daily digest](${b}/digest/)`, '',
+    '## Sections', '', `- [Headlines](${b}/)`, `- [All articles](${b}/articles/)`, ...sections.map((s) => `- [${s.label}](${b}/${s.slug}/)`), `- [Church finder](${b}/church-finder/)`, `- [Daily digest](${b}/digest/)`, `- [Prayer times in your time zone](${b}/pray/)`, '',
     '## Feeds', '', `- [Articles RSS](${b}/articles/feed.xml)`, `- [Headlines RSS](${b}/feed.xml)`, `- [Sitemap](${b}/sitemap.xml)`, ''].join('\n');
   await writeFile(path.join(DIST, 'llms.txt'), llms);
   // Analytics (optional, privacy-friendly): injected into every page only when a site id is set.
@@ -701,6 +702,9 @@ async function main() {
   } catch { /* no mission document yet: the page leaves that section out */ }
   await mkdir(path.join(DIST, 'about'), { recursive: true });
   await writeFile(path.join(DIST, 'about', 'index.html'), renderAboutPage(site, { mission, writers: own.writers || [] }));
+  // Prayer times in the visitor's own time zone: the short link to share for the prayer room (see lib/about.js).
+  await mkdir(path.join(DIST, 'pray'), { recursive: true });
+  await writeFile(path.join(DIST, 'pray', 'index.html'), renderPrayPage(site));
 
   // The Harvest: Muslims leaving Islam, as far as it can be counted (see lib/harvest.js and harvest.json).
   const harvestConfig = await readJson(path.join(ROOT, 'harvest.json'), { channels: [], figures: [] });

@@ -11,7 +11,7 @@ about: FESTAC 77|https://en.wikipedia.org/wiki/FESTAC_77, Nigeria|https://en.wik
 draft: true
 ---
 
-*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the second of his FESTAC '77 prayers. It follows [Part 1](/articles/festac-77-prayer-points-part-1/). There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/about/#pray).*
+*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the second of his FESTAC '77 prayers. It follows [Part 1](/articles/festac-77-prayer-points-part-1/). There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/pray/).*
 
 ## Before you pray: watch and read the story of FESTAC 77
 
@@ -197,7 +197,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 These prayers began in [FESTAC 77 prayer points, Part 1: O Lord, terminate the evil of FESTAC '77](/articles/festac-77-prayer-points-part-1/).
 
-For the history behind these prayers, watch our film [Nigeria: The Lease](https://www.youtube.com/watch?v=cvPHKK3gamE) and read [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) and [Nigeria before and after FESTAC 77](/articles/nigeria-before-and-after-festac-77/). To pray with others, join the [GAIN prayer room](/about/#pray).
+For the history behind these prayers, watch our film [Nigeria: The Lease](https://www.youtube.com/watch?v=cvPHKK3gamE) and read [FESTAC 77: the four weeks Nigeria was leased to darkness](/articles/festac-77-nigeria-idolatry-repentance/) and [Nigeria before and after FESTAC 77](/articles/nigeria-before-and-after-festac-77/). To pray with others, join the [GAIN prayer room](/pray/).
 
 ## Questions this article answers
 
@@ -215,7 +215,7 @@ Day 3 prays 2 Chronicles 7:14, Joel 2:12, Joel 2:23, Romans 12:1 and Philippians
 
 ### How should I pray these prayer points?
 
-Take one day's points at a time, Monday to Friday, and pray each one aloud with its scripture. Each day ends with your own prayer points as the Spirit leads, and Friday closes with thirty minutes of your own prayers and a five-minute declaration over Nigeria. You can pray alone or join the [GAIN prayer room](/about/#pray), where we pray together through the night.
+Take one day's points at a time, Monday to Friday, and pray each one aloud with its scripture. Each day ends with your own prayer points as the Spirit leads, and Friday closes with thirty minutes of your own prayers and a five-minute declaration over Nigeria. You can pray alone or join the [GAIN prayer room](/pray/), where we pray together through the night.
 
 ### Who wrote these prayers?
 
