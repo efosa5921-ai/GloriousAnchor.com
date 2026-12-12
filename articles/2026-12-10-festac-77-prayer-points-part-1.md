@@ -11,7 +11,7 @@ about: FESTAC 77|https://en.wikipedia.org/wiki/FESTAC_77, Nigeria|https://en.wik
 draft: true
 ---
 
-*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the first of his FESTAC '77 prayers. There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/pray/). The prayers continue in [Part 2](/articles/festac-77-prayer-points-part-2/).*
+*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the first of his FESTAC '77 prayers. There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud whenever you choose, a day's set at a time or all at once, on your own, with your family or with us in the [GAIN prayer room](/pray/). The prayers continue in [Part 2](/articles/festac-77-prayer-points-part-2/).*
 
 ## Before you pray: watch and read the story of FESTAC 77
 
@@ -29,7 +29,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **Theme:** FESTAC '77 is terminated! Nigeria is free!
 
-## Day 1, Monday: Terminate the foundation
+## Day 1: Terminate the foundation
 
 **1.** O Lord, terminate the evil foundation laid by FESTAC '77 in Nigeria, and destroy its fruits forever!
 
@@ -61,7 +61,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 *Generate your own prayer points as the Spirit leads.*
 
-## Day 2, Tuesday: Loose the stronghold
+## Day 2: Loose the stronghold
 
 **8.** Father, close every evil gate opened in Lagos, in Nigeria, during FESTAC '77!
 
@@ -93,7 +93,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 *Generate your own prayer points as the Spirit leads.*
 
-## Day 3, Wednesday: Loose Nigeria (continued)
+## Day 3: Loose Nigeria (continued)
 
 **15.** O Lord, let the thunder of God scatter every gathering of darkness still celebrating FESTAC '77 in the spirit!
 
@@ -125,7 +125,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 *Generate your own prayer points as the Spirit leads.*
 
-## Day 4, Thursday: Loose the people
+## Day 4: Loose the people
 
 **22.** Father, loose Nigeria from the spirit of backwardness and stagnation tied to FESTAC '77!
 
@@ -157,7 +157,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 *Generate your own prayer points as the Spirit leads.*
 
-## Day 5, Friday: A voice that prevails: Nigeria is free!
+## Day 5: A voice that prevails: Nigeria is free!
 
 **29.** O Lord, loose the minds of Nigerians from the spirit of idolatry and fear of idols!
 
@@ -227,7 +227,7 @@ Day 1 prays Psalm 11:3, 1 Kings 18:38, Isaiah 28:18, Colossians 2:14, Matthew 15
 
 ### How should I pray these prayer points?
 
-Take one day's points at a time, Monday to Friday, and pray each one aloud with its scripture. Each day ends with time for your own prayer points as the Spirit leads, and the last day closes with a declaration over Nigeria. You can pray alone or join the [GAIN prayer room](/pray/), where we pray together through the night.
+Pray them whenever you choose: one day's set at a time, several together, or all in one sitting. Pray each point aloud with its scripture. Each day ends with time for your own prayer points as the Spirit leads, and the last day closes with a declaration over Nigeria. You can pray alone or join the [GAIN prayer room](/pray/), where we pray together through the night.
 
 ### Who wrote these prayers?
 

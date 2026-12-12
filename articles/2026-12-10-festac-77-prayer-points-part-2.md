@@ -11,7 +11,7 @@ about: FESTAC 77|https://en.wikipedia.org/wiki/FESTAC_77, Nigeria|https://en.wik
 draft: true
 ---
 
-*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the second of his FESTAC '77 prayers. It follows [Part 1](/articles/festac-77-prayer-points-part-1/). There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud a day at a time, on your own, with your family or with us in the [GAIN prayer room](/pray/).*
+*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the second of his FESTAC '77 prayers. It follows [Part 1](/articles/festac-77-prayer-points-part-1/). There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud whenever you choose, a day's set at a time or all at once, on your own, with your family or with us in the [GAIN prayer room](/pray/).*
 
 ## Before you pray: watch and read the story of FESTAC 77
 
@@ -27,7 +27,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **Prophetic prayer focus:** Continuation: O Lord, terminate the evil of FESTAC '77 in our nation Nigeria.
 
-## Day 1, Monday: Purge the land, O Lord
+## Day 1: Purge the land, O Lord
 
 **1.** Father, loose Nigeria from the spirit of corruption and bribery that grew after FESTAC '77!
 
@@ -59,7 +59,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **8.** Generate your own prayer points as the Spirit leads.
 
-## Day 2, Tuesday: Cleanse the venues, O Lord
+## Day 2: Cleanse the venues, O Lord
 
 **9.** O Lord, destroy every evil monument and relic of FESTAC '77 that still speaks evil!
 
@@ -91,7 +91,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **16.** Generate your own prayer points as the Spirit leads.
 
-## Day 3, Wednesday: Repentance and restoration
+## Day 3: Repentance and restoration
 
 **17.** Father, let every king, oba, emir and chief under the yoke of FESTAC '77 be delivered and turn to God!
 
@@ -123,7 +123,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **24.** Generate your own prayer points as the Spirit leads.
 
-## Day 4, Thursday: Deliverance for the people
+## Day 4: Deliverance for the people
 
 **25.** O Lord, let every demonic festival that followed the pattern of FESTAC '77 be terminated!
 
@@ -155,7 +155,7 @@ Then read the article the film is drawn from: [FESTAC 77: the four weeks Nigeria
 
 **32.** Generate your own prayer points as the Spirit leads.
 
-## Day 5, Friday: Unity and healing
+## Day 5: Unity and healing
 
 **33.** Father, deliver our markets and businesses from the evil economy of FESTAC '77!
 
@@ -215,7 +215,7 @@ Day 3 prays 2 Chronicles 7:14, Joel 2:12, Joel 2:23, Romans 12:1 and Philippians
 
 ### How should I pray these prayer points?
 
-Take one day's points at a time, Monday to Friday, and pray each one aloud with its scripture. Each day ends with your own prayer points as the Spirit leads, and Friday closes with thirty minutes of your own prayers and a five-minute declaration over Nigeria. You can pray alone or join the [GAIN prayer room](/pray/), where we pray together through the night.
+Pray them whenever you choose: one day's set at a time, several together, or all in one sitting. Pray each point aloud with its scripture. Each day ends with your own prayer points as the Spirit leads, and the last day closes with thirty minutes of your own prayers and a five-minute declaration over Nigeria. You can pray alone or join the [GAIN prayer room](/pray/), where we pray together through the night.
 
 ### Who wrote these prayers?
 
