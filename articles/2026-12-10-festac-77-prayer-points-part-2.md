@@ -1,14 +1,13 @@
 ---
 title: FESTAC 77 prayer points, Part 2: purge the land, cleanse the venues and heal Nigeria
 searchTitle: FESTAC 77 Prayer Points, Part 2: Purge the Land, Heal Nigeria
-date: 2026-12-10T12:30:00Z
+date: 2026-12-12T22:46:00Z
 author: Apostle Cyril Ugochukwu Ineh
 summary: FESTAC 77 prayer points, Part 2: five days to purge the land and heal Nigeria, with 2 Chronicles 7:14, Hebrews 12:24 and Joel 2:23. By Apostle Cyril Ineh.
 image: images/festac-77-prayers-part-2.jpg
 categories: teaching
 keywords: FESTAC 77 prayer points, FESTAC 77 prayers part 2, prayer points for the healing of Nigeria, prayers of repentance for Nigeria, prayer points to purge the land, prayer points for national repentance with scriptures, 2 Chronicles 7:14 heal our land prayer, Hebrews 12:24 blood of sprinkling, Joel 2:23 latter rain, Apostle Cyril Ineh prayers
 about: FESTAC 77|https://en.wikipedia.org/wiki/FESTAC_77, Nigeria|https://en.wikipedia.org/wiki/Nigeria, Prayer in Christianity|https://en.wikipedia.org/wiki/Christian_prayer
-draft: true
 ---
 
 *From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the second of his FESTAC '77 prayers. It follows [Part 1](/articles/festac-77-prayer-points-part-1/). There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud whenever you choose, a day's set at a time or all at once, on your own, with your family or with us in the [GAIN prayer room](/pray/).*

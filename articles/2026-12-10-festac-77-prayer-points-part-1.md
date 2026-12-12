@@ -1,14 +1,13 @@
 ---
 title: FESTAC 77 prayer points, Part 1: O Lord, terminate the evil of FESTAC '77 and loose its stronghold on Nigeria
 searchTitle: FESTAC 77 Prayer Points, Part 1: Terminate the Evil Foundation
-date: 2026-12-10T12:00:00Z
+date: 2026-12-12T22:45:00Z
 author: Apostle Cyril Ugochukwu Ineh
 summary: FESTAC 77 prayer points for five days, each with its scripture: Psalm 11:3, Isaiah 28:18, Colossians 2:14. Written by Apostle Cyril Ugochukwu Ineh.
 image: images/festac-77-prayers-part-1.jpg
 categories: teaching
 keywords: FESTAC 77 prayer points, FESTAC 77 prayers, prayer points for Nigeria with scriptures, prayers against idolatry in Nigeria, prayer points to break evil foundations, prayer points against evil altars and covenants, Psalm 11:3 if the foundations be destroyed, Isaiah 28:18 covenant with death disannulled, Colossians 2:14 blotting out the handwriting, Apostle Cyril Ineh prayers
 about: FESTAC 77|https://en.wikipedia.org/wiki/FESTAC_77, Nigeria|https://en.wikipedia.org/wiki/Nigeria, Prayer in Christianity|https://en.wikipedia.org/wiki/Christian_prayer
-draft: true
 ---
 
 *From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This is the first of his FESTAC '77 prayers. There are five days of prayer points, and each one comes with its scripture from the King James Version. Pray them aloud whenever you choose, a day's set at a time or all at once, on your own, with your family or with us in the [GAIN prayer room](/pray/). The prayers continue in [Part 2](/articles/festac-77-prayer-points-part-2/).*

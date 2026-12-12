@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 12 December 2026
+
+- **New: FESTAC 77 prayer points by Apostle Cyril Ugochukwu Ineh, in two parts.** [Part 1](/articles/festac-77-prayer-points-part-1/) prays against the foundation and stronghold of FESTAC '77; [Part 2](/articles/festac-77-prayer-points-part-2/) prays to purge the land and heal Nigeria. Each prayer point comes with its scripture, to pray whenever you choose. They are the first of the Apostle's weekly prayers on the site.
+
 ## 11 December 2026
 
 - **Prayer times in your own time zone, at one short link: [gloriousanchor.com/pray](/pray/).** It opens straight on the hours of the GAIN prayer room on your own clock, says whether the room is open now or when it next opens, and lets you check another time zone for family and friends. Older links to the prayer section of the About page now open it too.
