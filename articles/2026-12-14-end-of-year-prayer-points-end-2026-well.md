@@ -11,7 +11,7 @@ about: New Year's Eve|https://en.wikipedia.org/wiki/New_Year%27s_Eve, Prayer in 
 draft: true
 ---
 
-*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This one is for the close of the year: fifty prayer points over five days, to end 2026 well and to cross into 2027 in peace. It prays for every GAIN member and family, for Gideon's Army, for our Beautiful Feet missionaries on the field and for the Nigerian Army. Each prayer point comes with its scripture from the King James Version. Pray them aloud whenever you choose, a day's set at a time or all at once, on your own, with your family or with us in the [GAIN prayer room](/pray/).*
+*From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This one is for the close of the year: fifty prayer points over five days, to end 2026 well and to cross into 2027 in peace. It prays for every GAIN member and family, for Gideon's Army (our group of prayer warriors), for our Beautiful Feet missionaries on the field and for the Nigerian Army. Each prayer point comes with its scripture from the King James Version. Pray them aloud whenever you choose, a day's set at a time or all at once, on your own, with your family or with us in the [GAIN prayer room](/pray/).*
 
 ## End of year prayer points: the prayer focus
 
@@ -155,7 +155,7 @@ draft: true
 
 > *And the very God of peace sanctify you wholly; and I pray God your whole spirit and soul and body be preserved blameless unto the coming of our Lord Jesus Christ.* (1 Thessalonians 5:23)
 
-**32.** Father, protect every Missionary - in the net, the village, in the city, on the road!
+**32.** Father, protect every Missionary - online, in the village, in the city, on the road!
 
 > *For he shall give his angels charge over thee, to keep thee in all thy ways.* (Psalm 91:11)
 
@@ -197,7 +197,7 @@ draft: true
 
 > *Enter into his gates with thanksgiving, and into his courts with praise: be thankful unto him, and bless his name.* (Psalm 100:4)
 
-**42.** Father, IT IS FINISHED! Every evil of year-ending is terminated out of our all!
+**42.** Father, IT IS FINISHED! Every evil of year-ending is terminated out of all our lives!
 
 > *When Jesus therefore had received the vinegar, he said, It is finished: and he bowed his head, and gave up the ghost.* (John 19:30)
 
@@ -217,7 +217,7 @@ draft: true
 
 > *Therefore, my beloved brethren, be ye stedfast, unmoveable, always abounding in the work of the Lord, forasmuch as ye know that your labour is not in vain in the Lord.* (1 Corinthians 15:58)
 
-**46a.** Father, bless GAIN anchor man Efosa Adun and family - their labour shall not be in vain in Jesus name.
+**46a.** Father, bless the GAIN anchor man and family - their labour shall not be in vain in Jesus name.
 
 > *Therefore, my beloved brethren, be ye stedfast, unmoveable, always abounding in the work of the Lord, forasmuch as ye know that your labour is not in vain in the Lord.* (1 Corinthians 15:58)
 
