@@ -6,6 +6,7 @@ summary: A running list of what has been added to the site, newest first.
 
 ## 18 December 2026
 
+- **Our posts on X now carry trending hashtags, when they fit.** Just before a post goes out, the site reads what is trending on X (worldwide, United States, United Kingdom and Nigeria) and adds up to two hashtags: trends about the faith, such as #Jesus or #HolySpirit, and trends that name the very subject of the post. A trend that has nothing to do with the post is never added.
 - **New: end of year prayer points by Apostle Cyril Ugochukwu Ineh.** [Fifty prayer points with scriptures](/articles/end-of-year-prayer-points-end-2026-well/) to end 2026 well and cross into 2027 in peace, with prayers for families, for our prayer warriors and missionaries, and for protection at the close of the year.
 
 ## 12 December 2026

@@ -76,13 +76,19 @@ export function findRepost(articles, needle) {
     || null;
 }
 
-export function xText(a, site) {
+/** The X post. Trending hashtags (see lib/trends.js) ride along only while the whole headline still fits. */
+export function xText(a, site, tags = []) {
   const who = a.internal ? '' : ` — ${a.source}`;
   const handle = site.xHandle ? ` via @${site.xHandle.replace(/^@/, '')}` : '';
   const link = shareUrl(a, site);
-  const tail = `${who}${handle}\n${link}`;
-  const room = X_MAX - (tail.length - link.length + URL_LEN) - 1;
   const full = postTitle(a);
+  const build = (use) => {
+    const tail = `${who}${handle}${use.map((t) => ` ${t}`).join('')}\n${link}`;
+    return { tail, room: X_MAX - (tail.length - link.length + URL_LEN) - 1 };
+  };
+  let use = [...tags];
+  while (use.length && build(use).room < full.length) use.pop();
+  const { tail, room } = build(use);
   const title = full.length > room ? `${full.slice(0, Math.max(0, room - 1)).trimEnd()}…` : full;
   return `${title}${tail}`;
 }

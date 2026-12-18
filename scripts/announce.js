@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { selectNew, selectAnniversaries, telegramMessage, xText, oauthHeader, findRepost, recordOutcome, postTitle, rememberUrls } from './lib/announce.js';
 import { dayIn } from './lib/anniversaries.js';
 import { previewImage } from './lib/share.js';
+import { fetchTrends, faithTrends, pickTags } from './lib/trends.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'dist', 'data');
@@ -82,10 +83,27 @@ async function uploadXImage(a, site) {
   }
 }
 
+/**
+ * What is trending on X, looked up once per run and only when there is something to post there (X bills each lookup).
+ * The places come from site.xTrendPlaces in feeds.json; an empty list switches trend tags off. A failure only means
+ * the post goes out without tags.
+ */
+let trendsPromise = null;
+function trendsOnce(site) {
+  const places = Array.isArray(site.xTrendPlaces) ? site.xTrendPlaces : [];
+  if (!places.length) return Promise.resolve([]);
+  trendsPromise ??= fetchTrends({ places, key: env.X_API_KEY, secret: env.X_API_SECRET, bearer: env.X_BEARER_TOKEN, warn: (m) => console.warn(`  (${m})`) })
+    .then((list) => { console.log(`announce: ${list.length} X trend(s) read; faith trends: ${faithTrends(list).map((t) => t.name).join(', ') || 'none'}`); return list; })
+    .catch((err) => { console.warn(`  (no X trends this run: ${err.message})`); return []; });
+  return trendsPromise;
+}
+
 async function postX(a, site) {
   const url = 'https://api.twitter.com/2/tweets';
   const mediaId = await uploadXImage(a, site);
-  const body = { text: xText(a, site), ...(mediaId ? { media: { media_ids: [mediaId] } } : {}) };
+  const tags = pickTags(a, await trendsOnce(site), { max: 2 });
+  if (tags.length) console.log(`  (trending: ${tags.join(' ')})`);
+  const body = { text: xText(a, site, tags), ...(mediaId ? { media: { media_ids: [mediaId] } } : {}) };
   const res = await fetch(url, {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: oauthHeader({ method: 'POST', url, ...x }) },
     body: JSON.stringify(body),

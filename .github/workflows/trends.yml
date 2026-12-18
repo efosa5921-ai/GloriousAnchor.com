@@ -1,0 +1,30 @@
+name: X trends
+
+# Shows what is trending on X and which trends the site would add to its posts as hashtags.
+# X bills one small request per place listed in feeds.json (site.xTrendPlaces), so this only runs when started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      headline:
+        description: 'Optional: a headline, to see the hashtags a post with it would carry'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  trends:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/trends.js "$HEADLINE"
+        env:
+          HEADLINE: ${{ inputs.headline }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
