@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 18 December 2026
+
+- **New: end of year prayer points by Apostle Cyril Ugochukwu Ineh.** [Fifty prayer points with scriptures](/articles/end-of-year-prayer-points-end-2026-well/) to end 2026 well and cross into 2027 in peace, with prayers for families, for our prayer warriors and missionaries, and for protection at the close of the year.
+
 ## 12 December 2026
 
 - **New: FESTAC 77 prayer points by Apostle Cyril Ugochukwu Ineh, in two parts.** [Part 1](/articles/festac-77-prayer-points-part-1/) prays against the foundation and stronghold of FESTAC '77; [Part 2](/articles/festac-77-prayer-points-part-2/) prays to purge the land and heal Nigeria. Each prayer point comes with its scripture, to pray whenever you choose. They are the first of the Apostle's weekly prayers on the site.

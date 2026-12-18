@@ -1,14 +1,13 @@
 ---
 title: End of year prayer points: O Lord, help us to end this year well; we reject the evil of year-ending
 searchTitle: End of Year Prayer Points to End 2026 Well, With Scriptures
-date: 2026-12-14T12:00:00Z
+date: 2026-12-18T15:51:00Z
 author: Apostle Cyril Ugochukwu Ineh
 summary: End of year prayer points to end 2026 well and cross into 2027 in peace, each with its scripture: Ecclesiastes 7:8, Psalm 91:10, Isaiah 54:17.
 image: images/end-the-year-well-prayers.jpg
 categories: teaching
 keywords: end of year prayer points, prayer points to end the year well, December prayer points, crossover prayer points 2027, prayers against evil at the end of the year, prayer points for protection with scriptures, prayer for missionaries and soldiers, Ecclesiastes 7:8 better is the end of a thing, Psalm 91:10 no evil shall befall thee, Isaiah 54:17 no weapon formed against thee
 about: New Year's Eve|https://en.wikipedia.org/wiki/New_Year%27s_Eve, Prayer in Christianity|https://en.wikipedia.org/wiki/Christian_prayer
-draft: true
 ---
 
 *From the editors: every week Apostle Cyril Ugochukwu Ineh writes a prophetic prayer focus for the Glorious Anchor International Network. This one is for the close of the year: fifty prayer points over five days, to end 2026 well and to cross into 2027 in peace. It prays for every GAIN member and family, for Gideon's Army (our group of prayer warriors), for our Beautiful Feet missionaries on the field and for the Nigerian Army. Each prayer point comes with its scripture from the King James Version. Pray them aloud whenever you choose, a day's set at a time or all at once, on your own, with your family or with us in the [GAIN prayer room](/pray/).*
