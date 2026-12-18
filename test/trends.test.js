@@ -11,10 +11,10 @@ test('trendWords splits hashtags and phrases into words', () => {
 });
 
 test('faith trends are recognised and look-alikes are not', () => {
-  for (const name of ['Jesus', '#JesusIsLord', '#jesusislord', 'Holy Spirit', 'Thank You Jesus', 'God is Good', '#PraiseGod', 'Psalm 91', '#SundayService', 'Amen', 'Bible Study'])
+  for (const name of ['Jesus', '#JesusIsLord', '#jesusislord', 'Holy Spirit', 'Thank You Jesus', 'God is Good', '#PraiseGod', 'Psalm 91', '#SundayService', 'Amen', 'Bible Study', 'O Adonai'])
     assert.equal(trendFit(name), 'faith', name);
   for (const name of ['Merry Christmas', '#ChristmasEve', 'Good Friday', 'Happy Easter', 'Holy Week']) assert.equal(trendFit(name), 'season', name);
-  for (const name of ['Godzilla', '#Godswill', 'Spirit Airlines', 'Holy', 'Love', 'Happy Sunday', 'Lord of the Rings', 'Pray for Japan', '#NoGod', 'God is dead', 'Pastor Chris', 'Taylor Swift', 'Christian Bale', '2027', 'Black Friday', 'Nigeria', '#Nigeria'])
+  for (const name of ['Godzilla', '#Godswill', 'Spirit Airlines', 'Holy', 'Love', 'Happy Sunday', 'Lord of the Rings', 'Pray for Japan', '#NoGod', 'God is dead', 'Pastor Chris', 'Taylor Swift', 'Christian Bale', '2027', 'Black Friday', 'Nigeria', '#Nigeria', 'Shabbat Shalom', 'Jummah Mubarak', 'Apostle', 'King', 'House of Lords', 'Lords'])
     assert.equal(trendFit(name), null, name);
 });
 

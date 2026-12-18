@@ -9,7 +9,7 @@
 
 /** Words that make a trend a faith trend on their own. */
 const CORE = new Set(`jesus christ god lord bible scripture scriptures gospel church prayer prayers pray praying faith
-  christian christians christianity worship amen hallelujah halleluyah yahweh jehovah psalm psalms`.split(/\s+/));
+  christian christians christianity worship amen hallelujah halleluyah yahweh jehovah adonai maranatha hosanna psalm psalms`.split(/\s+/));
 /** Seasons of the church year: faith trends, but they go on a post only when the post is about that season. */
 const SEASON = new Set('christmas xmas easter advent pentecost lent nativity'.split(' '));
 const SEASON_PHRASES = ['holy week', 'good friday', 'palm sunday', 'ash wednesday', 'watch night', 'crossover night'];
@@ -21,7 +21,7 @@ const FILLER = new Set(`is the of in for to a and my our your you we us me i be 
   day days night eve week sunday morning today time season happy merry blessed bless blessing blessings thank thanks
   thankful grateful praise glory king kings love loves good great faithful alive risen saves saved saviour savior son
   word verse study service spirit ghost name power mercy grace peace joy hope heaven holy pastor messiah emmanuel
-  immanuel hosanna revival salvation born again year new has been will shall am are reigns lives wins first only alone
+  immanuel revival salvation born again year new has been will shall am are reigns lives wins first only alone
   over above more trust believe follow worthy communion trinity friday palm ash wednesday testament old watch crossover`.split(/\s+/));
 /** Everyday words in a headline that say nothing about its subject, so a trend may not ride on them. */
 const COMMON = new Set(`this that with from have what when where your will they their them about after before into over
