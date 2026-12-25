@@ -19,4 +19,4 @@ SITE_ORIGINS = "https://gloriousanchor.com,https://www.gloriousanchor.com"
 BRIDGE_EMAIL = "prayer-room-bridge@gloriousanchor.com"
 ZOOM_HOST = "me"                # the Zoom login that hosts the room: "me" is the owner of the access key
 ROOM_TOPIC = "GAIN Prayer Room"
-ROOM_AUTOCREATE = "false"       # "true" lets upkeep create the room in Zoom when there is none
+ROOM_AUTOCREATE = "true"        # "true" lets upkeep create the room in Zoom when there is none
