@@ -32,27 +32,30 @@ async function call(method, path, body) {
 const why = (r) => `${r.status}${r.data?.code ? ` code ${r.data.code}` : ''}${r.data?.message ? `: ${safe(r.data.message)}` : ''}`;
 
 // ---- the browser ---------------------------------------------------------------------------------------------------
-const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
-const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-const person = async () => { const ctx = await browser.newContext({ userAgent: UA, viewport: { width: 1280, height: 800 }, permissions: ['microphone', 'camera'], locale: 'en-US' }); return { ctx, page: await ctx.newPage() }; };
+// An ordinary browser window (on a virtual screen), not disguised in any way. If Zoom's robot check turns it away
+// or asks for proof of a human, the test stops: that check is Zoom's to make and is not worked around.
+const browser = await chromium.launch({ headless: false, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const person = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone', 'camera'], locale: 'en-US' }); return { ctx, page: await ctx.newPage() }; };
 
 /** What the page shows, across its frames: whether we are in the meeting, and its words and buttons (made safe to print). */
 async function look(page) {
   const out = { in: false, human: false, text: '', buttons: [] };
   for (const f of page.frames()) {
+    if (/recaptcha|hcaptcha|turnstile/i.test(f.url())) continue; // the check's own frames: judged from the page that holds them
     const got = await f.evaluate(() => {
       const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
       const buttons = [...document.querySelectorAll('button, [role=button], a.btn, input[type=submit]')].filter(seen).map((b) => (b.getAttribute('aria-label') || b.innerText || b.value || '').trim().replace(/\s+/g, ' ')).filter(Boolean);
       return {
         in: buttons.some((b) => /^leave$/i.test(b)) || Boolean(document.querySelector('.footer__leave-btn-container, #wc-footer, .meeting-app footer, [class*="footer-button"]')),
-        human: Boolean(document.querySelector('iframe[src*="captcha"], iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], #captcha, .g-recaptcha')),
+        // A challenge is a visible puzzle or tick-box. The small "protected by reCAPTCHA" badge on every Zoom page is not one.
+        human: [...document.querySelectorAll('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"]')].some((x) => { const r = x.getBoundingClientRect(); const st = getComputedStyle(x.parentElement?.parentElement || x); return !x.closest('.grecaptcha-badge') && r.width > 100 && r.height > 60 && st.visibility !== 'hidden' && st.display !== 'none' && r.top > -1000; }),
         text: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 700), buttons: buttons.slice(0, 30),
       };
     }).catch(() => null);
     if (!got) continue;
     out.in ||= got.in; out.human ||= got.human; out.text += ` ${got.text}`; out.buttons.push(...got.buttons);
   }
-  out.human ||= /verify (that )?you are (a )?human|are you a robot|captcha/i.test(out.text);
+  out.human ||= /verify (that )?you are (a )?human|are you a robot|i'm not a robot|select all (images|squares)/i.test(out.text);
   return out;
 }
 const show = (label, s) => say(`    ${label}: ${s.in ? 'IN THE MEETING' : 'not in the meeting'}; page says "${safe(s.text).slice(0, 420)}"; buttons [${[...new Set(s.buttons)].map((b) => safe(b).slice(0, 40)).slice(0, 18).join(' | ')}]`);
