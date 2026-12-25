@@ -46,10 +46,12 @@ if (MODE === 'open') {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say('✗ Add a repository secret named ZOOM_TEST_EMAIL holding the email address to send the test link to (not the Zoom host\'s own address).'); process.exit(1); }
   // Scheduled for noon UTC from tomorrow, so that joining today also tests joining outside the scheduled hour.
   const start = new Date(Date.now() + 864e5); start.setUTCHours(12, 0, 0, 0);
+  // registrants_email_notification stays on: with it off, Zoom is reported not to send the registrant's own
+  // confirmation either (first attempt, 25 Dec 2026: registration approved, no email).
   const made = await call('POST', '/users/me/meetings', {
     topic: 'GAIN Prayer Room (test)', type: 8, start_time: start.toISOString().slice(0, 19) + 'Z', duration: 60, timezone: 'UTC',
     recurrence: { type: 1, repeat_interval: 1, end_times: 60 },
-    settings: { approval_type: 0, registration_type: 1, registrants_confirmation_email: true, registrants_email_notification: false, email_notification: false, join_before_host: true, jbh_time: 0, waiting_room: false, mute_upon_entry: true, meeting_authentication: false },
+    settings: { approval_type: 0, registration_type: 1, registrants_confirmation_email: true, registrants_email_notification: true, email_notification: false, join_before_host: true, jbh_time: 0, waiting_room: false, mute_upon_entry: true, meeting_authentication: false },
   });
   if (!made.ok) { say(`✗ Could not create the test room (${why(made)})`); process.exit(1); }
   const reg = await call('POST', `/meetings/${made.data.id}/registrants`, { email, first_name: 'GAIN', last_name: 'Test Member' });
