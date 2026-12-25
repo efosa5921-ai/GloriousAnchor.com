@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: "open = create the test room and email a personal link; report = what Zoom recorded; close = delete it"
+        description: "open = create the test room and email a personal link; report = what Zoom recorded; diagnose = why the email did not arrive; close = delete it"
         type: choice
-        options: [report, open, close]
+        options: [report, open, diagnose, close]
         default: report
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
           ZOOM_CLIENT_ID: ${{ secrets.ZOOM_CLIENT_ID }}
           ZOOM_CLIENT_SECRET: ${{ secrets.ZOOM_CLIENT_SECRET }}
           ZOOM_TEST_EMAIL: ${{ secrets.ZOOM_TEST_EMAIL }}
-      - if: inputs.step != 'report'
+      - if: inputs.step == 'open' || inputs.step == 'close'
         uses: actions/cache/save@v4
         with:
           path: .zoom-room-test.enc

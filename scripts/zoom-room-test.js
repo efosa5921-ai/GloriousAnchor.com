@@ -4,12 +4,14 @@
  *   open    creates a test room that takes personal join links, and has Zoom email one to the address in the
  *           ZOOM_TEST_EMAIL secret (Zoom refuses the host's own address);
  *   report  says what Zoom recorded about who joined, in facts only;
+ *   diagnose  looks for the reason Zoom's email with the link did not arrive (settings and registration state);
  *   close   deletes the test room.
  * The room's number is kept between runs in .zoom-room-test.enc, encrypted with a key made from the Zoom secret,
  * because this repository and its logs are public. Nothing printed names a person, a meeting or a link.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { resolveMx } from 'node:dns/promises';
 
 const env = (k) => String(process.env[k] || '').trim();
 const ACCOUNT = env('ZOOM_ACCOUNT_ID'); const ID = env('ZOOM_CLIENT_ID'); const SECRET = env('ZOOM_CLIENT_SECRET');
@@ -61,6 +63,27 @@ if (MODE === 'open') {
 } else {
   const state = await load();
   if (!state) { say('There is no test room. Run "open" first.'); process.exit(MODE === 'close' ? 0 : 1); }
+  if (MODE === 'diagnose') {
+    // Why did Zoom's confirmation email not arrive? Everything that can be seen from the Zoom side, in facts only.
+    const m = await call('GET', `/meetings/${state.id}`);
+    if (!m.ok) { say(`✗ Could not read the test room (${why(m)})`); process.exit(1); }
+    const st = m.data.settings || {};
+    say(`Room: type ${m.data.type}; status ${m.data.status}; created ${Math.round((Date.now() - new Date(m.data.created_at)) / 60000)} min ago`);
+    say(`Room settings Zoom holds: email registrants a confirmation = ${st.registrants_confirmation_email}; email the host on each registration = ${st.registrants_email_notification}; registration = ${st.approval_type === 0 ? 'automatic approval' : st.approval_type === 1 ? 'manual approval' : 'off'}; registration type ${st.registration_type}; close registration after the date = ${st.close_registration}; host email notifications = ${st.email_notification}`);
+    for (const status of ['approved', 'pending', 'denied']) {
+      const r = await call('GET', `/meetings/${state.id}/registrants?status=${status}&page_size=30`);
+      if (!r.ok) { say(`Registrations ${status}: could not list (${why(r)})`); continue; }
+      const list = r.data.registrants || [];
+      const mine = list.find((x) => x.id === state.registrant);
+      say(`Registrations ${status}: ${list.length}${mine ? `; ours is here: status "${mine.status}", registered ${Math.round((Date.now() - new Date(mine.create_time)) / 60000)} min ago, has a personal link: ${mine.join_url ? 'yes' : 'no'}, address matches the secret: ${String(mine.email || '').toLowerCase() === env('ZOOM_TEST_EMAIL').toLowerCase() ? 'yes' : 'NO'}` : ''}`);
+    }
+    const addr = env('ZOOM_TEST_EMAIL');
+    say(`The test address: well formed = ${/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)}; contains capital letters = ${/[A-Z]/.test(addr)}; contains characters outside letters, digits, dot, dash, underscore, plus = ${/[^A-Za-z0-9._+@-]/.test(addr)}`);
+    try { const mx = await resolveMx(addr.split('@')[1]); say(`Its mail domain accepts mail: ${mx.length ? `yes (${mx.length} mail servers)` : 'NO mail servers listed'}`); } catch (e) { say(`Its mail domain accepts mail: NO (${safe(e.code || e.message)}), which usually means a typing mistake after the @`); }
+    const us = await call('GET', '/users/me/settings');
+    if (us.ok) say(`The host login's email notification settings: ${JSON.stringify(us.data.email_notification || {})}`);
+    process.exit(0);
+  }
   if (MODE === 'close') {
     const gone = await call('DELETE', `/meetings/${state.id}?schedule_for_reminder=false`);
     say(gone.status === 204 || gone.status === 404 ? '✓ The test room is deleted.' : `✗ Could not delete the test room (${why(gone)})`);
