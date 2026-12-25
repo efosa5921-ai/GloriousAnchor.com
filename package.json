@@ -12,7 +12,8 @@
     "build:offline": "node scripts/build.js --fixtures test/fixtures",
     "serve": "node scripts/serve.js",
     "test": "node --test test/*.test.js",
-    "test:members": "firebase emulators:exec --only auth,firestore --project demo-ga \"node test/members.e2e.mjs\""
+    "test:members": "firebase emulators:exec --only auth,firestore --project demo-ga \"node test/members.e2e.mjs\"",
+    "test:bridge": "firebase emulators:exec --only auth,firestore --project demo-ga \"node test/bridge.e2e.mjs\""
   },
   "dependencies": {
     "marked": "^14.1.4",

@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+/**
+ * Gets the Prayer Room bridge ready to deploy, for .github/workflows/bridge.yml:
+ *   1. makes sure the bridge's own Firebase account exists, and prints its account id (firestore.rules names it);
+ *   2. writes the Worker's secrets to bridge/.secrets.json on the runner, for `wrangler secret bulk`.
+ * The account's password is never stored: it is worked out from the Zoom secrets each time, so only someone who
+ * already holds those can sign in as the bridge. Nothing secret is printed.
+ */
+import { readFile, writeFile, appendFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+
+const env = (k) => String(process.env[k] || '').trim();
+const out = async (k, v) => { if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `${k}=${v}\n`); };
+const toml = await readFile(new URL('../bridge/wrangler.toml', import.meta.url), 'utf8');
+const setting = (k) => (toml.match(new RegExp(`^${k}\\s*=\\s*"([^"]*)"`, 'm')) || [])[1] || '';
+const KEY = setting('FIREBASE_API_KEY'); const EMAIL = setting('BRIDGE_EMAIL'); const ORIGIN = setting('SITE_ORIGINS').split(',')[0];
+
+const zoom = ['ZOOM_ACCOUNT_ID', 'ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET'];
+if (zoom.some((k) => !env(k))) { console.log(`The Zoom secrets are not all set (${zoom.filter((k) => !env(k)).join(', ')}), so there is nothing to do yet.`); await out('ready', 'false'); process.exit(0); }
+const password = createHash('sha256').update(`gain-prayer-room-bridge:${env('ZOOM_ACCOUNT_ID')}:${env('ZOOM_CLIENT_SECRET')}`).digest('base64url');
+
+async function identity(action, body) {
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${action}?key=${encodeURIComponent(KEY)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Referer: `${ORIGIN}/` }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, data, why: String(data?.error?.message || res.status) };
+}
+let account = await identity('signInWithPassword', { email: EMAIL, password, returnSecureToken: true });
+if (!account.ok) {
+  const made = await identity('signUp', { email: EMAIL, password, returnSecureToken: true });
+  if (made.ok) { account = made; console.log('✓ Created the bridge account.'); } else {
+    console.log(`✗ Could not sign in as the bridge account (${account.why.split(' ')[0]}) or create it (${made.why.split(' ')[0]}).`);
+    if (/EMAIL_EXISTS/.test(made.why)) console.log('  An account with the bridge address exists with a different password, which happens when the Zoom secrets change. Delete that user in Firebase (Authentication, Users) and run this again.');
+    process.exit(1);
+  }
+} else console.log('✓ The bridge account signs in.');
+console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
+
+const secrets = { BRIDGE_PASSWORD: password };
+for (const k of [...zoom, 'ZOOM_WEBHOOK_SECRET']) if (env(k)) secrets[k] = env(k);
+if (!env('ZOOM_WEBHOOK_SECRET')) console.log('– ZOOM_WEBHOOK_SECRET is not set yet: the bridge can hand out links, but will not accept attendance messages from Zoom.');
+if (!env('CLOUDFLARE_API_TOKEN') || !env('CLOUDFLARE_ACCOUNT_ID')) { console.log('The Cloudflare secrets are not set yet, so the bridge is not deployed.'); await out('ready', 'false'); process.exit(0); }
+await writeFile(new URL('../bridge/.secrets.json', import.meta.url), JSON.stringify(secrets));
+await out('ready', 'true');
+console.log('Ready to deploy.');

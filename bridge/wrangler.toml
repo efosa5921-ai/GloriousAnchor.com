@@ -1,0 +1,22 @@
+# The Prayer Room bridge on Cloudflare Workers (free plan). Deployed by .github/workflows/bridge.yml.
+# Everything here is public. The secrets (ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET, ZOOM_WEBHOOK_SECRET,
+# BRIDGE_PASSWORD) are sent to Cloudflare by the workflow from the repository's secrets and never appear in a file.
+name = "gain-prayer-room"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/10 * * * *"] # upkeep: renew the room's dates, correct the "open now" line
+
+[observability]
+enabled = true
+
+[vars]
+FIREBASE_PROJECT = "gloriousanchor-15b6a"
+FIREBASE_API_KEY = "AIzaSyBk_SL1tADNFFUVwZi8Q5e0JqU1d09n0C4" # the site's public web key, the same one in feeds.json
+SITE_ORIGINS = "https://gloriousanchor.com,https://www.gloriousanchor.com"
+BRIDGE_EMAIL = "prayer-room-bridge@gloriousanchor.com"
+ZOOM_HOST = "me"                # the Zoom login that hosts the room: "me" is the owner of the access key
+ROOM_TOPIC = "GAIN Prayer Room"
+ROOM_AUTOCREATE = "false"       # "true" lets upkeep create the room in Zoom when there is none

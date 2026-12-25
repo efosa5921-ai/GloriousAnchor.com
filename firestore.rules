@@ -83,6 +83,37 @@ service cloud.firestore {
       allow delete: if member() && (request.auth.uid == uid || admin());
     }
 
+    // The Prayer Room bridge (bridge/worker.js) signs in as one ordinary account. This is that account's id, printed
+    // by the "Prayer Room bridge" workflow when it creates the account; until then nobody can match it.
+    function bridge() {
+      return request.auth != null && request.auth.uid == 'bridge-account-not-created-yet';
+    }
+
+    // What the bridge keeps for itself: which Zoom meeting is the room, each member's personal link, and which
+    // Zoom registration belongs to which member. Nobody else reads or writes these.
+    match /bridge/{doc} {
+      allow read, write: if bridge();
+    }
+    match /roomLinks/{uid} {
+      allow read, write: if bridge();
+    }
+    match /registrants/{id} {
+      allow read, write: if bridge();
+    }
+
+    // Who was in the Prayer Room and for how long, written by the bridge from what Zoom reports. A member may
+    // read their own records; administrators read them all.
+    match /attendance/{id} {
+      allow read: if bridge() || admin() || (member() && resource.data.uid == request.auth.uid);
+      allow write: if bridge();
+    }
+
+    // Whether the room is open and how many are praying, for every member to see.
+    match /room/{doc} {
+      allow get: if member() || bridge();
+      allow write: if bridge();
+    }
+
     // A member may check whether they are an administrator. Nobody can write here from the site.
     match /admins/{email} {
       allow get: if member() && request.auth.token.email.lower() == email;

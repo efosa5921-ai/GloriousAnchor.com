@@ -1,0 +1,45 @@
+name: Prayer Room bridge
+
+# Deploys bridge/worker.js to Cloudflare Workers and sends it its secrets. Runs when the bridge changes, or by hand.
+# Does nothing until the Zoom and Cloudflare secrets exist.
+on:
+  push:
+    branches: [main]
+    paths: ['bridge/**', 'scripts/bridge-deploy.js', '.github/workflows/bridge.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bridge
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: prepare
+        run: node scripts/bridge-deploy.js
+        env:
+          ZOOM_ACCOUNT_ID: ${{ secrets.ZOOM_ACCOUNT_ID }}
+          ZOOM_CLIENT_ID: ${{ secrets.ZOOM_CLIENT_ID }}
+          ZOOM_CLIENT_SECRET: ${{ secrets.ZOOM_CLIENT_SECRET }}
+          ZOOM_WEBHOOK_SECRET: ${{ secrets.ZOOM_WEBHOOK_SECRET }}
+      - name: Deploy the Worker
+        if: steps.prepare.outputs.ready == 'true'
+        run: npx --yes wrangler@4 deploy --config bridge/wrangler.toml
+      - name: Send the Worker its secrets
+        if: steps.prepare.outputs.ready == 'true'
+        run: npx --yes wrangler@4 secret bulk bridge/.secrets.json --config bridge/wrangler.toml
+      - name: Remove the secrets file
+        if: always()
+        run: rm -f bridge/.secrets.json
