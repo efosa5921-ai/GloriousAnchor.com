@@ -167,6 +167,13 @@ only says which project the page talks to. What protects the data is `firestore.
   `FIREBASE_SERVICE_ACCOUNT` secret the workflow publishes `firestore.rules` whenever it changes and makes the
   addresses in the `MEMBERS_ADMINS` secret the administrators. Without the secret it does nothing. The repository
   is public, so the workflow prints counts only, never an address.
+- **The name in Google's sign-in window.** Google shows the address the sign-in window is opened from. So that it
+  says `gloriousanchor.com` and not the project's `firebaseapp.com` address, the site serves Firebase's sign-in
+  helper pages itself at `/__/auth/` (copied into `src/__/` by the "Sign-in helper" workflow,
+  `scripts/vendor-auth-helper.js`) and `site.firebase.authDomain` is our own domain. The project's OAuth client
+  (Google Cloud console → Credentials → Web client) must list `https://gloriousanchor.com` as an authorized
+  JavaScript origin and `https://gloriousanchor.com/__/auth/handler` as an authorized redirect URI. To go back,
+  set `authDomain` to `<project>.firebaseapp.com`.
 - **The page's code.** `scripts/lib/members.js` renders the pages; `src/members/members.js` is the browser side.
   Firebase's own browser files are served from our site (`src/members/vendor/`, copied by
   `node scripts/vendor-firebase.js` after `npm i --no-save firebase`), so nothing loads from another host until a

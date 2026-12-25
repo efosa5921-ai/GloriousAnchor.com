@@ -28,6 +28,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/admin/')) return; // the admin always loads fresh and talks to GitHub directly
   if (/^\/s\//.test(url.pathname)) return; // share pages just forward to the article; nothing to keep
   if (url.pathname.startsWith('/__/')) return; // Firebase's sign-in helper pages always load fresh
+  if (url.pathname.startsWith('/members/')) return; // the members' area needs the network anyway, and must never run stale code
 
   // Headlines: fresh when online, last copy when offline.
   if (url.pathname.includes('/data/')) {
