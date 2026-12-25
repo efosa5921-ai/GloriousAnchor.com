@@ -1,0 +1,37 @@
+name: Store screenshots
+
+# Takes the phone screenshots for the Google Play listing from the live site and puts them on the branch
+# "store-assets" (never on main), so they can be looked over before any are used. Started by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: store-screens
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the screenshots
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node scripts/store-screens.mjs "$RUNNER_TEMP/shots"
+      - name: Put them on the store-assets branch
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b store-assets
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Store screenshots from run ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-assets
+          echo "✓ $(ls *.png | wc -l) screenshots are on the store-assets branch."
