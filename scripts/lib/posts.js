@@ -182,8 +182,13 @@ export function renderPostPage(template, post, site, others, writers = []) {
 
 export function renderIndexPage(template, posts, site) {
   const items = posts.map((p) => `<li class="article-list__item"><a href="./${esc(p.slug)}/"><h2>${esc(p.title)}</h2></a><p class="muted">${esc(p.author)} · ${esc(fmtDate(p.publishedAt))} · ${p.readingMinutes} min read</p><p>${esc(p.summary)}</p></li>`).join('');
-  const body = `<h1 class="article-list__title">Articles from ${esc(site.name)}</h1><ul class="article-list">${items || '<li>Nothing published yet.</li>'}</ul>`;
-  const vars = { title: `Articles from ${esc(site.name)}`, description: esc(`Original articles from ${site.name}.`), url: esc(`${site.url.replace(/\/$/, '')}/articles/`),
+  const body = `<ul class="article-list">${items || '<li>Nothing published yet.</li>'}</ul>`;
+  // The list uses the article template, minus the parts that only suit one article: the author and date line
+  // (it would print empty separators), the "More from" heading (there is nothing more to list) and the header's
+  // "All articles" link.
+  template = template.replace(/[ \t]*<p class="article__meta">[\s\S]*?<\/p>\n?/, '').replace(/[ \t]*<h2>More from \{\{site\}\}<\/h2>\n?/, '')
+    .replace('<a href="../">All articles</a>', ''); // on this page that link would point at the page above it, the headlines
+  const vars = { title: `Articles from ${esc(site.name)}`, pageTitle: 'Our Articles', description: esc(`Original articles from ${site.name}.`), url: esc(`${site.url.replace(/\/$/, '')}/articles/`),
     author: '', date: '', isoDate: '', minutes: '', body, more: '', site: esc(site.name), verse: esc(site.verse || ''), hero: '', image: '',
     meta: metaTags({ title: `Articles from ${site.name}`, description: `Original articles from ${site.name}.`, url: `${site.url.replace(/\/$/, '')}/articles/`, image: `${site.url.replace(/\/$/, '')}/assets/social.jpg`, site }), jsonld: '' };
   return template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '');

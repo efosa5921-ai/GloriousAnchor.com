@@ -6,6 +6,7 @@ summary: A running list of what has been added to the site, newest first.
 
 ## 25 December 2026
 
+- **Tidier on phones.** The [Our Articles](/articles/) list no longer shows its heading twice, and the video button on the [Bible quiz](/quiz/) now sits neatly on narrow screens.
 - **Members' profiles now ask for a first name and a last name.** Both are needed. If your profile has only one name, open the [members' area](/members/), choose **Edit my profile** and add the other.
 - **New: a members' area for GAIN members.** Tap **Members** at the top of any page, or go to [gloriousanchor.com/members](/members/). Sign in with your Google account or with a link we send to your email, so there is no password to remember. Fill in a short profile and you will find the link to our prayer room, the GAIN Main Sanctuary, with the prayer times in your own time zone. More will be added here as we build towards prayer that never stops. What we keep about you, why, and how to delete it are set out in plain words in the [privacy notice](/privacy/).
 
