@@ -25,8 +25,10 @@ const FILES = [
   ['/__/auth/experiments.js', '__/auth/experiments.js', /\S/],
   ['/__/auth/iframe', '__/auth/iframe.html', /<script/i],
   ['/__/auth/iframe.js', '__/auth/iframe.js', /\S/],
-  ['/__/firebase/init.json', '__/firebase/init.json', /"apiKey"/],
 ];
+// Firebase only serves this one for projects that use Firebase Hosting. Ours does not, and sign-in works on
+// Firebase's own address without it, so it is copied when it exists and left out when it does not.
+const OPTIONAL = [['/__/firebase/init.json', '__/firebase/init.json', /"apiKey"/]];
 
 const got = [];
 for (const [url, file, must] of FILES) {
@@ -35,6 +37,11 @@ for (const [url, file, must] of FILES) {
   if (!res.ok || body.length < 20 || !must.test(body)) { console.log(`✗ ${url}: ${res.status}, ${body.length} bytes, not what was expected. Nothing was written.`); process.exit(1); }
   got.push([file, body]);
   console.log(`✓ ${url}  ${body.length} bytes`);
+}
+for (const [url, file, must] of OPTIONAL) {
+  const res = await fetch(from + url, { redirect: 'follow' });
+  const body = await res.text();
+  if (res.ok && must.test(body)) { got.push([file, body]); console.log(`✓ ${url}  ${body.length} bytes`); } else console.log(`– ${url}: not served for this project (${res.status}); left out`);
 }
 for (const [file, body] of got) {
   const to = path.join(ROOT, 'src', file);
