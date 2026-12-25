@@ -66,6 +66,14 @@ try {
   const back = await add();
   say(`  after cancel, registering again: ${back.ok ? `${back.data.registrant_id === rid ? 'same registration' : 'a NEW registration'}, ${back.data.join_url === url ? 'THE SAME link' : 'a NEW link'}; listed as ${await where(back.data.registrant_id)}` : `refused (${why(back)})`}.`);
 
+  // How many times will Zoom let one registration be switched off and on? Go on until it refuses, and say why.
+  let turns = 0; let stop = null;
+  for (let i = 0; i < 60 && !stop; i++) {
+    const r = await call('PUT', `/meetings/${id}/registrants/status`, { action: i % 2 ? 'approve' : 'deny', registrants: [{ id: rid }] });
+    if (r.ok) turns++; else stop = r;
+    await new Promise((done) => setTimeout(done, 1500));
+  }
+  say(`Switching one registration off and on, one change every second and a half: ${turns} change(s) accepted${stop ? `, then refused (${stop.status}${stop.data?.code ? ` code ${stop.data.code}` : ''}: ${String(stop.data?.message || '').replace(/[\w.+-]+@[\w.-]+/g, '[email]').slice(0, 260)})` : ' and never refused'}.`);
   // Known from the first run: Zoom allows only 3 "add registrant" requests a day for one address in one meeting,
   // so a link cannot be replaced on every visit. Deleting is still needed when a member deletes their account.
   const del = await call('DELETE', `/meetings/${id}/registrants/${encodeURIComponent(back.ok ? back.data.registrant_id : rid)}`);
