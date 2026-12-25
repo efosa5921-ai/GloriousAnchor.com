@@ -429,6 +429,14 @@ try {
   assert.equal(state.open, false); assert.equal(state.count, 0);
   ok('when the room closes, everyone still inside is recorded as leaving then');
 
+  await hook('meeting.started', { id: room, uuid: 'uh', start_time: days(0) });
+  await hook('meeting.participant_joined', { id: room, uuid: 'uh', participant: { user_id: '301', user_name: 'Some Zoom Display Name', id: 'host-1', email: HOST_EMAIL.toUpperCase(), join_time: days(0) } });
+  await hook('meeting.participant_left', { id: room, uuid: 'uh', participant: { user_id: '301', id: 'host-1', leave_time: new Date(Date.now() + 120e3).toISOString() } });
+  await hook('meeting.ended', { id: room, uuid: 'uh', end_time: new Date(Date.now() + 121e3).toISOString() });
+  const hosted = (await list(OWNER, 'attendance', { uid: host.uid })).docs;
+  assert.equal(hosted.length, 1); assert.equal(hosted[0].guest, false); assert.equal(hosted[0].name, 'Room Host'); assert.equal(hosted[0].seconds, 120);
+  ok('a device signed in to Zoom as the room\'s host is recorded under the host\'s own member account, not as a guest');
+
   console.log('Upkeep, later on');
   await hook('meeting.started', { id: room, uuid: 'u2', start_time: days(0) });
   await hook('meeting.participant_joined', { id: room, uuid: 'u2', participant: { user_id: '201', user_name: 'Kofi', registrant_id: 'reg-2', join_time: days(0) } });

@@ -182,10 +182,16 @@ const getRoom = (env) => getDoc(env, 'bridge/room');
  * against its limit of three registrations a day for one address, after which it answers "too many requests"
  * instead of "host cannot register". So the host is recognised here, without asking Zoom to register them.
  */
-const hostEmail = (env) => cached(`host:${env.ZOOM_CLIENT_ID}:${env.ZOOM_HOST || 'me'}`, async () => {
+const hostOf = (env) => cached(`host:${env.ZOOM_CLIENT_ID}:${env.ZOOM_HOST || 'me'}`, async () => {
   const r = await zoom(env, 'GET', `/users/${encodeURIComponent(env.ZOOM_HOST || 'me')}`);
-  return { token: String(r.data?.email || '').trim().toLowerCase(), until: Date.now() + (r.ok && r.data?.email ? 6 * 3600e3 : 60e3) };
+  return { token: { email: String(r.data?.email || '').trim().toLowerCase(), id: String(r.data?.id || '') }, until: Date.now() + (r.ok && r.data?.email ? 6 * 3600e3 : 60e3) };
 });
+/** Remember which member account belongs to the host, so their time in the room is recorded under it (see record()). */
+async function isHost(env, room, uid, profile) {
+  const name = String(profile.name || '').trim().replace(/\s+/g, ' ');
+  if (room.hostUid !== uid || room.hostName !== name) await setDoc(env, 'bridge/room', { hostUid: uid, hostName: name }).catch(() => {});
+  return { host: true };
+}
 
 /** How long a member's link works after they press Join, in minutes. */
 const linkMinutes = (env) => Math.min(60, Math.max(1, Number(env.LINK_MINUTES) || 5));
@@ -212,12 +218,12 @@ async function join(env, request) {
   const have = await getDoc(env, `roomLinks/${uid}`);
   let link = have?.registrantId && String(have.meetingId) === meetingId ? have : null;
   if (!link) {
-    const host = await hostEmail(env);
-    if (host && String(profile.email || '').trim().toLowerCase() === host) return { host: true }; // they start the room from Zoom itself
+    const host = await hostOf(env);
+    if (host.email && String(profile.email || '').trim().toLowerCase() === host.email) return isHost(env, room, uid, profile); // they start the room from Zoom itself
     const name = String(profile.name).trim().replace(/\s+/g, ' ');
     const cut = name.lastIndexOf(' ');
     const r = await zoom(env, 'POST', `/meetings/${meetingId}/registrants`, { email: profile.email, first_name: cut > 0 ? name.slice(0, cut) : name, ...(cut > 0 ? { last_name: name.slice(cut + 1) } : {}) });
-    if (r.data?.code === 3027) return { host: true }; // Zoom gives the room's own host no personal link: they start the room from Zoom itself
+    if (r.data?.code === 3027) return isHost(env, room, uid, profile); // Zoom gives the room's own host no personal link: they start the room from Zoom itself
     if (r.status === 429) throw new Problem(429, 'zoom-limit', 'Zoom has reached its limit for new joining links for you today. Please try again tomorrow.');
     if (!r.ok || !r.data.registrant_id) throw new Problem(502, 'zoom', `Zoom would not register this member (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
     link = { meetingId, registrantId: r.data.registrant_id, joinUrl: r.data.join_url || '', name, active: false, createdAt: new Date() };
@@ -326,7 +332,13 @@ async function record(env, body, o, room) {
     const id = (await sha(`${o.uuid}|${p.user_id}`)).slice(0, 40); // one record per stay: the same person coming back gets a new one
     const before = await getDoc(env, `attendance/${id}`);
     if (body.event === 'meeting.participant_joined') {
-      const known = p.registrant_id ? await getDoc(env, `registrants/${p.registrant_id}`) : null;
+      let known = p.registrant_id ? await getDoc(env, `registrants/${p.registrant_id}`) : null;
+      // A device signed in to Zoom as the room's host always comes in as the host, whatever link was used. That is
+      // not a guest: it is recorded under the host's own member account (known once they have pressed Join there).
+      if (!known && room.hostUid && (p.email || p.id)) {
+        const host = await hostOf(env).catch(() => null);
+        if (host && ((p.email && String(p.email).trim().toLowerCase() === host.email) || (p.id && String(p.id) === host.id))) known = { uid: room.hostUid, name: room.hostName || 'Room host' };
+      }
       const joinAt = when(p.join_time || p.date_time);
       const left = before?.leaveAt ? when(before.leaveAt) : null; // the "left" message can arrive first
       await setDoc(env, `attendance/${id}`, {
@@ -334,7 +346,7 @@ async function record(env, body, o, room) {
         meetingId, meetingUuid: String(o.uuid || ''), joinAt, day: joinAt.toISOString().slice(0, 10), open: !left,
         ...(left ? { seconds: Math.max(0, Math.round((left - joinAt) / 1000)) } : {}),
       });
-      if (known && env.LINK_OFF !== 'on-leave') await switchOff(env, meetingId, known.uid, p.registrant_id).catch(() => {}); // they are in: the link has done its work (upkeep retries if this fails)
+      if (known && p.registrant_id && env.LINK_OFF !== 'on-leave') await switchOff(env, meetingId, known.uid, p.registrant_id).catch(() => {}); // they are in: the link has done its work (upkeep retries if this fails)
     } else {
       const leaveAt = when(p.leave_time || p.date_time);
       await setDoc(env, `attendance/${id}`, { meetingId, open: false, leaveAt, ...(before?.joinAt ? { seconds: Math.max(0, Math.round((leaveAt - when(before.joinAt)) / 1000)) } : {}) });
