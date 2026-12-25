@@ -134,11 +134,15 @@ Where the churches come from: with the `GEOAPIFY_KEY` repository secret set, the
 
 `/members/` lets members of the network sign in (Google, or a one-time link sent by email; no passwords), fill in a
 short profile, and see the links to the network's groups. `/privacy/` is the privacy notice that goes with it. Both
-pages, and the "Members" links on the home page, are built **only when `site.firebase` is set** in `feeds.json`:
+pages are built **only when `site.firebase` is set** in `feeds.json`:
 
 ```json
 "firebase": { "apiKey": "…", "authDomain": "….firebaseapp.com", "projectId": "…", "appId": "…" }
 ```
+
+With the block alone the two pages exist but nothing links to them, so sign-in can be tried first at `/members/`.
+Set `"membersOpen": true` beside it to show the "Members" links on the home and section pages and list the
+privacy notice in the sitemap.
 
 That block is the web app's config from the Firebase console (Project settings → Your apps). It is not a secret: it
 only says which project the page talks to. What protects the data is `firestore.rules`.

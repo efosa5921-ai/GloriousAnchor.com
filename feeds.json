@@ -21,7 +21,16 @@
     "youtubeChannel": "https://www.youtube.com/@gloriousanchor",
     "xHandle": "GloriousAnchor",
     "xTrendPlaces": [1, 23424977, 23424975, 23424908],
-    "goatcounter": "gloriousanchor"
+    "goatcounter": "gloriousanchor",
+    "firebase": {
+      "apiKey": "AIzaSyBk_SL1tADNFFUVwZi8Q5e0JqU1d09n0C4",
+      "authDomain": "gloriousanchor-15b6a.firebaseapp.com",
+      "projectId": "gloriousanchor-15b6a",
+      "storageBucket": "gloriousanchor-15b6a.firebasestorage.app",
+      "messagingSenderId": "416498022263",
+      "appId": "1:416498022263:web:905882cb0a6a763b2f9372"
+    },
+    "membersOpen": false
   },
   "categories": [
     {

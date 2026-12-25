@@ -320,8 +320,9 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
   const brandByCategory = Object.fromEntries(Object.entries(site.brands || {}).filter(([k, v]) => !k.startsWith('_') && v?.category).map(([k, v]) => [v.category, k]));
   const sections = categories.filter((c) => !['top', 'ours'].includes(c.id))
     .map((c) => ({ ...c, slug: brandByCategory[c.id] || c.slug || c.id, isBrand: Boolean(brandByCategory[c.id]) }));
-  // Links to the members' area, on the home and section pages, once the members' area exists.
-  const membersOn = Boolean(firebaseConfig(site));
+  // Links to the members' area, on the home and section pages. The pages themselves are built as soon as the Firebase
+  // project is named, so sign-in can be tried at /members/; the links appear when site.membersOpen is true.
+  const membersOn = Boolean(firebaseConfig(site)) && site.membersOpen === true;
   const membersLinks = (page, prefix) => page
     .replace('<!--members-->', membersOn ? `<a class="masthead__about" href="${prefix}members/" title="Members' area" aria-label="Members' area"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Members</span></a>` : '')
     .replace('<!--memberslink-->', membersOn ? `<a href="${prefix}members/">Members</a> · <a href="${prefix}privacy/">Privacy</a> · ` : '');
