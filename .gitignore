@@ -5,3 +5,6 @@ server/.env
 .video-work/
 .cover-work/
 .mission-pdf.html
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

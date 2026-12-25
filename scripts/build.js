@@ -9,7 +9,7 @@
  * 5. Normalises, de-duplicates and sorts; merges with the previous build so an outage never blanks a section.
  * 6. Writes dist/ (static site) with data/articles.json, data/meta.json and caches.
  */
-import { readFile, writeFile, mkdir, cp, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, cp, access, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -23,6 +23,7 @@ import { computeHealth } from './lib/health.js';
 import { compilePost, postToArticle, renderPostPage, renderIndexPage, renderFeed, seoWarnings, OWN_SOURCE } from './lib/posts.js';
 import { normaliseChurch, geocodeKey, nominatimUrl, parseNominatim } from './lib/churches.js';
 import { renderAboutPage, renderPrayPage } from './lib/about.js';
+import { renderMembersPage, renderPrivacyPage, firebaseConfig } from './lib/members.js';
 import { validateWriters, renderWriterPage } from './lib/writers.js';
 import { subscribeHtml, followHtml, sitemapXml, homeJsonLd, churchJsonLd, sectionJsonLd, sectionLinksHtml, prerenderCards, metaTags, churchSlug, base as siteBase } from './lib/seo.js';
 import { readdir } from 'node:fs/promises';
@@ -252,7 +253,7 @@ function validate(config) {
     if (s.fallbacks !== undefined && !Array.isArray(s.fallbacks)) throw new Error(`feeds.json: "fallbacks" on "${s.id}" must be a list`);
   }
   // Section landing pages live at /<slug>/, so a category's slug may not be one of the site's fixed paths.
-  const reserved = new Set(['articles', 'churches', 'digest', 'quiz', 's', 'data', 'assets', 'admin', 'videos', 'harvest', 'about', 'pray', 'drafts', 'church-finder']);
+  const reserved = new Set(['articles', 'churches', 'digest', 'quiz', 's', 'data', 'assets', 'admin', 'videos', 'harvest', 'about', 'pray', 'drafts', 'church-finder', 'members', 'privacy']);
   for (const c of config.categories) {
     const slug = c.slug || c.id;
     if (!['top', 'ours'].includes(c.id) && reserved.has(slug) && !Object.values(config.site?.brands || {}).some((br) => br?.category === c.id)) throw new Error(`feeds.json: category "${c.id}" needs a "slug" that is not a fixed path (${slug} is taken)`);
@@ -319,9 +320,15 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
   const brandByCategory = Object.fromEntries(Object.entries(site.brands || {}).filter(([k, v]) => !k.startsWith('_') && v?.category).map(([k, v]) => [v.category, k]));
   const sections = categories.filter((c) => !['top', 'ours'].includes(c.id))
     .map((c) => ({ ...c, slug: brandByCategory[c.id] || c.slug || c.id, isBrand: Boolean(brandByCategory[c.id]) }));
+  // Links to the members' area, on the home and section pages, once the members' area exists.
+  const membersOn = Boolean(firebaseConfig(site));
+  const membersLinks = (page, prefix) => page
+    .replace('<!--members-->', membersOn ? `<a class="masthead__about" href="${prefix}members/" title="Members' area" aria-label="Members' area"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Members</span></a>` : '')
+    .replace('<!--memberslink-->', membersOn ? `<a href="${prefix}members/">Members</a> · <a href="${prefix}privacy/">Privacy</a> · ` : '');
   const sectionLinks = (prefix) => sectionLinksHtml([{ slug: 'articles', label: 'Our Articles' }, ...sections], prefix);
   index = index.replace('<!--prerender-->', prerenderCards(articles, 24, site.imageProxy)).replace('<!--subscribe-->', subscribeHtml(site)).replace('<!--followlinks-->', footerFollow)
     .replace('<!--section-->', '').replace('<!--harvest-->', harvestWidget).replace('<!--sections-->', sectionLinks(''));
+  index = membersLinks(index, '');
   await writeFile(indexPath, index);
 
   // Entry pages: the same app opening on a category, with its own title, description, intro and prerendered cards.
@@ -341,6 +348,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
       .replace(/<span class="brand__tag">[^<]*<\/span>/, `<span class="brand__tag">${escHtml(tagline || '')}</span>`)
       .replaceAll('href="assets/', 'href="../assets/').replaceAll('src="assets/', 'src="../assets/').replaceAll('href="styles.css"', 'href="../styles.css"').replaceAll('src="app.js"', 'src="../app.js"')
       .replaceAll('href="data/', 'href="../data/').replaceAll('href="feed.xml"', 'href="../feed.xml"').replaceAll('href="digest/', 'href="../digest/').replaceAll('href="quiz/', 'href="../quiz/').replaceAll('href="articles/', 'href="../articles/').replaceAll('href="churches/', 'href="../churches/').replaceAll('href="church-finder/', 'href="../church-finder/').replaceAll('href="pray/', 'href="../pray/').replaceAll('href="admin/', 'href="../admin/').replaceAll('href="about/', 'href="../about/').replaceAll('href="harvest/', 'href="../harvest/');
+    page = membersLinks(page, '../');
     await mkdir(path.join(DIST, slug), { recursive: true });
     await writeFile(path.join(DIST, slug, 'index.html'), page);
   };
@@ -403,6 +411,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
     { url: `${b}/`, changefreq: 'hourly', priority: 1.0 },
     { url: `${b}/about/`, changefreq: 'monthly', priority: 0.8 },
     { url: `${b}/pray/`, changefreq: 'monthly', priority: 0.8 },
+    ...(membersOn ? [{ url: `${b}/privacy/`, changefreq: 'yearly', priority: 0.3 }] : []),
     { url: `${b}/articles/`, changefreq: 'weekly', priority: 0.8 },
     ...posts.map((p) => ({ url: p.url, lastmod: p.publishedAt, changefreq: 'monthly', priority: 0.9 })),
     ...writers.map((w) => ({ url: `${b}/writers/${w.slug}/`, changefreq: 'monthly', priority: 0.6 })),
@@ -705,6 +714,15 @@ async function main() {
   // Prayer times in the visitor's own time zone: the short link to share for the prayer room (see lib/about.js).
   await mkdir(path.join(DIST, 'pray'), { recursive: true });
   await writeFile(path.join(DIST, 'pray', 'index.html'), renderPrayPage(site));
+  // The members' area and the privacy notice exist only once the owner's Firebase project is named in feeds.json.
+  if (firebaseConfig(site)) {
+    await mkdir(path.join(DIST, 'members'), { recursive: true });
+    await writeFile(path.join(DIST, 'members', 'index.html'), renderMembersPage(site));
+    await mkdir(path.join(DIST, 'privacy'), { recursive: true });
+    await writeFile(path.join(DIST, 'privacy', 'index.html'), renderPrivacyPage(site));
+  } else {
+    await rm(path.join(DIST, 'members'), { recursive: true, force: true }); // the copied script is of no use without its page
+  }
 
   // The Harvest: Muslims leaving Islam, as far as it can be counted (see lib/harvest.js and harvest.json).
   const harvestConfig = await readJson(path.join(ROOT, 'harvest.json'), { channels: [], figures: [] });

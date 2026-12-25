@@ -1,0 +1,240 @@
+/**
+ * The members' area: sign in (Google, or a link sent by email), a short profile, and a members' home with the links
+ * to the GAIN groups. Accounts and profiles live in the owner's Firebase project; the browser talks to it directly
+ * (src/members/members.js), so the site stays static. Who may read and write what is decided by firestore.rules.
+ *
+ * Nothing here is built until feeds.json has a site.firebase block (the web app's config from the Firebase console).
+ * That config is not a secret: it only says which project the page talks to.
+ */
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const base = (site) => String(site.url || '').replace(/\/+$/, '');
+
+/** The teams a member can say they belong to. The keys are what firestore.rules accepts. */
+export const TEAMS = [
+  ['prayer', 'Prayer warriors'],
+  ['pastors', 'Pastors and heads of ministry'],
+  ['beautiful-feet', 'Beautiful Feet (evangelism)'],
+  ['media', 'Media team'],
+];
+export const ROLES = ['Member', 'Pastor', 'Head of ministry', 'Minister or worker', 'Other'];
+
+/** The Firebase web config from feeds.json, or null when it is missing or incomplete. */
+export function firebaseConfig(site) {
+  const c = site?.firebase;
+  if (!c || typeof c !== 'object') return null;
+  const need = ['apiKey', 'authDomain', 'projectId', 'appId'];
+  if (!need.every((k) => typeof c[k] === 'string' && c[k].trim())) return null;
+  const out = {};
+  for (const k of [...need, 'storageBucket', 'messagingSenderId', 'measurementId']) if (typeof c[k] === 'string' && c[k].trim()) out[k] = c[k].trim();
+  return out;
+}
+
+/** JSON that is safe inside a <script> element. */
+const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
+
+function head(site, { title, description, path, robots }) {
+  const b = base(site);
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${esc(title)}</title>
+  <meta name="description" content="${esc(description)}">${robots ? `\n  <meta name="robots" content="${esc(robots)}">` : ''}
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0b1f3a">
+  <link rel="canonical" href="${esc(b)}/${path}/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${esc(title)}">
+  <meta property="og:description" content="${esc(description)}">
+  <meta property="og:image" content="${esc(b)}/assets/social.jpg">
+  <meta property="og:url" content="${esc(b)}/${path}/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/anchor.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+</head>`;
+}
+
+function masthead(site, links) {
+  return `  <header class="masthead"><div class="wrap masthead__row">
+    <a class="brand" href="../" aria-label="${esc(site.name)} home"><svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><use href="../assets/anchor.svg#anchor"/></svg><span class="brand__name">${esc(site.name)}</span></a>
+    <nav class="masthead__tools article-nav">${links}</nav>
+  </div></header>`;
+}
+
+const footer = (site) => `  <footer class="footer">
+    <div class="wrap footer__row">
+      <div><p class="footer__verse">${esc(site.verse || '')}</p><p><strong>${esc(site.name)}</strong> · <a href="../">Headlines</a> · <a href="../about/">About us</a> · <a href="../pray/">Prayer times</a> · <a href="../members/">Members</a> · <a href="../privacy/">Privacy</a></p></div>
+    </div>
+  </footer>`;
+
+/** The members' page. `emulator` ({ auth, firestore } as host:port) is for local tests only. */
+export function renderMembersPage(site, { emulator = null } = {}) {
+  const config = firebaseConfig(site);
+  if (!config) return null;
+  const network = site.network || site.name;
+  const short = (network.match(/\(([^)]+)\)/) || [])[1] || site.name;
+  const title = `Members' area — ${short}`;
+  const description = `Sign in to the ${short} members' area: your profile and the links to our prayer and ministry groups.`;
+  const teams = TEAMS.map(([k, label]) => `<label class="members__check"><input type="checkbox" name="teams" value="${esc(k)}"> <span>${esc(label)}</span></label>`).join('\n          ');
+  const roles = ROLES.map((r) => `<option>${esc(r)}</option>`).join('');
+  return `${head(site, { title, description, path: 'members', robots: 'noindex' })}
+<body class="article-page about-page members-page">
+${masthead(site, '<a href="../pray/">Prayer times</a>')}
+  <main class="wrap about">
+    <section class="members" id="members">
+      <p class="digest__kicker">${esc(short)} members</p>
+      <h1 class="members__h1">Members' area</h1>
+      <p class="members__status" id="mStatus" role="status" aria-live="polite">Loading…</p>
+      <noscript><p class="members__status">The members' area needs JavaScript switched on in your browser.</p></noscript>
+
+      <div class="members__card" id="mSignedOut" hidden>
+        <h2>Sign in</h2>
+        <p>For members of ${esc(network)}. New here? Signing in for the first time creates your account.</p>
+        <button class="btn members__google" id="mGoogle" type="button">Continue with Google</button>
+        <p class="members__or">or</p>
+        <form id="mEmailForm" novalidate>
+          <label for="mEmail">Your email address</label>
+          <input id="mEmail" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com">
+          <button class="btn btn--ghost" type="submit">Email me a sign-in link</button>
+        </form>
+        <p class="members__small">No password to remember. We only use your details as our <a href="../privacy/">privacy notice</a> says.</p>
+      </div>
+
+      <div class="members__card" id="mLinkSent" hidden>
+        <h2>Check your email</h2>
+        <p>We sent a sign-in link to <strong id="mSentTo"></strong>. Open it on this device to finish signing in. It can take a minute, and may land in your spam folder.</p>
+        <button class="btn btn--ghost" id="mOtherEmail" type="button">Use a different email</button>
+      </div>
+
+      <form class="members__card" id="mConfirmEmail" hidden novalidate>
+        <h2>Confirm your email</h2>
+        <p>You opened the sign-in link on a different device or browser. Type the email address it was sent to.</p>
+        <label for="mConfirm">Your email address</label>
+        <input id="mConfirm" name="email" type="email" autocomplete="email" inputmode="email" required>
+        <button class="btn" type="submit">Finish signing in</button>
+      </form>
+
+      <form class="members__card" id="mProfile" hidden novalidate>
+        <h2 id="mProfileTitle">Your profile</h2>
+        <p class="members__small">Signed in as <strong id="mWho"></strong></p>
+        <label for="mName">Full name</label>
+        <input id="mName" name="name" type="text" autocomplete="name" maxlength="80" required>
+        <label for="mCountry">Country</label>
+        <input id="mCountry" name="country" type="text" autocomplete="country-name" maxlength="60" required>
+        <label for="mChurch">Church or ministry <span class="members__opt">(optional)</span></label>
+        <input id="mChurch" name="church" type="text" autocomplete="organization" maxlength="120">
+        <label for="mRole">I am a</label>
+        <select id="mRole" name="role">${roles}</select>
+        <fieldset class="members__teams">
+          <legend>Teams I belong to or want to join <span class="members__opt">(optional)</span></legend>
+          ${teams}
+        </fieldset>
+        <label for="mPhone">WhatsApp or phone number, with country code <span class="members__opt">(optional)</span></label>
+        <input id="mPhone" name="phone" type="tel" autocomplete="tel" maxlength="24" placeholder="+234 800 000 0000">
+        <label class="members__check" id="mAgreeRow"><input type="checkbox" id="mAgree" name="agree"> <span>I have read the <a href="../privacy/" target="_blank" rel="noopener">privacy notice</a> and agree to ${esc(short)} keeping these details.</span></label>
+        <div class="members__actions">
+          <button class="btn" type="submit" id="mSave">Save my profile</button>
+          <button class="btn btn--ghost" type="button" id="mCancel" hidden>Cancel</button>
+        </div>
+      </form>
+
+      <div id="mHome" hidden>
+        <div class="members__card">
+          <h2 id="mWelcome">Welcome</h2>
+          <dl class="members__facts" id="mFacts"></dl>
+          <div class="members__actions">
+            <button class="btn btn--ghost" type="button" id="mEdit">Edit my profile</button>
+            <button class="btn btn--ghost" type="button" id="mSignOut">Sign out</button>
+          </div>
+        </div>
+        <div class="members__card">
+          <h2>Our groups</h2>
+          <p class="members__small">For members only. Please do not pass these links on.</p>
+          <ul class="members__groups" id="mGroups"></ul>
+          <p class="members__small" id="mNoGroups" hidden>The group links will appear here soon.</p>
+          <p><a class="btn" href="../pray/">Prayer times in your time zone</a></p>
+        </div>
+        <div class="members__card" id="mAdmin" hidden>
+          <h2>Manage the group links</h2>
+          <p class="members__small">Only administrators see this. Every signed-in member sees the links above.</p>
+          <form id="mGroupForm" novalidate>
+            <input type="hidden" name="id">
+            <label for="mGroupLabel">Name of the group</label>
+            <input id="mGroupLabel" name="label" type="text" maxlength="80" required>
+            <label for="mGroupUrl">Link (starts with https://)</label>
+            <input id="mGroupUrl" name="url" type="url" maxlength="300" required placeholder="https://chat.whatsapp.com/…">
+            <label for="mGroupNote">A line about who it is for <span class="members__opt">(optional)</span></label>
+            <input id="mGroupNote" name="note" type="text" maxlength="200">
+            <label for="mGroupOrder">Position in the list (1 is first)</label>
+            <input id="mGroupOrder" name="order" type="number" min="1" max="99" value="1" required>
+            <div class="members__actions">
+              <button class="btn" type="submit">Save this link</button>
+              <button class="btn btn--ghost" type="reset">Clear</button>
+            </div>
+          </form>
+        </div>
+        <p class="members__small members__danger"><button class="members__link" type="button" id="mDelete">Delete my account and everything you hold about me</button></p>
+      </div>
+    </section>
+  </main>
+${footer(site)}
+  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/` })};</script>
+  <script type="module" src="members.js"></script>
+</body>
+</html>
+`;
+}
+
+/** The privacy notice. Built with the members' area, because that is when the site first holds personal details. */
+export function renderPrivacyPage(site, { updated = '25 December 2026' } = {}) {
+  if (!firebaseConfig(site)) return null;
+  const network = site.network || site.name;
+  const short = (network.match(/\(([^)]+)\)/) || [])[1] || site.name;
+  const title = `Privacy notice — ${site.name}`;
+  const description = `What ${site.name} and ${short} keep about visitors and members, why, who can see it, and how to have it deleted.`;
+  const mail = site.contactEmail ? `<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>` : 'the address on our About page';
+  const counts = site.goatcounter ? '<p>We count page visits without cookies and without identifying anyone, so we know which pages are read. Nothing else is recorded about visitors who do not sign in.</p>' : '<p>Nothing is recorded about visitors who do not sign in.</p>';
+  return `${head(site, { title, description, path: 'privacy' })}
+<body class="article-page about-page privacy-page">
+${masthead(site, '<a href="../members/">Members</a>')}
+  <main class="wrap about">
+    <article class="article__body privacy">
+      <p class="digest__kicker">${esc(site.name)}</p>
+      <h1>Privacy notice</h1>
+      <p><em>Last updated ${esc(updated)}.</em></p>
+      <p>This notice says what ${esc(site.name)}, the website and app of ${esc(network)}, keeps about you, why, who can see it, and how to have it removed.</p>
+
+      <h2>If you only read the site</h2>
+      ${counts}
+      <p>Choices you make on the site, such as saved stories, your own feed and light or dark mode, are kept on your own device and are not sent to us.</p>
+
+      <h2>If you sign in as a member</h2>
+      <p>When you sign in to the members' area we keep:</p>
+      <ul>
+        <li>your email address, and your name and picture if you sign in with Google, so that we know the account is yours;</li>
+        <li>what you enter in your profile: your name, country, church or ministry, your role, the teams you belong to, and a phone number if you choose to give one;</li>
+        <li>the dates your account was created and last changed.</li>
+      </ul>
+      <p>We use these to know who our members are, to show you the members' pages, and to contact you about ${esc(short)} prayer and ministry. We do not sell them, we do not use them for advertising, and we do not pass them to anyone outside ${esc(short)}.</p>
+
+      <h2>Where it is kept and who can see it</h2>
+      <p>Member accounts and profiles are kept with Google Firebase, a service of Google that stores them for us. Your profile can be seen by you and by the administrators of ${esc(short)}. Other members cannot see it.</p>
+      <p>To keep you signed in, your browser stores a sign-in token on your device. Signing out removes it.</p>
+
+      <h2>Changing or deleting your details</h2>
+      <p>You can change your profile at any time in the <a href="../members/">members' area</a>. The same page has a button that deletes your account and your profile. You can also ask us to do it by writing to ${mail}.</p>
+
+      <h2>Changes to this notice</h2>
+      <p>If we begin to keep anything more, such as a record of attendance at prayer, we will say so here first and tell members before it starts.</p>
+
+      <h2>Contact</h2>
+      <p>Questions about this notice: ${mail}.</p>
+    </article>
+  </main>
+${footer(site)}
+</body>
+</html>
+`;
+}

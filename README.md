@@ -130,6 +130,38 @@ at build time and cached. Give `lat`/`lng` directly for precision.
 
 Where the churches come from: with the `GEOAPIFY_KEY` repository secret set, the finder asks Geoapify (the same OpenStreetMap data on dependable servers) for the hundred nearest Christian places of worship, with a "Show more churches" button for the next hundred; one page costs six of the free plan's 3,000 daily credits. Without the key, or when Geoapify cannot be reached, it uses Photon and Nominatim for a quick nearest-first answer and the public Overpass servers for the complete list when they are able to give it. `node scripts/finder-check.js` (the "Check the church finder" workflow) opens the live finder in a real browser and reports what a visitor gets.
 
+## Members' area
+
+`/members/` lets members of the network sign in (Google, or a one-time link sent by email; no passwords), fill in a
+short profile, and see the links to the network's groups. `/privacy/` is the privacy notice that goes with it. Both
+pages, and the "Members" links on the home page, are built **only when `site.firebase` is set** in `feeds.json`:
+
+```json
+"firebase": { "apiKey": "…", "authDomain": "….firebaseapp.com", "projectId": "…", "appId": "…" }
+```
+
+That block is the web app's config from the Firebase console (Project settings → Your apps). It is not a secret: it
+only says which project the page talks to. What protects the data is `firestore.rules`.
+
+- **Where things live.** Accounts are in Firebase Authentication. Firestore holds `members/{uid}` (the profile),
+  `groups/{id}` (label, https link, note, order) and `admins/{uid}` (who is an administrator).
+- **Who can do what** (`firestore.rules`). Only people signed in with a proven email can read or write anything. A
+  member reads and writes their own profile and reads the group links. Administrators read every profile and edit
+  the group links, on the members' page itself. Nobody can make themselves an administrator.
+- **Owner-side upkeep** (`.github/workflows/members.yml`, `scripts/members-admin.js`). With the
+  `FIREBASE_SERVICE_ACCOUNT` secret (the key file from Project settings → Service accounts), the workflow publishes
+  `firestore.rules` whenever it changes, and makes the email addresses in the `MEMBERS_ADMINS` secret the
+  administrators. A listed person becomes an administrator once they have signed in; run the workflow again after.
+  The repository is public, so the workflow prints counts only, never an address.
+- **The page's code.** `scripts/lib/members.js` renders the pages; `src/members/members.js` is the browser side.
+  Firebase's own browser files are served from our site (`src/members/vendor/`, copied by
+  `node scripts/vendor-firebase.js` after `npm i --no-save firebase`), so nothing loads from another host until a
+  visitor presses "Continue with Google", when Firebase opens Google's own sign-in window.
+- **Tests.** `test/members.test.js` runs with `npm test`. `npm run test:members` (needs Java and
+  `npm i --no-save firebase-tools`, plus Playwright) starts Firebase's local emulators and checks the rules as
+  different people, then drives the real page in headless Chromium: email-link sign-in, profile, group links,
+  administrator tools, account deletion. Google's sign-in window is not covered there; check it on the live site.
+
 ## Search engines (SEO)
 
 Every build also produces `sitemap.xml` (home, article index, each article, the church finder and each listed church),
@@ -286,6 +318,8 @@ scripts/serve.js        tiny local preview server
 scripts/probe.js        diagnostic: fetch a URL or @youtubehandle and show what came back (also as the "Probe a feed" Actions workflow)
 src/                    static frontend (copied to dist/ as-is); sw.js is the service worker; article.html is the article template
 src/admin/              the admin page (edits the repository through GitHub's API with your token)
+src/members/            the members' area's browser code and Firebase's browser files (see "Members' area")
+firestore.rules         who may read and write members' data; published by the "Members area" workflow
 test/                   unit tests and feed fixtures for offline builds
 ```
 

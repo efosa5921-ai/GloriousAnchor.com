@@ -1,0 +1,31 @@
+name: Members area
+
+# Publishes firestore.rules (who may read and write members' data) to the Firebase project, and makes the people
+# listed in the MEMBERS_ADMINS secret the administrators. Runs when the rules change, or when started by hand
+# (start it by hand after changing MEMBERS_ADMINS, and after a new administrator has signed in for the first time).
+on:
+  push:
+    branches: [main]
+    paths: ['firestore.rules', 'scripts/lib/firebase-admin.js', 'scripts/members-admin.js', '.github/workflows/members.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: members
+  cancel-in-progress: false
+
+jobs:
+  members:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/members-admin.js rules admins
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          MEMBERS_ADMINS: ${{ secrets.MEMBERS_ADMINS }}

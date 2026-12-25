@@ -1,0 +1,68 @@
+rules_version = '2';
+
+// Who may read and write the members' data. Deployed to Firebase by .github/workflows/members.yml.
+// The lists of roles and teams must match scripts/lib/members.js (test/members.test.js checks that they do).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Signed in with a proven email address (Google, or the link we email).
+    function member() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    // Administrators are listed in /admins by the owner, in the Firebase console. Nobody can add themselves.
+    function admin() {
+      return member() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function validProfile(d) {
+      return d.keys().hasOnly(['name', 'country', 'church', 'role', 'teams', 'phone', 'email', 'agreed', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['name', 'country', 'role', 'teams', 'email', 'agreed', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+        && d.country is string && d.country.size() >= 2 && d.country.size() <= 60
+        && (!('church' in d) || (d.church is string && d.church.size() >= 1 && d.church.size() <= 120))
+        && d.role in ['Member', 'Pastor', 'Head of ministry', 'Minister or worker', 'Other']
+        && d.teams is list && d.teams.size() <= 4 && d.teams.hasOnly(['prayer', 'pastors', 'beautiful-feet', 'media'])
+        && (!('phone' in d) || (d.phone is string && d.phone.matches('^[+]?[0-9 ()-]{6,23}$')))
+        && d.email == request.auth.token.email
+        && d.agreed == true
+        && d.updatedAt == request.time;
+    }
+
+    // A member's profile: theirs to read, write and delete; administrators may read every profile.
+    match /members/{uid} {
+      allow get: if member() && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      allow create: if member() && request.auth.uid == uid && validProfile(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if member() && request.auth.uid == uid && validProfile(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if member() && (request.auth.uid == uid || admin());
+    }
+
+    function validGroup(d) {
+      return d.keys().hasOnly(['label', 'url', 'note', 'order'])
+        && d.keys().hasAll(['label', 'url', 'order'])
+        && d.label is string && d.label.size() >= 1 && d.label.size() <= 80
+        && d.url is string && d.url.size() <= 300 && d.url.matches('^https://[^ ]+$')
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200))
+        && d.order is int && d.order >= 1 && d.order <= 99;
+    }
+
+    // The links to our groups: every member sees them; only administrators change them.
+    match /groups/{id} {
+      allow read: if member();
+      allow create, update: if admin() && validGroup(request.resource.data);
+      allow delete: if admin();
+    }
+
+    // A member may check whether they are an administrator. Nobody can write here from the site.
+    match /admins/{uid} {
+      allow get: if member() && request.auth.uid == uid;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

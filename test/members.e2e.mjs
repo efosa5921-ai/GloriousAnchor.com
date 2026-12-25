@@ -1,0 +1,331 @@
+#!/usr/bin/env node
+/**
+ * End-to-end check of the members' area against Firebase's local emulators (no real project, no real accounts).
+ * Not part of `npm test`, because it needs Java, the emulators and a browser:
+ *
+ *   npx firebase-tools emulators:exec --only auth,firestore --project demo-ga "node test/members.e2e.mjs"
+ *
+ * Part 1 checks firestore.rules through the database's own REST interface, as different people.
+ * Part 2 drives the real page in headless Chromium: email-link sign-in, profile, group links, admin, deletion.
+ * PLAYWRIGHT=/path/to/playwright/index.mjs when it is not installed in this folder; SHOTS=dir to keep screenshots.
+ */
+import http from 'node:http';
+import path from 'node:path';
+import { readFile, mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { renderMembersPage, renderPrivacyPage } from '../scripts/lib/members.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PROJECT = 'demo-ga';
+const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
+const STORE = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
+const DOCS = `http://${STORE}/v1/projects/${PROJECT}/databases/(default)/documents`;
+const IDT = `http://${AUTH}/identitytoolkit.googleapis.com/v1`;
+const SHOTS = process.env.SHOTS || '';
+
+let passed = 0;
+const ok = (name) => { passed += 1; console.log(`  ✓ ${name}`); };
+const post = async (url, body, headers = {}) => {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+};
+
+// ---- people -------------------------------------------------------------------------------------------------------
+
+async function latestLink(email) {
+  const { oobCodes = [] } = await (await fetch(`http://${AUTH}/emulator/v1/projects/${PROJECT}/oobCodes`)).json();
+  const mine = oobCodes.filter((c) => c.email === email);
+  assert.ok(mine.length, `no sign-in link was sent to ${email}`);
+  return mine[mine.length - 1];
+}
+/** A person who proved their email by opening the link we sent. */
+async function verified(email) {
+  await post(`${IDT}/accounts:sendOobCode?key=fake`, { requestType: 'EMAIL_SIGNIN', email, continueUrl: 'http://127.0.0.1/members/' });
+  const { oobCode } = await latestLink(email);
+  const { json } = await post(`${IDT}/accounts:signInWithEmailLink?key=fake`, { email, oobCode });
+  assert.ok(json.idToken, 'email-link sign-in failed');
+  return { uid: json.localId, token: json.idToken, email };
+}
+/** A person with a password account whose email was never proved. */
+async function unverified(email) {
+  const { json } = await post(`${IDT}/accounts:signUp?key=fake`, { email, password: 'not-a-real-password', returnSecureToken: true });
+  return { uid: json.localId, token: json.idToken, email };
+}
+const OWNER = { Authorization: 'Bearer owner' }; // the emulator's way of acting as the project owner, past the rules
+
+// ---- the database, as a given person ------------------------------------------------------------------------------
+
+const val = (v) => (typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isInteger(v) ? { integerValue: String(v) }
+  : Array.isArray(v) ? { arrayValue: { values: v.map(val) } } : v instanceof Date ? { timestampValue: v.toISOString() } : { nullValue: null });
+const fields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, val(v)]));
+const auth = (who) => (who ? (who.token ? { Authorization: `Bearer ${who.token}` } : who) : {});
+
+/** Write a document; `stamp` lists the fields the server sets to "now", as the page does. */
+async function write(who, docPath, data, stamp = []) {
+  const name = `projects/${PROJECT}/databases/(default)/documents/${docPath}`;
+  const w = { update: { name, fields: fields(data) } };
+  if (stamp.length) w.updateTransforms = stamp.map((fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' }));
+  return (await post(`${DOCS}:commit`, { writes: [w] }, auth(who))).status;
+}
+const get = async (who, docPath) => fetch(`${DOCS}/${docPath}`, { headers: auth(who) });
+const del = async (who, docPath) => (await fetch(`${DOCS}/${docPath}`, { method: 'DELETE', headers: auth(who) })).status;
+
+const profileOf = (who, extra = {}) => ({ name: 'Ada Obi', country: 'Canada', role: 'Member', teams: ['prayer'], email: who.email, agreed: true, ...extra });
+const STAMPS = ['createdAt', 'updatedAt'];
+
+async function rules() {
+  console.log('Access rules');
+  const ada = await verified('ada@example.org');
+  const ben = await verified('ben@example.org');
+  const eve = await unverified('eve@example.org');
+  const boss = await verified('boss@example.org');
+  assert.equal(await write(OWNER, `admins/${boss.uid}`, { since: 'test' }), 200);
+
+  assert.equal((await get(null, `members/${ada.uid}`)).status, 403);
+  assert.equal((await get(null, 'groups')).status, 403);
+  ok('a visitor who is not signed in can read nothing');
+
+  assert.equal(await write(eve, `members/${eve.uid}`, profileOf(eve), STAMPS), 403);
+  assert.equal((await get(eve, 'groups')).status, 403);
+  ok('an account whose email was never proved can read and write nothing');
+
+  assert.equal(await write(ada, `members/${ada.uid}`, profileOf(ada, { church: 'Grace Chapel', phone: '+1 416 555 0100' }), STAMPS), 200);
+  ok('a member can save their own profile');
+
+  assert.equal(await write(ben, `members/${ada.uid}`, profileOf(ben), STAMPS), 403, "writing someone else's profile");
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ada), STAMPS), 403, "claiming someone else's email");
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ben, { admin: true }), STAMPS), 403, 'an extra field');
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ben, { role: 'Administrator' }), STAMPS), 403, 'a role not on the form');
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ben, { teams: ['prayer', 'leaders'] }), STAMPS), 403, 'a team not on the form');
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ben, { name: 'B' }), STAMPS), 403, 'a one-letter name');
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ben, { phone: 'call me <script>' }), STAMPS), 403, 'a phone that is not a number');
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ben, { agreed: false }), STAMPS), 403, 'without agreeing to the notice');
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ben, { createdAt: new Date('2020-01-01') }), ['updatedAt']), 403, 'a made-up joining date');
+  assert.equal(await write(ben, `members/${ben.uid}`, profileOf(ben), STAMPS), 200, 'the same profile without the fault is accepted');
+  ok('a profile that breaks the rules is refused (9 ways)');
+
+  assert.equal((await get(ben, `members/${ada.uid}`)).status, 403);
+  assert.equal((await get(ben, 'members')).status, 403);
+  assert.equal((await get(ada, `members/${ada.uid}`)).status, 200);
+  ok("a member can read their own profile but nobody else's, and cannot list members");
+
+  const saved = (await (await get(ada, `members/${ada.uid}`)).json()).fields;
+  const again = { ...profileOf(ada, { country: 'Nigeria' }), createdAt: new Date(saved.createdAt.timestampValue) };
+  assert.equal(await write(ada, `members/${ada.uid}`, again, ['updatedAt']), 200);
+  assert.equal(await write(ada, `members/${ada.uid}`, { ...again, createdAt: new Date('2020-01-01') }, ['updatedAt']), 403);
+  ok('a member can change their profile, but not the date they joined');
+
+  const group = { label: 'GAIN Main Sanctuary', url: 'https://chat.whatsapp.com/example', order: 1 };
+  assert.equal(await write(ada, 'groups/main', group), 403);
+  assert.equal(await write(boss, 'groups/main', group), 200);
+  assert.equal(await write(boss, 'groups/bad', { ...group, url: 'http://insecure.example' }), 403);
+  assert.equal(await write(boss, 'groups/bad', { ...group, url: 'javascript:alert(1)' }), 403);
+  assert.equal(await write(boss, 'groups/bad', { ...group, order: 0 }), 403);
+  assert.equal((await get(ada, 'groups')).status, 200);
+  assert.equal(await del(ada, 'groups/main'), 403);
+  ok('members can read the group links; only an administrator can change them, and only to https links');
+
+  assert.equal((await get(boss, 'members')).status, 200);
+  assert.equal((await get(boss, `members/${ada.uid}`)).status, 200);
+  ok('an administrator can read every profile');
+
+  assert.equal(await write(ada, `admins/${ada.uid}`, { since: 'now' }), 403);
+  assert.equal((await get(ada, `admins/${boss.uid}`)).status, 403);
+  assert.equal((await get(ada, `admins/${ada.uid}`)).status, 404, 'allowed to look, and not there');
+  assert.equal((await get(boss, `admins/${boss.uid}`)).status, 200);
+  assert.equal(await write(ada, 'notes/x', { a: 'b' }), 403);
+  ok('nobody can make themselves an administrator or write anywhere else');
+
+  assert.equal(await del(ben, `members/${ada.uid}`), 403);
+  assert.equal(await del(ada, `members/${ada.uid}`), 200);
+  assert.equal((await get(OWNER, `members/${ada.uid}`)).status, 404);
+  ok('a member can delete their own profile; another member cannot');
+  await del(OWNER, 'groups/main');
+}
+
+// ---- the page, in a browser ---------------------------------------------------------------------------------------
+
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
+function serve() {
+  const site = { name: 'Glorious Anchor', network: 'Glorious Anchor International Network (GAIN)', contactEmail: 'info@example.org',
+    firebase: { apiKey: 'fake-api-key', authDomain: `${PROJECT}.firebaseapp.com`, projectId: PROJECT, appId: '1:1:web:1' } };
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    try {
+      if (url.pathname === '/members/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(renderMembersPage(site, { emulator: { auth: AUTH, firestore: STORE } })); return; }
+      if (url.pathname === '/privacy/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(renderPrivacyPage(site)); return; }
+      const file = path.join(ROOT, 'src', path.normalize(url.pathname));
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }); res.end(body);
+    } catch { res.writeHead(404); res.end('not found'); }
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { site.url = `http://127.0.0.1:${server.address().port}`; resolve({ server, site }); }));
+}
+
+async function browser() {
+  console.log('The page');
+  const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
+  const { server, site } = await serve();
+  const b = await chromium.launch();
+  const shot = async (page, name) => { if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); } };
+  const visible = (page, id) => page.locator(`#${id}`).waitFor({ state: 'visible', timeout: 15000 });
+  const errors = [];
+  const watch = (page) => {
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    page.on('request', (r) => { const h = new URL(r.url()).host; if (h !== new URL(site.url).host && h !== AUTH && h !== STORE) errors.push(`request to another host: ${r.url()}`); });
+  };
+  try {
+    // A phone-sized visitor signs in with the emailed link, in the same browser.
+    const phone = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await phone.newPage(); watch(page);
+    await page.goto(`${site.url}/members/`);
+    await visible(page, 'mSignedOut');
+    await shot(page, '1-sign-in');
+    await page.fill('#mEmail', 'not-an-email');
+    await page.click('#mEmailForm button');
+    assert.match(await page.textContent('#mStatus'), /enter your email/i);
+    await page.fill('#mEmail', 'Grace@Example.org');
+    await page.click('#mEmailForm button');
+    await visible(page, 'mLinkSent');
+    assert.equal(await page.textContent('#mSentTo'), 'grace@example.org');
+    await shot(page, '2-check-your-email');
+    ok('asking for a sign-in link shows "Check your email"');
+
+    const link = await latestLink('grace@example.org');
+    assert.ok(link.oobLink.includes(encodeURIComponent(`${site.url}/members/`)), 'the link returns to the members page');
+    await page.goto(link.oobLink);
+    await visible(page, 'mProfile');
+    assert.equal(new URL(page.url()).search, '', 'the one-time code is removed from the address bar');
+    assert.match(await page.textContent('#mProfileTitle'), /Tell us about yourself/);
+    assert.equal(await page.textContent('#mWho'), 'grace@example.org');
+    await shot(page, '3-new-profile');
+    ok('opening the link signs the visitor in and asks for their profile');
+
+    await page.click('#mSave');
+    assert.match(await page.textContent('#mStatus'), /full name/i);
+    await page.fill('#mName', 'Grace Okafor');
+    await page.fill('#mCountry', 'United Kingdom');
+    await page.fill('#mChurch', 'Living Word Assembly');
+    await page.selectOption('#mRole', 'Pastor');
+    await page.check('input[name="teams"][value="prayer"]');
+    await page.check('input[name="teams"][value="pastors"]');
+    await page.fill('#mPhone', 'abc');
+    await page.click('#mSave');
+    assert.match(await page.textContent('#mStatus'), /phone number/i);
+    await page.fill('#mPhone', '+44 7700 900123');
+    await page.click('#mSave');
+    assert.match(await page.textContent('#mStatus'), /privacy notice/i);
+    await page.check('#mAgree');
+    await page.click('#mSave');
+    await visible(page, 'mHome');
+    assert.equal(await page.textContent('#mWelcome'), 'Welcome, Grace');
+    const facts = await page.textContent('#mFacts');
+    for (const t of ['Grace Okafor', 'grace@example.org', 'United Kingdom', 'Living Word Assembly', 'Pastor', 'Prayer warriors, Pastors and heads of ministry', '+44 7700 900123']) assert.ok(facts.includes(t), `the home page shows ${t}`);
+    assert.equal(await page.isVisible('#mAdmin'), false);
+    await page.locator('#mNoGroups').waitFor({ state: 'visible' });
+    await shot(page, '4-members-home');
+    ok('the profile form checks its fields, saves, and the members\' home shows the profile');
+
+    await page.reload();
+    await visible(page, 'mHome');
+    ok('the member is still signed in after closing and reopening the page');
+
+    // Grace becomes an administrator (the owner does this in the Firebase console) and adds a group link.
+    const everyone = await (await get(OWNER, 'members')).json();
+    const graceUid = everyone.documents.find((d) => d.fields.email.stringValue === 'grace@example.org').name.split('/').pop();
+    assert.equal(await write(OWNER, `admins/${graceUid}`, { since: 'test' }), 200);
+    await page.reload();
+    await visible(page, 'mAdmin');
+    await page.fill('#mGroupLabel', 'Pastors and heads of ministry');
+    await page.fill('#mGroupUrl', 'http://not-secure.example');
+    await page.click('#mGroupForm button[type="submit"]');
+    assert.match(await page.textContent('#mStatus'), /https/);
+    await page.fill('#mGroupUrl', 'https://chat.whatsapp.com/pastors-example');
+    await page.fill('#mGroupNote', 'For pastors and those who lead a ministry');
+    await page.fill('#mGroupOrder', '2');
+    await page.click('#mGroupForm button[type="submit"]');
+    await page.locator('#mGroups li').first().waitFor();
+    await page.fill('#mGroupLabel', 'GAIN Main Sanctuary');
+    await page.fill('#mGroupUrl', 'https://chat.whatsapp.com/main-example');
+    await page.fill('#mGroupOrder', '1');
+    await page.click('#mGroupForm button[type="submit"]');
+    await page.locator('#mGroups li').nth(1).waitFor();
+    assert.deepEqual(await page.locator('#mGroups .members__group').allTextContents(), ['GAIN Main Sanctuary', 'Pastors and heads of ministry']);
+    await shot(page, '5-admin');
+    ok('an administrator can add group links, in the order they choose');
+
+    // Another member, on a desktop, opens their link in a different browser from the one that asked for it.
+    await post(`${IDT}/accounts:sendOobCode?key=fake`, { requestType: 'EMAIL_SIGNIN', email: 'tunde@example.org', continueUrl: `${site.url}/members/` });
+    const desk = await b.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' });
+    const p2 = await desk.newPage(); watch(p2);
+    const tundeLink = (await latestLink('tunde@example.org')).oobLink;
+    await p2.goto(tundeLink);
+    await visible(p2, 'mConfirmEmail');
+    await p2.fill('#mConfirm', 'tunde@example.org');
+    await p2.click('#mConfirmEmail button');
+    await visible(p2, 'mProfile');
+    await p2.fill('#mName', 'Tunde Bello'); await p2.fill('#mCountry', 'Nigeria'); await p2.check('#mAgree');
+    await p2.click('#mSave');
+    await visible(p2, 'mHome');
+    await p2.locator('#mGroups li').nth(1).waitFor();
+    assert.equal(await p2.getAttribute('#mGroups li:first-child a', 'href'), 'https://chat.whatsapp.com/main-example');
+    assert.equal(await p2.isVisible('#mAdmin'), false);
+    assert.equal(await p2.locator('#mGroups .members__tools').count(), 0);
+    await shot(p2, '6-member-sees-links-dark');
+    ok('a link opened in a different browser asks for the email, then signs in; the member sees the links but no admin tools');
+
+    await p2.click('#mEdit');
+    await visible(p2, 'mProfile');
+    assert.equal(await p2.inputValue('#mName'), 'Tunde Bello');
+    assert.equal(await p2.isVisible('#mAgreeRow'), false);
+    await p2.fill('#mCountry', 'Ghana');
+    await p2.click('#mSave');
+    await visible(p2, 'mHome');
+    assert.ok((await p2.textContent('#mFacts')).includes('Ghana'));
+    ok('a member can edit their profile');
+
+    await p2.click('#mSignOut');
+    await visible(p2, 'mSignedOut');
+    await p2.reload();
+    await visible(p2, 'mSignedOut');
+    ok('signing out returns to the sign-in panel and stays signed out');
+
+    // A used link does not work twice.
+    await p2.goto(tundeLink);
+    await visible(p2, 'mConfirmEmail');
+    await p2.fill('#mConfirm', 'tunde@example.org');
+    await p2.click('#mConfirmEmail button');
+    await visible(p2, 'mSignedOut');
+    assert.match(await p2.textContent('#mStatus'), /expired or was already used/);
+    ok('a sign-in link that was already used is refused, in plain words');
+
+    // Grace deletes her account.
+    page.once('dialog', (d) => d.accept());
+    await page.click('#mDelete');
+    await visible(page, 'mSignedOut');
+    assert.match(await page.textContent('#mStatus'), /have been deleted/);
+    assert.equal((await get(OWNER, `members/${graceUid}`)).status, 404);
+    const { json: lookup } = await post(`${IDT}/accounts:lookup?key=fake`, { localId: [graceUid] }, OWNER);
+    assert.equal((lookup.users || []).length, 0);
+    ok('deleting an account removes both the profile and the sign-in account');
+
+    const priv = await desk.newPage();
+    await priv.goto(`${site.url}/privacy/`);
+    assert.equal(await priv.textContent('h1'), 'Privacy notice');
+    await shot(priv, '7-privacy-dark');
+
+    assert.deepEqual(errors, [], 'no page errors and no requests to other hosts');
+    ok('no page errors, and the page contacted nothing but our site and the sign-in service');
+  } finally {
+    await b.close();
+    server.close();
+  }
+}
+
+await fetch(`http://${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
+await fetch(`http://${STORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+await rules();
+if (!process.argv.includes('--rules-only')) await browser();
+console.log(`\n${passed} checks passed`);
