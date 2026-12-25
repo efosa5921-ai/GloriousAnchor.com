@@ -31,7 +31,8 @@
       "appId": "1:416498022263:web:905882cb0a6a763b2f9372"
     },
     "membersOpen": true,
-    "membersApproval": false
+    "membersApproval": false,
+    "prayerRoom": { "bridge": "https://gain-prayer-room.cold-dream-a66f.workers.dev", "preview": true }
   },
   "categories": [
     {

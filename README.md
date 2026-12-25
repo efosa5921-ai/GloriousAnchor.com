@@ -220,6 +220,8 @@ Switching it on:
 4. Set `ROOM_AUTOCREATE = "true"` in `bridge/wrangler.toml`; within 10 minutes the room exists.
 5. Put the Worker's address in `feeds.json` as `"prayerRoom": { "bridge": "https://…workers.dev" }`. The members' page
    then shows **Join the Prayer Room**, and the privacy notice gains its Prayer Room section.
+   With `"preview": true` beside it, only administrators see the card, so the room can be tried before members do;
+   remove `preview` to open it to every member.
 
 Tests: `npm test` covers what the bridge refuses; `npm run test:bridge` runs it whole against the Firebase emulators
 and a stand-in for Zoom, with the members' page in a browser (needs Java, `firebase-tools` and Playwright).
