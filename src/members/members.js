@@ -363,6 +363,101 @@ async function showHome(user) {
     renderWaiting();
     if (isAdmin) await loadPeople();
   } catch (err) { say(explain(err), true); }
+  if (ROOM) {
+    $('mAttendance').hidden = !isAdmin;
+    if (isAdmin) window.dispatchEvent(new Event('ga-room-admin'));
+    await loadRoom(user);
+  }
+}
+
+// ---- the Prayer Room -----------------------------------------------------------------------------------------------
+// The room is on Zoom. A small bridge of ours (bridge/worker.js) gives each member their own joining link and records
+// who comes and goes; this page only asks it for the link and shows what it has recorded.
+
+const ROOM = M.room || null;
+const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function span(seconds) {
+  const m = Math.round(Number(seconds || 0) / 60);
+  if (m < 1) return 'under a minute';
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim();
+}
+const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
+const stayed = (a, now = Date.now()) => (a.open ? Math.max(0, (now - Date.parse(a.joinAt)) / 1000) : Number(a.seconds || 0));
+const rows = (snap) => snap.docs.map((d) => {
+  const a = d.data();
+  return { ...a, joinAt: a.joinAt?.toDate?.().toISOString() || '', leaveAt: a.leaveAt?.toDate?.().toISOString() || '' };
+}).filter((a) => a.joinAt);
+
+async function askBridge(path) {
+  const token = await auth.currentUser.getIdToken();
+  const res = await fetch(`${ROOM.bridge}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.message || 'The Prayer Room did not answer. Please try again in a minute.'), { code: data.error });
+  return data;
+}
+
+async function loadRoom(user) {
+  try {
+    const snap = await getDoc(doc(db, 'room', 'state'));
+    const s = snap.exists() ? snap.data() : {};
+    const n = Number(s.count || 0);
+    $('mRoomState').textContent = s.open && n > 0 ? `Open now: ${n} ${n === 1 ? 'person is' : 'people are'} praying.` : 'Nobody is in the room at the moment. It opens as soon as someone comes in.';
+    $('mRoomState').classList.toggle('is-open', Boolean(s.open && n > 0));
+  } catch { $('mRoomState').textContent = ''; }
+  try {
+    // One small question per day keeps to the database's built-in indexes.
+    const days = Array.from({ length: 7 }, (_, i) => utcDay(new Date(Date.now() - i * 864e5)));
+    const found = await Promise.all(days.map((day) => getDocs(query(collection(db, 'attendance'), where('uid', '==', user.uid), where('day', '==', day)))));
+    const mine = found.flatMap(rows);
+    if (!mine.length) return;
+    const total = mine.reduce((sum, a) => sum + stayed(a), 0);
+    const today = mine.filter((a) => a.day === days[0]).reduce((sum, a) => sum + stayed(a), 0);
+    $('mMyTime').textContent = `Your time in the Prayer Room: ${today ? `${span(today)} today, ` : ''}${span(total)} in the last seven days.`;
+    $('mMyTime').hidden = false;
+  } catch { /* the room still works without this line */ }
+}
+
+if (ROOM) {
+  $('mJoin').addEventListener('click', async () => {
+    const button = $('mJoin');
+    button.disabled = true;
+    button.textContent = 'Opening the Prayer Room…';
+    try {
+      const answer = await askBridge('/join');
+      if (answer.url) { location.assign(answer.url); return; } // the same tab, so no browser blocks it as a pop-up
+      if (answer.host) $('mJoinNote').textContent = 'You are the host of the Prayer Room on Zoom, so there is no personal link for you: open Zoom, find “GAIN Prayer Room” under Meetings and press Start.';
+    } catch (err) {
+      $('mJoinNote').textContent = err.message;
+      $('mJoinNote').classList.add('is-bad');
+    }
+    button.disabled = false;
+    button.textContent = 'Join the Prayer Room';
+  });
+  // Coming back from Zoom with the Back button restores the page as it was left, with the button still busy.
+  window.addEventListener('pageshow', () => { $('mJoin').disabled = false; $('mJoin').textContent = 'Join the Prayer Room'; });
+
+  const showDay = async () => {
+    const day = $('mAttDay').value || utcDay();
+    $('mAttSummary').textContent = 'Loading…';
+    try {
+      const list = rows(await getDocs(query(collection(db, 'attendance'), where('day', '==', day)))).sort((a, b) => a.joinAt.localeCompare(b.joinAt));
+      const body = $('mAttRows');
+      body.textContent = '';
+      for (const a of list) {
+        const tr = document.createElement('tr');
+        tr.append(el('td', a.guest ? `${a.name} (guest)` : a.name), el('td', clock(a.joinAt)), el('td', a.open ? 'In the room now' : a.lost || !a.leaveAt ? 'not recorded' : clock(a.leaveAt)), el('td', a.lost ? 'not recorded' : span(stayed(a))));
+        body.append(tr);
+      }
+      $('mAttTable').hidden = !list.length;
+      const people = new Set(list.map((a) => a.uid || `guest:${a.name}`)).size;
+      const inNow = list.filter((a) => a.open).length;
+      const total = list.reduce((sum, a) => sum + (a.lost ? 0 : stayed(a)), 0);
+      $('mAttSummary').textContent = list.length ? `${people} ${people === 1 ? 'person' : 'people'}, ${list.length} ${list.length === 1 ? 'visit' : 'visits'}, ${span(total)} of prayer in all${inNow ? `; ${inNow} in the room now` : ''}.` : 'Nobody is recorded for this day.';
+    } catch (err) { $('mAttSummary').textContent = explain(err); }
+  };
+  $('mAttLoad').addEventListener('click', showDay);
+  $('mAttDay').addEventListener('change', showDay);
+  window.addEventListener('ga-room-admin', () => { $('mAttendance').hidden = false; $('mAttDay').value = utcDay(); showDay(); });
 }
 
 $('mDelete').addEventListener('click', async () => {
@@ -379,6 +474,13 @@ $('mDelete').addEventListener('click', async () => {
   }
   say('Deleting…');
   try {
+    if (ROOM) {
+      // First the Prayer Room record and the Zoom registration, while the bridge can still tell who is asking.
+      try { await askBridge('/forget'); } catch {
+        say(`We could not remove your Prayer Room record just now, so nothing has been deleted. Please try again in a minute${M.contact ? `, or write to ${M.contact}` : ''}.`, true);
+        return;
+      }
+    }
     await deleteDoc(doc(db, 'approvals', user.uid));
     await deleteDoc(doc(db, 'members', user.uid));
     after = { text: 'Your account and profile have been deleted.', bad: false };

@@ -188,6 +188,43 @@ only says which project the page talks to. What protects the data is `firestore.
   different people, then drives the real page in headless Chromium: email-link sign-in, profile, group links,
   administrator tools, account deletion. Google's sign-in window is not covered there; check it on the live site.
 
+### The Prayer Room (Zoom) and attendance
+
+The Prayer Room is one Zoom meeting that members enter from the members' page. `bridge/worker.js` is a small Cloudflare
+Worker (free plan) that sits between the page, Zoom and Firestore:
+
+- `POST /join`: the page sends the member's sign-in token; the bridge reads their profile with it (so Firestore checks
+  who they are), registers them for the room in Zoom and returns their personal joining link. The link is kept in
+  `roomLinks/{uid}` so Zoom is asked only once per member. Zoom sends no email: the link is only ever given on the page.
+- `POST /zoom/webhook`: Zoom reports who came in and left. Each stay becomes one `attendance/{id}` document (member's
+  account id and name, or a guest's display name; time in, time out, seconds). `room/state` holds "open, N praying".
+  Messages are accepted only with Zoom's signature (`ZOOM_WEBHOOK_SECRET`).
+- Every 10 minutes: upkeep. The room is a daily meeting with 60 dates, because that is the only kind that both takes
+  personal links and can be renewed; upkeep moves the dates forward before they run out (links stay the same), closes
+  records whose "left" message was lost, and creates the room if `ROOM_AUTOCREATE = "true"` and there is none.
+- `POST /forget`: called by "Delete my account"; removes the member's attendance, link and Zoom registration.
+
+The bridge keeps nothing itself and has no database of its own. It writes to Firestore as one ordinary Firebase account
+(`BRIDGE_EMAIL`), whose account id is named in `firestore.rules` (`function bridge()`); its password is worked out from
+the Zoom secrets at deploy time and is stored nowhere else. Members read only their own attendance; administrators
+read everyone's (the "Prayer Room attendance" card).
+
+Switching it on:
+
+1. Secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (plus the three `ZOOM_…` ones). The **Prayer Room
+   bridge** workflow then deploys the Worker and prints its address.
+2. Publish `firestore.rules` (Firebase console, Firestore, Rules).
+3. In the Zoom app (Feature, Event Subscriptions) add the address `<worker>/zoom/webhook` with the events *Start
+   Meeting*, *End Meeting*, *Participant/Host joined meeting* and *Participant/Host left meeting*; save its Secret
+   Token as the secret `ZOOM_WEBHOOK_SECRET` and run the workflow again.
+4. Set `ROOM_AUTOCREATE = "true"` in `bridge/wrangler.toml`; within 10 minutes the room exists.
+5. Put the Worker's address in `feeds.json` as `"prayerRoom": { "bridge": "https://…workers.dev" }`. The members' page
+   then shows **Join the Prayer Room**, and the privacy notice gains its Prayer Room section.
+
+Tests: `npm test` covers what the bridge refuses; `npm run test:bridge` runs it whole against the Firebase emulators
+and a stand-in for Zoom, with the members' page in a browser (needs Java, `firebase-tools` and Playwright).
+
+
 ## Search engines (SEO)
 
 Every build also produces `sitemap.xml` (home, article index, each article, the church finder and each listed church),
@@ -345,6 +382,7 @@ scripts/probe.js        diagnostic: fetch a URL or @youtubehandle and show what 
 src/                    static frontend (copied to dist/ as-is); sw.js is the service worker; article.html is the article template
 src/admin/              the admin page (edits the repository through GitHub's API with your token)
 src/members/            the members' area's browser code and Firebase's browser files (see "Members' area")
+bridge/                 the Prayer Room bridge for Cloudflare Workers (see "The Prayer Room")
 firestore.rules         who may read and write members' data; published by the "Members area" workflow
 test/                   unit tests and feed fixtures for offline builds
 ```

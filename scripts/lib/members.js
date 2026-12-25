@@ -77,6 +77,12 @@ const footer = (site) => `  <footer class="footer">
     </div>
   </footer>`;
 
+/** The address of the Prayer Room bridge (bridge/worker.js), or '' while the room is not switched on. */
+export function prayerRoomBridge(site) {
+  const url = String(site?.prayerRoom?.bridge || '').trim().replace(/\/+$/, '');
+  return /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(url) || /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url) ? url : '';
+}
+
 /** The members' page. `emulator` ({ auth, firestore } as host:port) is for local tests only. */
 export function renderMembersPage(site, { emulator = null } = {}) {
   const config = firebaseConfig(site);
@@ -88,6 +94,8 @@ export function renderMembersPage(site, { emulator = null } = {}) {
   // The approval step is used only when some links are kept for approved people. With site.membersApproval false
   // every link is for every member, so the page says nothing about approval and administrators see no requests.
   const gated = site.membersApproval !== false;
+  // The Zoom Prayer Room appears once the bridge that hands out personal links has an address (site.prayerRoom.bridge).
+  const room = prayerRoomBridge(site);
   const teams = TEAMS.map(([k, label, approval]) => `<label class="members__check"><input type="checkbox" name="teams" value="${esc(k)}"> <span>${esc(label)}${approval && gated ? ' <span class="members__opt">(an administrator approves this)</span>' : ''}</span></label>`).join('\n          ');
   const audiences = ['<option value="all">Every member</option>', ...TEAMS.filter((t) => t[2]).map(([k, label]) => `<option value="${esc(k)}">Only approved: ${esc(label)}</option>`)].join('');
   const roles = ROLES.map((r) => `<option>${esc(r)}</option>`).join('');
@@ -161,7 +169,14 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
             <button class="btn btn--ghost" type="button" id="mSignOut">Sign out</button>
           </div>
         </div>
-        <div class="members__card">
+${room ? `        <div class="members__card members__room" id="mRoom">
+          <h2>The Prayer Room</h2>
+          <p class="members__roomstate" id="mRoomState" role="status" aria-live="polite"></p>
+          <p><button class="btn members__join" type="button" id="mJoin">Join the Prayer Room</button></p>
+          <p class="members__small" id="mJoinNote">Opens in Zoom with your name already filled in. The link is yours alone, so please do not pass it on. Zoom receives your name and email address, and we keep a record of when you come in and leave: see the <a href="../privacy/#prayer-room">privacy notice</a>.</p>
+          <p class="members__small" id="mMyTime" hidden></p>
+        </div>
+` : ''}        <div class="members__card">
           <h2>Our groups</h2>
           <p class="members__small">For members only. Please do not pass these links on.</p>
           <ul class="members__groups" id="mGroups"></ul>
@@ -198,12 +213,22 @@ ${gated ? `            <label for="mGroupAudience">Who sees this link</label>
             </div>
           </form>
         </div>
-        <p class="members__small members__danger"><button class="members__link" type="button" id="mDelete">Delete my account and everything you hold about me</button></p>
+${room ? `        <div class="members__card" id="mAttendance" hidden>
+          <h2>Prayer Room attendance</h2>
+          <p class="members__small">Only administrators see this. Times are shown in your own time zone; each day runs from midnight to midnight, universal time (UTC).</p>
+          <p class="members__attday"><label for="mAttDay">Day</label> <input type="date" id="mAttDay"> <button class="btn btn--ghost" type="button" id="mAttLoad">Show</button></p>
+          <p class="members__small" id="mAttSummary"></p>
+          <div class="members__tablewrap"><table class="members__table" id="mAttTable" hidden>
+            <thead><tr><th scope="col">Name</th><th scope="col">Came in</th><th scope="col">Left</th><th scope="col">Time in room</th></tr></thead>
+            <tbody id="mAttRows"></tbody>
+          </table></div>
+        </div>
+` : ''}        <p class="members__small members__danger"><button class="members__link" type="button" id="mDelete">Delete my account and everything you hold about me</button></p>
       </div>
     </section>
   </main>
 ${footer(site)}
-  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/`, contact: site.contactEmail || '', teams: TEAMS.map(([key, label, approval]) => ({ key, label, approval: approval && gated })) })};</script>
+  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/`, room: room ? { bridge: room } : undefined, contact: site.contactEmail || '', teams: TEAMS.map(([key, label, approval]) => ({ key, label, approval: approval && gated })) })};</script>
   <script type="module" src="members.js"></script>
 </body>
 </html>
@@ -243,15 +268,25 @@ ${site.membersApproval !== false ? `        <li>if you ask to join a team whose 
       </ul>
       <p>We use these to know who our members are, to show you the members' pages, and to contact you about ${esc(short)} prayer and ministry. We do not sell them, we do not use them for advertising, and we do not pass them to anyone outside ${esc(short)}.</p>
 
-      <h2>Where it is kept and who can see it</h2>
-      <p>Member accounts and profiles are kept with Google Firebase, a service of Google that stores them for us. Your profile can be seen by you and by the administrators of ${esc(short)}. Other members cannot see it.</p>
+${prayerRoomBridge(site) ? `      <h2 id="prayer-room">If you join the Prayer Room</h2>
+      <p>The Prayer Room meets on Zoom. When you press <strong>Join the Prayer Room</strong> in the members' area:</p>
+      <ul>
+        <li>we give Zoom your name and your email address, so that it can make a joining link that is yours alone and show your name in the room. Zoom does not email you because of this;</li>
+        <li>each time you come in and leave, we keep a record of your name, the time you came in, the time you left and how long you stayed.</li>
+      </ul>
+      <p>We keep this record so that the prayer watch is covered and so that leaders know who is praying with us. You can see your own time in the members' area. The administrators of ${esc(short)} can see everyone's. Other members cannot see it, though everyone in the room can see who else is there, as in any Zoom meeting.</p>
+      <p>Someone who joins without signing in, or by telephone, is recorded only as a guest under the name they give. Telephone numbers are not kept.</p>
+      <p>Zoom also keeps its own record of meetings under <a href="https://www.zoom.com/en/trust/privacy/" rel="noopener">Zoom's privacy statement</a>. Deleting your account removes your record with us and your registration with Zoom.</p>
+
+` : ''}      <h2>Where it is kept and who can see it</h2>
+      <p>Member accounts and profiles${prayerRoomBridge(site) ? ', and the Prayer Room record,' : ''} are kept with Google Firebase, a service of Google that stores them for us.${prayerRoomBridge(site) ? ' A small program of ours on Cloudflare passes joining requests to Zoom and Zoom&rsquo;s attendance messages to Firebase; it keeps nothing itself.' : ''} Your profile can be seen by you and by the administrators of ${esc(short)}. Other members cannot see it.</p>
       <p>To keep you signed in, your browser stores a sign-in token on your device. Signing out removes it.</p>
 
       <h2>Changing or deleting your details</h2>
       <p>You can change your profile at any time in the <a href="../members/">members' area</a>. The same page has a button that deletes your account and your profile. You can also ask us to do it by writing to ${mail}.</p>
 
       <h2>Changes to this notice</h2>
-      <p>If we begin to keep anything more, such as a record of attendance at prayer, we will say so here first and tell members before it starts.</p>
+      <p>If we begin to keep anything more${prayerRoomBridge(site) ? '' : ', such as a record of attendance at prayer,'} we will say so here first and tell members before it starts.</p>
 
       <h2>Contact</h2>
       <p>Questions about this notice: ${mail}.</p>

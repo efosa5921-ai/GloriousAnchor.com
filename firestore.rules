@@ -84,9 +84,9 @@ service cloud.firestore {
     }
 
     // The Prayer Room bridge (bridge/worker.js) signs in as one ordinary account. This is that account's id, printed
-    // by the "Prayer Room bridge" workflow when it creates the account; until then nobody can match it.
+    // by the "Prayer Room bridge" workflow. It is an ordinary account with no profile and no administrator rights.
     function bridge() {
-      return request.auth != null && request.auth.uid == 'bridge-account-not-created-yet';
+      return request.auth != null && request.auth.uid == 'WbgNBSUQm9OSyKI1dHyGD3KxzFU2';
     }
 
     // What the bridge keeps for itself: which Zoom meeting is the room, each member's personal link, and which

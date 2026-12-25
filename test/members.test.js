@@ -140,3 +140,25 @@ test('with the approval step switched off the page says nothing about approval',
   assert.equal(data.teams.length, TEAMS.length, 'members can still say which teams they are in');
   assert.ok(!/approv/i.test(renderPrivacyPage({ ...site, membersApproval: false })));
 });
+
+test('the Prayer Room appears only once the bridge has an address', async () => {
+  const { prayerRoomBridge } = await import('../scripts/lib/members.js');
+  for (const html of [renderMembersPage(site), renderMembersPage({ ...site, prayerRoom: {} }), renderMembersPage({ ...site, prayerRoom: { bridge: 'javascript:alert(1)' } }), renderMembersPage({ ...site, prayerRoom: { bridge: 'http://example.org' } })]) {
+    assert.ok(!html.includes('id="mRoom"') && !html.includes('id="mAttendance"') && !html.includes('"room"'), 'no room without a proper https address');
+  }
+  assert.ok(!renderPrivacyPage(site).includes('Prayer Room'), 'and the privacy notice does not mention it yet');
+  assert.match(renderPrivacyPage(site), /such as a record of attendance at prayer/);
+
+  const on = { ...site, prayerRoom: { bridge: 'https://gain-prayer-room.example.workers.dev/' } };
+  assert.equal(prayerRoomBridge(on), 'https://gain-prayer-room.example.workers.dev');
+  const html = renderMembersPage(on);
+  assert.ok(html.includes('id="mJoin"') && html.includes('Join the Prayer Room') && html.includes('id="mAttendance" hidden'));
+  assert.ok(html.indexOf('id="mRoom"') < html.indexOf('<h2>Our groups</h2>'), 'the room comes before the group links');
+  assert.match(html, /Zoom receives your name and email address, and we keep a record of when you come in and leave/);
+  assert.equal(JSON.parse(html.match(/window\.MEMBERS=(\{.*?\});<\/script>/s)[1]).room.bridge, 'https://gain-prayer-room.example.workers.dev');
+  const privacy = renderPrivacyPage(on);
+  assert.match(privacy, /id="prayer-room">If you join the Prayer Room/);
+  assert.match(privacy, /we give Zoom your name and your email address/);
+  assert.match(privacy, /Telephone numbers are not kept/);
+  assert.ok(!/such as a record of attendance at prayer/.test(privacy));
+});

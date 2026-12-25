@@ -5,9 +5,15 @@
  */
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { renderMembersPage, renderPrivacyPage } from '../scripts/lib/members.js';
 import { createHmac } from 'node:crypto';
 import worker, { upkeep, forgetTokens } from '../bridge/worker.js';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const SHOTS = process.env.SHOTS || '';
 
 const PROJECT = 'demo-ga';
 const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
@@ -56,6 +62,7 @@ function zoomServer() {
     z.calls.push(`${req.method} ${url.pathname.replace(/\d{6,}/g, ':id').replace(/reg-\d+/g, ':reg')}`);
     const send = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(data === undefined ? '' : JSON.stringify(data)); };
     if (url.pathname === '/oauth/token') return send(200, { access_token: 'zoom-token', expires_in: 3600 });
+    if (url.pathname.startsWith('/w/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Zoom</title><h1 id="zoom">Zoom would open here</h1>'); }
     if (req.headers.authorization !== 'Bearer zoom-token') return send(401, { code: 124, message: 'Invalid access token.' });
     let m;
     if (req.method === 'POST' && url.pathname === '/v2/users/me/meetings') {
@@ -77,7 +84,7 @@ function zoomServer() {
       if (!body.first_name) return send(400, { code: 300, message: 'first_name is required' });
       if (!meeting.registrants.has(body.email)) meeting.registrants.set(body.email, { registrant_id: `reg-${++z.reg}`, first_name: body.first_name, last_name: body.last_name || '' });
       const r = meeting.registrants.get(body.email);
-      return send(201, { id: meeting.id, registrant_id: r.registrant_id, join_url: `https://zoom.example/w/${meeting.id}?tk=${r.registrant_id}` });
+      return send(201, { id: meeting.id, registrant_id: r.registrant_id, join_url: `http://127.0.0.1:${server.address().port}/w/${meeting.id}?tk=${r.registrant_id}` });
     }
     if ((m = url.pathname.match(/^\/v2\/meetings\/(\d+)\/registrants\/([^/]+)$/)) && req.method === 'DELETE') {
       const meeting = z.meetings.get(m[1]);
@@ -87,6 +94,136 @@ function zoomServer() {
     return send(404, { code: 0, message: 'unknown route' });
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+// ---- the members' page, in a real browser, talking to the bridge ---------------------------------------------------
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const listen = (handler) => new Promise((resolve) => { const server = http.createServer(handler); server.listen(0, '127.0.0.1', () => resolve({ server, url: `http://127.0.0.1:${server.address().port}` })); });
+
+async function page() {
+  console.log("The members' page");
+  const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
+  let down = false; // lets the test switch the bridge off
+  const bridge = await listen(async (req, res) => {
+    if (down) { res.writeHead(503, { 'Access-Control-Allow-Origin': req.headers.origin || '*', 'Access-Control-Allow-Headers': 'Authorization' }); return res.end('{}'); }
+    let raw = ''; for await (const c of req) raw += c;
+    const out = await worker.fetch(new Request(`${bridge.url}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? undefined : raw }), env);
+    res.writeHead(out.status, Object.fromEntries(out.headers)); res.end(await out.text());
+  });
+  const site = { name: 'Glorious Anchor', network: 'Glorious Anchor International Network (GAIN)', contactEmail: 'info@example.org', membersApproval: false, prayerRoom: { bridge: bridge.url },
+    firebase: { apiKey: 'fake-api-key', authDomain: `${PROJECT}.firebaseapp.com`, projectId: PROJECT, appId: '1:1:web:1' } };
+  const web = await listen(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    try {
+      if (url.pathname === '/members/') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(renderMembersPage(site, { emulator: { auth: AUTH, firestore: STORE } })); }
+      if (url.pathname === '/privacy/') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(renderPrivacyPage(site)); }
+      const file = path.join(ROOT, 'src', path.normalize(url.pathname));
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }); res.end(await readFile(file));
+    } catch { res.writeHead(404); res.end('not found'); }
+  });
+  env.SITE_ORIGINS = web.url;
+  site.url = web.url;
+  const b = await chromium.launch();
+  const errors = [];
+  const shot = async (pg, name) => { if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await pg.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); } };
+  const signIn = async (context, email, name) => {
+    const pg = await context.newPage();
+    pg.on('pageerror', (e) => errors.push(String(e)));
+    pg.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    await pg.goto(`${web.url}/members/`);
+    await pg.locator('#mSignedOut').waitFor({ state: 'visible', timeout: 15000 });
+    await pg.fill('#mEmail', email); await pg.click('#mEmailForm button');
+    await pg.locator('#mLinkSent').waitFor({ state: 'visible', timeout: 15000 }).catch(async (e) => { throw new Error(`no "check your email" panel: status "${await pg.textContent('#mStatus')}"; errors ${JSON.stringify(errors)}; ${e.message.split('\n')[0]}`); });
+    const { oobCodes = [] } = await (await fetch(`http://${AUTH}/emulator/v1/projects/${PROJECT}/oobCodes`)).json();
+    await pg.goto(oobCodes.filter((c) => c.email === email).pop().oobLink);
+    await Promise.race([pg.locator('#mProfile').waitFor({ state: 'visible', timeout: 15000 }), pg.locator('#mHome').waitFor({ state: 'visible', timeout: 15000 })]);
+    if (await pg.locator('#mProfile').isVisible()) {
+      await pg.fill('#mName', name); await pg.fill('#mCountry', 'Kenya'); await pg.selectOption('#mRole', 'Member'); await pg.check('#mAgree'); await pg.click('#mSave');
+      await pg.locator('#mHome').waitFor({ state: 'visible', timeout: 15000 });
+    }
+    return pg;
+  };
+  try {
+    const meetingId = [...z.meetings.keys()][0];
+    const phone = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const pg = await signIn(phone, 'wanjiru@example.org', 'Wanjiru Kamau');
+    await pg.locator('#mRoomState').filter({ hasText: /Nobody is in the room/ }).waitFor({ timeout: 15000 });
+    assert.equal(await pg.locator('#mAttendance').isVisible(), false, 'a member does not see the attendance card');
+    assert.equal(await pg.locator('#mMyTime').isVisible(), false);
+    assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling on a phone');
+    await shot(pg, 'room-1-member-home');
+    ok('a member sees the Prayer Room card, with the room shown as empty');
+
+    await pg.click('#mJoin');
+    await pg.waitForURL(/\/w\/\d+\?tk=reg-\d+$/, { timeout: 15000 });
+    assert.equal(await pg.textContent('#zoom'), 'Zoom would open here');
+    const reg = z.meetings.get(meetingId).registrants.get('wanjiru@example.org');
+    assert.deepEqual({ first: reg.first_name, last: reg.last_name }, { first: 'Wanjiru', last: 'Kamau' });
+    ok('pressing Join the Prayer Room takes the member to their own Zoom link, registered under the name in their profile');
+
+    // Zoom reports her in the room, with one other person; she goes back to the members' page.
+    const t = Date.now() - 20 * 60e3;
+    await hook('meeting.started', { id: meetingId, uuid: 'b1', start_time: new Date(t).toISOString() });
+    await hook('meeting.participant_joined', { id: meetingId, uuid: 'b1', participant: { user_id: '301', user_name: 'Wanjiru Kamau', registrant_id: reg.registrant_id, join_time: new Date(t).toISOString() } });
+    await hook('meeting.participant_joined', { id: meetingId, uuid: 'b1', participant: { user_id: '302', user_name: 'A Friend', join_time: new Date(t + 60e3).toISOString() } });
+    await pg.goBack();
+    await pg.locator('#mHome').waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await pg.locator('#mJoin').isDisabled(), false, 'the button works again after coming back from Zoom');
+    await pg.reload();
+    await pg.locator('#mRoomState').filter({ hasText: 'Open now: 2 people are praying.' }).waitFor({ timeout: 15000 });
+    await pg.locator('#mMyTime').filter({ hasText: /Your time in the Prayer Room: (19|20|21) min today, (19|20|21) min in the last seven days\./ }).waitFor({ timeout: 15000 });
+    await shot(pg, 'room-2-open');
+    ok('the card shows the room open with the number praying, and the member\'s own time');
+
+    // An administrator sees the day's attendance.
+    assert.equal(await put(OWNER, 'admins/lead@example.org', { since: 'test' }), 200);
+    const desk = await b.newContext({ viewport: { width: 1100, height: 900 } });
+    const ad = await signIn(desk, 'lead@example.org', 'Lead Admin');
+    await ad.locator('#mAttendance').waitFor({ state: 'visible', timeout: 15000 });
+    await ad.locator('#mAttRows tr').first().waitFor({ timeout: 15000 });
+    const table = await ad.locator('#mAttRows').innerText();
+    assert.match(table, /Wanjiru Kamau/); assert.match(table, /A Friend \(guest\)/); assert.match(table, /In the room now/);
+    assert.match(await ad.textContent('#mAttSummary'), /in the room now/);
+    await hook('meeting.participant_left', { id: meetingId, uuid: 'b1', participant: { user_id: '301', registrant_id: reg.registrant_id, leave_time: new Date(t + 15 * 60e3).toISOString() } });
+    await ad.click('#mAttLoad');
+    await ad.locator('#mAttRows tr', { hasText: 'Wanjiru Kamau' }).filter({ hasText: '15 min' }).waitFor({ timeout: 15000 });
+    await shot(ad, 'room-3-attendance');
+    await ad.fill('#mAttDay', '2020-01-01'); await ad.click('#mAttLoad');
+    await ad.locator('#mAttSummary').filter({ hasText: 'Nobody is recorded for this day.' }).waitFor({ timeout: 15000 });
+    ok('an administrator sees who came in, when they left and how long they stayed, day by day');
+
+    // The room's host has no personal link; a broken bridge gives a plain message and blocks nothing else.
+    const hostPage = await signIn(await b.newContext({ viewport: { width: 1100, height: 900 } }), HOST_EMAIL, 'Room Host');
+    await hostPage.click('#mJoin');
+    await hostPage.locator('#mJoinNote').filter({ hasText: /You are the host of the Prayer Room/ }).waitFor({ timeout: 15000 });
+    down = true;
+    await pg.click('#mJoin');
+    await pg.locator('#mJoinNote').filter({ hasText: /did not answer|try again/i }).waitFor({ timeout: 15000 });
+    assert.equal(await pg.locator('#mJoin').isDisabled(), false);
+    pg.once('dialog', (d) => d.accept());
+    await pg.click('#mDelete');
+    await pg.locator('#mStatus').filter({ hasText: /could not remove your Prayer Room record just now, so nothing has been deleted/ }).waitFor({ timeout: 15000 });
+    assert.equal((await list(OWNER, 'members', { email: 'wanjiru@example.org' })).docs.length, 1, 'the profile is still there');
+    ok('the host is told to start the room from Zoom; if the bridge is down the member is told plainly and nothing is half-deleted');
+
+    down = false;
+    pg.once('dialog', (d) => d.accept());
+    await pg.click('#mDelete');
+    await pg.locator('#mSignedOut').waitFor({ state: 'visible', timeout: 15000 });
+    assert.match(await pg.textContent('#mStatus'), /have been deleted/);
+    assert.equal((await list(OWNER, 'members', { email: 'wanjiru@example.org' })).docs.length, 0);
+    assert.equal((await list(OWNER, 'attendance')).docs.filter((a) => a.name === 'Wanjiru Kamau').length, 0);
+    assert.equal(z.meetings.get(meetingId).registrants.has('wanjiru@example.org'), false);
+    ok('deleting the account removes the profile, the attendance record and the Zoom registration');
+
+    const priv = await desk.newPage();
+    await priv.goto(`${web.url}/privacy/`);
+    assert.match(await priv.textContent('#prayer-room'), /If you join the Prayer Room/);
+    assert.deepEqual(errors.filter((e) => !/503|Failed to fetch|blocked by CORS policy/.test(e)) /* the bridge was switched off on purpose above */, [], 'no errors in the browser');
+    ok('the privacy notice explains the Prayer Room; the pages ran without errors');
+  } finally {
+    await b.close(); bridge.server.close(); web.server.close();
+  }
 }
 
 // ---- the tests ----------------------------------------------------------------------------------------------------
@@ -157,7 +294,7 @@ try {
   assert.equal((await call('/join', { who: noProfile })).json.error, 'no-profile');
   ok('joining needs a real sign-in and a profile');
   const j1 = await call('/join', { who: ama, origin: 'https://site.example' });
-  assert.equal(j1.status, 200); assert.match(j1.json.url, /^https:\/\/zoom\.example\/w\/\d+\?tk=reg-1$/);
+  assert.equal(j1.status, 200); assert.match(j1.json.url, /^http:\/\/127\.0\.0\.1:\d+\/w\/\d+\?tk=reg-1$/);
   assert.equal(j1.headers.get('access-control-allow-origin'), 'https://site.example');
   assert.equal((await call('/join', { who: ama, origin: 'https://elsewhere.example' })).headers.get('access-control-allow-origin'), null);
   assert.deepEqual(first.registrants.get('ama@example.org'), { registrant_id: 'reg-1', first_name: 'Ama Serwaa', last_name: 'Mensah' });
@@ -244,6 +381,8 @@ try {
   assert.equal([...z.meetings.values()][0].registrants.has('ama@example.org'), false);
   assert.ok((await list(OWNER, 'attendance')).docs.length >= 3, 'other people\'s records stay');
   ok('a member who deletes their account is removed from the room\'s records and from Zoom');
+
+  if (process.env.NO_BROWSER !== '1') await page();
 
   console.log(`\n${passed} checks passed`);
 } finally {

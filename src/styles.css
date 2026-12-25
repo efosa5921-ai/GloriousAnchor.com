@@ -286,6 +286,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .btn { background: var(--navy); color: #fff; border: 0; border-radius: 999px; padding: 10px 28px; font-weight: 600; }
 .btn--ghost { background: transparent; color: var(--text); box-shadow: inset 0 0 0 2px var(--gold); }
 .btn:hover { background: #163a6a; }
+.btn--ghost:hover { background: var(--gold-soft); }
 :root[data-theme="dark"] .btn { background: var(--gold); color: #0b1f3a; }
 
 .footer { margin-top: 48px; border-top: 1px solid var(--line); background: var(--surface); }
@@ -651,7 +652,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .members__card h2 { font-family: var(--serif); font-size: 1.35rem; margin: 0 0 10px; }
 .members__card p { margin: 0 0 12px; line-height: 1.55; }
 .members__card label, .members__teams legend { display: block; font-weight: 600; font-size: .92rem; margin: 14px 0 6px; }
-.members__card input[type="text"], .members__card input[type="email"], .members__card input[type="tel"], .members__card input[type="url"], .members__card input[type="number"], .members__card select {
+.members__card input[type="text"], .members__card input[type="email"], .members__card input[type="tel"], .members__card input[type="url"], .members__card input[type="number"], .members__card input[type="date"], .members__card select {
   width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px; }
 .members__card input:focus-visible, .members__card select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .members__card .btn { cursor: pointer; font: inherit; font-weight: 600; min-height: 44px; margin-top: 14px; text-decoration: none; display: inline-block; }
@@ -668,6 +669,17 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .members__facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 4px; }
 .members__facts dt { color: var(--muted); font-size: .9rem; }
 .members__facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.members__roomstate { margin: 0 0 12px; color: var(--muted); }
+.members__roomstate.is-open { color: var(--text); font-weight: 600; }
+.members__roomstate.is-open::before { content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; background: #2e9e5b; }
+.members__join { font-size: 1.05rem; padding: 12px 22px; }
+.members__small.is-bad { color: #b3261e; }
+.members__attday { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.members__card .members__attday input { width: auto; }
+.members__tablewrap { overflow-x: auto; }
+.members__table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.members__table th, .members__table td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.members__table td:first-child { white-space: normal; min-width: 9em; }
 .members__groups { list-style: none; padding: 0; margin: 0 0 14px; }
 .members__groups li { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
 .members__group { font-weight: 700; font-size: 1.05rem; }
