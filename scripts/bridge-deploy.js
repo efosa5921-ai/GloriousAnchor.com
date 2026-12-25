@@ -35,6 +35,18 @@ if (!account.ok) {
 } else console.log('✓ The bridge account signs in.');
 console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
 
+// Can the bridge reach its own records? If not, the rules in the repository have not been published in Firebase yet.
+{
+  const project = setting('FIREBASE_PROJECT');
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  if (!rules.includes(`'${account.data.localId}'`)) console.log('✗ firestore.rules in the repository does not name this account id.');
+  const res = await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/bridge/room`, { headers: { Authorization: `Bearer ${account.data.idToken}` } });
+  if (res.status === 200) console.log('✓ The access rules are published, and the room is recorded.');
+  else if (res.status === 404) console.log('✓ The access rules are published. No room has been created yet.');
+  else if (res.status === 403) console.log('✗ The access rules are NOT published yet: Firebase refuses the bridge its own records.');
+  else console.log(`? Firebase answered ${res.status} when the bridge asked for its records.`);
+}
+
 const secrets = { BRIDGE_PASSWORD: password };
 for (const k of [...zoom, 'ZOOM_WEBHOOK_SECRET']) if (env(k)) secrets[k] = env(k);
 if (!env('ZOOM_WEBHOOK_SECRET')) console.log('– ZOOM_WEBHOOK_SECRET is not set yet: the bridge can hand out links, but will not accept attendance messages from Zoom.');
