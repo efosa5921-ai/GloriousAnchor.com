@@ -68,6 +68,13 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
         const e = String(r.email || '').toLowerCase();
         console.log(`  - ${e === hostEmail ? 'SAME address as the Zoom host login' : 'not the host login'}; ${e.split('@')[1] === hostEmail.split('@')[1] ? 'same domain as the host' : 'another domain'}; name ${/@/.test(`${r.first_name} ${r.last_name || ''}`) ? 'LOOKS LIKE AN EMAIL ADDRESS' : `has ${`${r.first_name} ${r.last_name || ''}`.trim().split(/\s+/).length} word(s)`}; status ${r.status}`);
       }
+      // Zoom's own list of who was in the latest sitting of the room.
+      const past = await z(`/past_meetings/${meetingId}/participants?page_size=300`);
+      if (past.code) console.log(`Zoom's list for the latest sitting: not available (code ${past.code}).`);
+      for (const q of past.participants || []) {
+        const e = String(q.user_email || '').toLowerCase();
+        console.log(`  latest sitting: ${q.registrant_id ? (list.some((r) => r.id === q.registrant_id) ? 'came in on a member\'s personal link' : 'has a registration we do not know') : 'no registration attached'}; ${e ? (e === hostEmail ? 'signed in to Zoom as the HOST login' : 'another address') : 'no address'}; ${q.id === host.id || q.user_id === host.id ? 'is the host' : 'not the host'}; in ${String(q.join_time || '').slice(11, 16)}, ${Math.round(Number(q.duration || 0) / 60)} min`);
+      }
       const links = await (await fetch(`${docs}/roomLinks?pageSize=50`, { headers: auth })).json().catch(() => ({}));
       console.log(`Personal links handed out by the bridge: ${(links.documents || []).length}.`);
     } catch (e) { console.log(`? Could not read the room's registrations: ${String(e?.message || e).slice(0, 120)}`); }
