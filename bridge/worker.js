@@ -247,7 +247,10 @@ async function join(env, request, now = new Date()) {
     if (host.email && String(profile.email || '').trim().toLowerCase() === host.email) return isHost(env, room, uid, profile); // they start the room from Zoom itself
     const name = String(profile.name).trim().replace(/\s+/g, ' ');
     const cut = name.lastIndexOf(' ');
-    const r = await zoom(env, 'POST', `/meetings/${meetingId}/registrants`, { email: profile.email, first_name: cut > 0 ? name.slice(0, cut) : name, ...(cut > 0 ? { last_name: name.slice(cut + 1) } : {}) });
+    if (!name || !profile.email) throw new Problem(400, 'no-profile', 'Please fill in your name in your profile first.'); // never spend one of Zoom's three asks a day on a request it must refuse
+    // Zoom insists on a last name. Someone who goes by one name is registered with a full stop for it; the
+    // attendance record uses the name in their profile, not Zoom's.
+    const r = await zoom(env, 'POST', `/meetings/${meetingId}/registrants`, { email: profile.email, first_name: cut > 0 ? name.slice(0, cut) : name, last_name: cut > 0 ? name.slice(cut + 1) : '.' });
     if (r.data?.code === 3027) return isHost(env, room, uid, profile); // Zoom gives the room's own host no personal link: they start the room from Zoom itself
     if (r.status === 429) throw new Problem(429, 'zoom-limit', 'Zoom has reached its limit for new joining links for you today. Please try again tomorrow.');
     if (!r.ok || !r.data.registrant_id) throw new Problem(502, 'zoom', `Zoom would not register this member (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''}${(r.data?.errors || []).map((e) => `; field ${String(e.field).slice(0, 30)}`).join('')})`);

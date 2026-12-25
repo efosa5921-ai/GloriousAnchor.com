@@ -89,6 +89,7 @@ function zoomServer() {
       if (z.registerLimit) return send(429, { code: 429, message: 'You have exceeded the daily rate limit of (3) for Add meeting registrant API requests for the registrant.' });
       if (body.email === HOST_EMAIL) return send(400, { code: 3027, message: 'Host can not register' });
       if (!body.first_name) return send(400, { code: 300, message: 'first_name is required' });
+      if (!body.last_name) return send(400, { code: 300, message: 'The parameter is required: last_name.' }); // as the real Zoom does
       // As the real Zoom does: with approval needed, a new registration waits and comes back without a link.
       const waits = meeting.settings.approval_type === 1;
       if (!meeting.registrants.has(body.email)) meeting.registrants.set(body.email, { registrant_id: `reg-${++z.reg}`, first_name: body.first_name, last_name: body.last_name || '', status: waits ? 'pending' : 'approved' });
@@ -344,7 +345,7 @@ try {
   assert.equal(reg('ama@example.org').changes, 1, 'pressing Join again while the link is on asks Zoom for nothing');
   assert.equal(z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length, before, 'a member is registered with Zoom once only (Zoom allows three a day)');
   const j2 = await call('/join', { who: kofi });
-  assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(reg('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: '', status: 'approved', changes: 1 });
+  assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(reg('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: '.', status: 'approved', changes: 1 }, 'someone with one name is still registered: Zoom insists on a last name');
   const asks = () => z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length;
   const beforeHost = asks();
   for (let i = 0; i < 5; i++) assert.deepEqual((await call('/join', { who: host })).json, { host: true });
