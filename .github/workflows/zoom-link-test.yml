@@ -3,6 +3,12 @@ name: Zoom link test
 # One-off check: can a member's personal link be switched off and on again? (scripts/zoom-link-test.js). By hand only.
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: "links = switching a link off and on; names = which names Zoom accepts"
+        type: choice
+        options: [links, names]
+        default: links
 
 permissions:
   contents: read
@@ -16,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/zoom-link-test.js
+      - run: node scripts/zoom-link-test.js "${{ inputs.what }}"
         env:
           ZOOM_ACCOUNT_ID: ${{ secrets.ZOOM_ACCOUNT_ID }}
           ZOOM_CLIENT_ID: ${{ secrets.ZOOM_CLIENT_ID }}

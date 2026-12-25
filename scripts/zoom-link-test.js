@@ -40,6 +40,15 @@ const where = async (rid) => {
 };
 const add = () => call('POST', `/meetings/${id}/registrants`, { email: EMAIL, first_name: 'Link', last_name: 'Test' });
 try {
+  if (process.argv[2] === 'names') {
+    // Which names does Zoom accept for a registration? (It allows three asks a day for one address in one meeting.)
+    const detail = (r) => `${r.status}${r.data?.code ? ` code ${r.data.code}` : ''}: ${safe(r.data?.message)}${(r.data?.errors || []).map((e) => ` [${safe(e.field)}: ${safe(e.message)}]`).join('')}`;
+    for (const [label, body] of [['a one-word name, no last name sent', { first_name: 'Efua' }], ['a one-word name, empty last name', { first_name: 'Efua', last_name: '' }], ['a one-word name, last name a full stop', { first_name: 'Efua', last_name: '.' }]]) {
+      const r = await call('POST', `/meetings/${id}/registrants`, { email: EMAIL, ...body });
+      say(`Registering with ${label}: ${r.ok ? 'accepted' : `refused (${detail(r)})`}.`);
+    }
+    throw new Error('names only: stopping here');
+  }
   // What does Zoom answer when the room's own host asks for a link, in a room that needs approval?
   const me = await call('GET', '/users/me');
   const asHost = await call('POST', `/meetings/${id}/registrants`, { email: me.data.email, first_name: 'Host', last_name: 'Test' });
