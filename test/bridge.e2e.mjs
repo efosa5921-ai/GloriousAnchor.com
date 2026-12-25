@@ -66,6 +66,7 @@ function zoomServer() {
     if (url.pathname.startsWith('/w/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Zoom</title><h1 id="zoom">Zoom would open here</h1>'); }
     if (req.headers.authorization !== 'Bearer zoom-token') return send(401, { code: 124, message: 'Invalid access token.' });
     let m;
+    if (req.method === 'GET' && url.pathname === '/v2/users/me') return send(z.hideHost ? 404 : 200, z.hideHost ? { code: 1001 } : { id: 'host-1', email: HOST_EMAIL });
     if (req.method === 'POST' && url.pathname === '/v2/users/me/meetings') {
       const id = z.next++;
       z.meetings.set(String(id), { id, status: 'waiting', settings: body.settings, topic: body.topic, type: body.type, occurrences: Array.from({ length: body.recurrence.end_times }, (_, i) => ({ start_time: days(i, new Date(body.start_time).getTime()), status: 'available' })), registrants: new Map() });
@@ -85,6 +86,7 @@ function zoomServer() {
     if ((m = url.pathname.match(/^\/v2\/meetings\/(\d+)\/registrants$/)) && req.method === 'POST') {
       const meeting = z.meetings.get(m[1]);
       if (!meeting) return send(404, { code: 3001, message: 'Meeting does not exist.' });
+      if (z.registerLimit) return send(429, { code: 429, message: 'You have exceeded the daily rate limit of (3) for Add meeting registrant API requests for the registrant.' });
       if (body.email === HOST_EMAIL) return send(400, { code: 3027, message: 'Host can not register' });
       if (!body.first_name) return send(400, { code: 300, message: 'first_name is required' });
       // As the real Zoom does: with approval needed, a new registration waits and comes back without a link.
@@ -295,6 +297,7 @@ try {
   const boss = await verified('boss@example.org'); await profile(boss, 'Boss Admin');
   const host = await verified(HOST_EMAIL); await profile(host, 'Room Host');
   const noProfile = await verified('new@example.org');
+  const noLink = await verified('efua@example.org'); await profile(noLink, 'Efua Owusu');
   assert.equal(await put(OWNER, 'admins/boss@example.org', { since: 'test' }), 200);
   for (const [path, data] of [['bridge/room', { meetingId: '1' }], [`roomLinks/${ama.uid}`, { joinUrl: 'https://evil.example' }], ['registrants/reg-x', { uid: ama.uid }], ['attendance/x', { uid: ama.uid, open: true }], ['room/state', { open: true, count: 99 }]]) {
     assert.equal(await put(ama, path, data), 403, `a member must not write ${path}`);
@@ -337,7 +340,17 @@ try {
   assert.equal(z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length, before, 'a member is registered with Zoom once only (Zoom allows three a day)');
   const j2 = await call('/join', { who: kofi });
   assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(reg('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: '', status: 'approved' });
-  assert.deepEqual((await call('/join', { who: host })).json, { host: true });
+  const asks = () => z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length;
+  const beforeHost = asks();
+  for (let i = 0; i < 5; i++) assert.deepEqual((await call('/join', { who: host })).json, { host: true });
+  assert.equal(asks(), beforeHost, 'the host is recognised without asking Zoom to register them, however often they press Join');
+  z.hideHost = true; forgetTokens();
+  assert.deepEqual((await call('/join', { who: host })).json, { host: true }, 'and if Zoom will not say who the host is, its refusal to register them still tells us');
+  z.hideHost = false; forgetTokens();
+  z.registerLimit = true;
+  const limited = await call('/join', { who: noLink });
+  assert.equal(limited.status, 429); assert.match(limited.json.message, /try again tomorrow/);
+  z.registerLimit = false;
   assert.equal((await read(ama, `roomLinks/${ama.uid}`)).status, 403, 'a member cannot read links from the database, only ask the bridge for their own');
   ok('each member gets their own link when they press Join; the room\'s host is told to start it from Zoom');
 

@@ -177,6 +177,16 @@ async function member(env, request) {
 
 const getRoom = (env) => getDoc(env, 'bridge/room');
 
+/**
+ * The address of the Zoom login that hosts the room. Zoom gives the host no personal link, and it counts every ask
+ * against its limit of three registrations a day for one address, after which it answers "too many requests"
+ * instead of "host cannot register". So the host is recognised here, without asking Zoom to register them.
+ */
+const hostEmail = (env) => cached(`host:${env.ZOOM_CLIENT_ID}:${env.ZOOM_HOST || 'me'}`, async () => {
+  const r = await zoom(env, 'GET', `/users/${encodeURIComponent(env.ZOOM_HOST || 'me')}`);
+  return { token: String(r.data?.email || '').trim().toLowerCase(), until: Date.now() + (r.ok && r.data?.email ? 6 * 3600e3 : 60e3) };
+});
+
 /** How long a member's link works after they press Join, in minutes. */
 const linkMinutes = (env) => Math.min(60, Math.max(1, Number(env.LINK_MINUTES) || 5));
 const setStatus = (env, meetingId, action, registrantId) => zoom(env, 'PUT', `/meetings/${meetingId}/registrants/status`, { action, registrants: [{ id: registrantId }] });
@@ -202,10 +212,13 @@ async function join(env, request) {
   const have = await getDoc(env, `roomLinks/${uid}`);
   let link = have?.registrantId && String(have.meetingId) === meetingId ? have : null;
   if (!link) {
+    const host = await hostEmail(env);
+    if (host && String(profile.email || '').trim().toLowerCase() === host) return { host: true }; // they start the room from Zoom itself
     const name = String(profile.name).trim().replace(/\s+/g, ' ');
     const cut = name.lastIndexOf(' ');
     const r = await zoom(env, 'POST', `/meetings/${meetingId}/registrants`, { email: profile.email, first_name: cut > 0 ? name.slice(0, cut) : name, ...(cut > 0 ? { last_name: name.slice(cut + 1) } : {}) });
     if (r.data?.code === 3027) return { host: true }; // Zoom gives the room's own host no personal link: they start the room from Zoom itself
+    if (r.status === 429) throw new Problem(429, 'zoom-limit', 'Zoom has reached its limit for new joining links for you today. Please try again tomorrow.');
     if (!r.ok || !r.data.registrant_id) throw new Problem(502, 'zoom', `Zoom would not register this member (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
     link = { meetingId, registrantId: r.data.registrant_id, joinUrl: r.data.join_url || '', name, active: false, createdAt: new Date() };
     await setDoc(env, `registrants/${link.registrantId}`, { uid, name, meetingId });
