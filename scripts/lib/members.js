@@ -10,13 +10,18 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const base = (site) => String(site.url || '').replace(/\/+$/, '');
 
-/** The teams a member can say they belong to. The keys are what firestore.rules accepts. */
+/**
+ * The teams a member can say they belong to: [key, label, needs approval]. The keys are what firestore.rules accepts.
+ * A group link can be shown to every member, or only to people an administrator has approved for one of the teams
+ * marked true here.
+ */
 export const TEAMS = [
-  ['prayer', 'Prayer warriors'],
-  ['pastors', 'Pastors and heads of ministry'],
-  ['beautiful-feet', 'Beautiful Feet (evangelism)'],
-  ['media', 'Media team'],
+  ['prayer', 'Prayer warriors', false],
+  ['pastors', 'Pastors and heads of ministry', true],
+  ['beautiful-feet', 'Beautiful Feet (evangelism)', false],
+  ['media', 'Media team', true],
 ];
+export const APPROVAL_TEAMS = TEAMS.filter((t) => t[2]).map((t) => t[0]);
 export const ROLES = ['Member', 'Pastor', 'Head of ministry', 'Minister or worker', 'Other'];
 
 /** The Firebase web config from feeds.json, or null when it is missing or incomplete. */
@@ -77,7 +82,8 @@ export function renderMembersPage(site, { emulator = null } = {}) {
   const short = (network.match(/\(([^)]+)\)/) || [])[1] || site.name;
   const title = `Members' area — ${short}`;
   const description = `Sign in to the ${short} members' area: your profile and the links to our prayer and ministry groups.`;
-  const teams = TEAMS.map(([k, label]) => `<label class="members__check"><input type="checkbox" name="teams" value="${esc(k)}"> <span>${esc(label)}</span></label>`).join('\n          ');
+  const teams = TEAMS.map(([k, label, approval]) => `<label class="members__check"><input type="checkbox" name="teams" value="${esc(k)}"> <span>${esc(label)}${approval ? ' <span class="members__opt">(an administrator approves this)</span>' : ''}</span></label>`).join('\n          ');
+  const audiences = ['<option value="all">Every member</option>', ...TEAMS.filter((t) => t[2]).map(([k, label]) => `<option value="${esc(k)}">Only approved: ${esc(label)}</option>`)].join('');
   const roles = ROLES.map((r) => `<option>${esc(r)}</option>`).join('');
   return `${head(site, { title, description, path: 'members', robots: 'noindex' })}
 <body class="article-page about-page members-page">
@@ -154,17 +160,28 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
           <p class="members__small">For members only. Please do not pass these links on.</p>
           <ul class="members__groups" id="mGroups"></ul>
           <p class="members__small" id="mNoGroups" hidden>The group links will appear here soon.</p>
+          <ul class="members__waiting" id="mWaiting"></ul>
           <p><a class="btn" href="../pray/">Prayer times in your time zone</a></p>
         </div>
         <div class="members__card" id="mAdmin" hidden>
-          <h2>Manage the group links</h2>
-          <p class="members__small">Only administrators see this. Every signed-in member sees the links above.</p>
+          <h2>For administrators</h2>
+          <p class="members__small">Only administrators see this card. <span id="mCount"></span></p>
+          <h3>Requests to approve</h3>
+          <p class="members__small">These members ticked a team whose links only approved people see. Approve the ones you know.</p>
+          <ul class="members__people" id="mRequests"></ul>
+          <p class="members__small" id="mNoRequests">No requests are waiting.</p>
+          <h3>Approved people</h3>
+          <ul class="members__people" id="mApproved"></ul>
+          <p class="members__small" id="mNoApproved">Nobody has been approved yet.</p>
+          <h3>Add or change a group link</h3>
           <form id="mGroupForm" novalidate>
             <input type="hidden" name="id">
             <label for="mGroupLabel">Name of the group</label>
             <input id="mGroupLabel" name="label" type="text" maxlength="80" required>
             <label for="mGroupUrl">Link (starts with https://)</label>
             <input id="mGroupUrl" name="url" type="url" maxlength="300" required placeholder="https://chat.whatsapp.com/…">
+            <label for="mGroupAudience">Who sees this link</label>
+            <select id="mGroupAudience" name="audience">${audiences}</select>
             <label for="mGroupNote">A line about who it is for <span class="members__opt">(optional)</span></label>
             <input id="mGroupNote" name="note" type="text" maxlength="200">
             <label for="mGroupOrder">Position in the list (1 is first)</label>
@@ -180,7 +197,7 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
     </section>
   </main>
 ${footer(site)}
-  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/` })};</script>
+  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/`, contact: site.contactEmail || '', teams: TEAMS.map(([key, label, approval]) => ({ key, label, approval })) })};</script>
   <script type="module" src="members.js"></script>
 </body>
 </html>
@@ -215,6 +232,7 @@ ${masthead(site, '<a href="../members/">Members</a>')}
       <ul>
         <li>your email address, and your name and picture if you sign in with Google, so that we know the account is yours;</li>
         <li>what you enter in your profile: your name, country, church or ministry, your role, the teams you belong to, and a phone number if you choose to give one;</li>
+        <li>if you ask to join a team whose links only approved people see, whether an administrator approved it;</li>
         <li>the dates your account was created and last changed.</li>
       </ul>
       <p>We use these to know who our members are, to show you the members' pages, and to contact you about ${esc(short)} prayer and ministry. We do not sell them, we do not use them for advertising, and we do not pass them to anyone outside ${esc(short)}.</p>

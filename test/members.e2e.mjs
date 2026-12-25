@@ -71,6 +71,14 @@ async function write(who, docPath, data, stamp = []) {
 const get = async (who, docPath) => fetch(`${DOCS}/${docPath}`, { headers: auth(who) });
 const del = async (who, docPath) => (await fetch(`${DOCS}/${docPath}`, { method: 'DELETE', headers: auth(who) })).status;
 
+/** Ask for the group links meant for one audience, as the page does. */
+async function ask(who, audience) {
+  const structuredQuery = { from: [{ collectionId: 'groups' }], where: { fieldFilter: { field: { fieldPath: 'audience' }, op: 'EQUAL', value: { stringValue: audience } } } };
+  const res = await fetch(`${DOCS}:runQuery`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth(who) }, body: JSON.stringify({ structuredQuery }) });
+  const json = await res.json().catch(() => null);
+  return { status: res.status, labels: Array.isArray(json) ? json.filter((r) => r.document).map((r) => r.document.fields.label.stringValue) : [] };
+}
+
 const profileOf = (who, extra = {}) => ({ name: 'Ada Obi', country: 'Canada', role: 'Member', teams: ['prayer'], email: who.email, agreed: true, ...extra });
 const STAMPS = ['createdAt', 'updatedAt'];
 
@@ -116,15 +124,54 @@ async function rules() {
   assert.equal(await write(ada, `members/${ada.uid}`, { ...again, createdAt: new Date('2020-01-01') }, ['updatedAt']), 403);
   ok('a member can change their profile, but not the date they joined');
 
-  const group = { label: 'GAIN Main Sanctuary', url: 'https://chat.whatsapp.com/example', order: 1 };
+  const group = { label: 'GAIN Main Sanctuary', url: 'https://chat.whatsapp.com/example', order: 1, audience: 'all' };
+  const pastors = { label: 'Pastors', url: 'https://chat.whatsapp.com/pastors', order: 2, audience: 'pastors' };
+  const media = { label: 'Media', url: 'https://chat.whatsapp.com/media', order: 3, audience: 'media' };
   assert.equal(await write(ada, 'groups/main', group), 403);
   assert.equal(await write(boss, 'groups/main', group), 200);
+  assert.equal(await write(boss, 'groups/pastors', pastors), 200);
+  assert.equal(await write(boss, 'groups/media', media), 200);
   assert.equal(await write(boss, 'groups/bad', { ...group, url: 'http://insecure.example' }), 403);
   assert.equal(await write(boss, 'groups/bad', { ...group, url: 'javascript:alert(1)' }), 403);
   assert.equal(await write(boss, 'groups/bad', { ...group, order: 0 }), 403);
-  assert.equal((await get(ada, 'groups')).status, 200);
+  assert.equal(await write(boss, 'groups/bad', { ...group, audience: 'everyone' }), 403);
+  assert.equal(await write(boss, 'groups/bad', { label: 'No audience', url: 'https://x.example', order: 1 }), 403);
   assert.equal(await del(ada, 'groups/main'), 403);
-  ok('members can read the group links; only an administrator can change them, and only to https links');
+  ok('only an administrator can change the group links, and only to https links with a known audience');
+
+  assert.deepEqual(await ask(ada, 'all'), { status: 200, labels: ['GAIN Main Sanctuary'] });
+  assert.equal((await get(ada, 'groups/main')).status, 200);
+  assert.equal((await ask(ada, 'pastors')).status, 403);
+  assert.equal((await ask(ada, 'media')).status, 403);
+  assert.equal((await get(ada, 'groups/pastors')).status, 403, 'asking for the link by its name');
+  assert.equal((await get(ada, 'groups')).status, 403, 'asking for every link at once');
+  assert.equal((await ask(eve, 'all')).status, 403);
+  ok('a member who is not approved gets the open links and is refused the pastors and media links, however they ask');
+
+  const stamp = ['updatedAt'];
+  assert.equal(await write(ada, `approvals/${ada.uid}`, { teams: ['pastors'], declined: [] }, stamp), 403);
+  assert.equal(await write(ben, `approvals/${ada.uid}`, { teams: ['pastors'], declined: [] }, stamp), 403);
+  assert.equal(await write(boss, `approvals/${ada.uid}`, { teams: ['admins'], declined: [] }, stamp), 403, 'a team that needs no approval');
+  assert.equal(await write(boss, `approvals/${ada.uid}`, { teams: ['pastors'], declined: ['media'] }, stamp), 200);
+  ok('nobody can approve themselves or anyone else; an administrator can');
+
+  assert.deepEqual(await ask(ada, 'pastors'), { status: 200, labels: ['Pastors'] });
+  assert.equal((await get(ada, 'groups/pastors')).status, 200);
+  assert.equal((await ask(ada, 'media')).status, 403, 'approved for one team only');
+  assert.equal((await ask(ben, 'pastors')).status, 403, 'another member is still refused');
+  assert.equal((await get(ada, `approvals/${ada.uid}`)).status, 200);
+  assert.equal((await get(ben, `approvals/${ada.uid}`)).status, 403);
+  assert.equal((await get(ada, 'approvals')).status, 403);
+  assert.equal((await get(boss, 'approvals')).status, 200);
+  assert.equal((await get(boss, 'groups')).status, 200);
+  ok('an approved member gets that team\'s link and no other; decisions are private to the member and administrators');
+
+  assert.equal(await write(boss, `approvals/${ada.uid}`, { teams: [], declined: ['pastors', 'media'] }, stamp), 200);
+  assert.equal((await ask(ada, 'pastors')).status, 403);
+  assert.equal(await del(ben, `approvals/${ada.uid}`), 403);
+  assert.equal(await del(ada, `approvals/${ada.uid}`), 200);
+  assert.equal((await ask(ada, 'pastors')).status, 403);
+  ok('removing an approval takes the link away again; deleting the record never gives access');
 
   assert.equal((await get(boss, 'members')).status, 200);
   assert.equal((await get(boss, `members/${ada.uid}`)).status, 200);
@@ -141,7 +188,8 @@ async function rules() {
   assert.equal(await del(ada, `members/${ada.uid}`), 200);
   assert.equal((await get(OWNER, `members/${ada.uid}`)).status, 404);
   ok('a member can delete their own profile; another member cannot');
-  await del(OWNER, 'groups/main');
+  for (const id of ['main', 'pastors', 'media']) await del(OWNER, `groups/${id}`);
+  await del(OWNER, `approvals/${ben.uid}`);
 }
 
 // ---- the page, in a browser ---------------------------------------------------------------------------------------
@@ -225,6 +273,7 @@ async function browser() {
     for (const t of ['Grace Okafor', 'grace@example.org', 'United Kingdom', 'Living Word Assembly', 'Pastor', 'Prayer warriors, Pastors and heads of ministry', '+44 7700 900123']) assert.ok(facts.includes(t), `the home page shows ${t}`);
     assert.equal(await page.isVisible('#mAdmin'), false);
     await page.locator('#mNoGroups').waitFor({ state: 'visible' });
+    assert.match(await page.textContent('#mWaiting'), /Pastors and heads of ministry: waiting for approval/);
     await shot(page, '4-members-home');
     ok('the profile form checks its fields, saves, and the members\' home shows the profile');
 
@@ -238,23 +287,24 @@ async function browser() {
     assert.equal(await write(OWNER, `admins/${graceUid}`, { since: 'test' }), 200);
     await page.reload();
     await visible(page, 'mAdmin');
+    assert.equal(await page.locator('#mWaiting li').count(), 0, 'an administrator is not kept waiting for links they already see');
     await page.fill('#mGroupLabel', 'Pastors and heads of ministry');
     await page.fill('#mGroupUrl', 'http://not-secure.example');
     await page.click('#mGroupForm button[type="submit"]');
     assert.match(await page.textContent('#mStatus'), /https/);
-    await page.fill('#mGroupUrl', 'https://chat.whatsapp.com/pastors-example');
-    await page.fill('#mGroupNote', 'For pastors and those who lead a ministry');
-    await page.fill('#mGroupOrder', '2');
-    await page.click('#mGroupForm button[type="submit"]');
-    await page.locator('#mGroups li').first().waitFor();
-    await page.fill('#mGroupLabel', 'GAIN Main Sanctuary');
-    await page.fill('#mGroupUrl', 'https://chat.whatsapp.com/main-example');
-    await page.fill('#mGroupOrder', '1');
-    await page.click('#mGroupForm button[type="submit"]');
-    await page.locator('#mGroups li').nth(1).waitFor();
-    assert.deepEqual(await page.locator('#mGroups .members__group').allTextContents(), ['GAIN Main Sanctuary', 'Pastors and heads of ministry']);
-    await shot(page, '5-admin');
-    ok('an administrator can add group links, in the order they choose');
+    const addLink = async (label, url, audience, order, note = '') => {
+      await page.fill('#mGroupLabel', label); await page.fill('#mGroupUrl', url); await page.selectOption('#mGroupAudience', audience);
+      await page.fill('#mGroupNote', note); await page.fill('#mGroupOrder', String(order));
+      await page.click('#mGroupForm button[type="submit"]');
+      await page.locator('#mGroups .members__group', { hasText: label }).waitFor();
+    };
+    await addLink('Pastors and heads of ministry', 'https://chat.whatsapp.com/pastors-example', 'pastors', 2, 'For pastors and those who lead a ministry');
+    await addLink('Media team', 'https://chat.whatsapp.com/media-example', 'media', 3);
+    await addLink('GAIN Main Sanctuary', 'https://chat.whatsapp.com/main-example', 'all', 1);
+    assert.deepEqual(await page.locator('#mGroups .members__group').allTextContents(), ['GAIN Main Sanctuary', 'Pastors and heads of ministry', 'Media team']);
+    assert.deepEqual(await page.locator('#mGroups .members__audience').allTextContents(), ['Every member sees this', 'Only approved: Pastors and heads of ministry', 'Only approved: Media team']);
+    assert.equal(await page.isVisible('#mNoRequests'), true);
+    ok('an administrator can add group links, in the order they choose, and say who sees each one');
 
     // Another member, on a desktop, opens their link in a different browser from the one that asked for it.
     await post(`${IDT}/accounts:sendOobCode?key=fake`, { requestType: 'EMAIL_SIGNIN', email: 'tunde@example.org', continueUrl: `${site.url}/members/` });
@@ -267,14 +317,49 @@ async function browser() {
     await p2.click('#mConfirmEmail button');
     await visible(p2, 'mProfile');
     await p2.fill('#mName', 'Tunde Bello'); await p2.fill('#mCountry', 'Nigeria'); await p2.check('#mAgree');
+    await p2.check('input[name="teams"][value="pastors"]'); await p2.check('input[name="teams"][value="media"]');
     await p2.click('#mSave');
     await visible(p2, 'mHome');
-    await p2.locator('#mGroups li').nth(1).waitFor();
+    await p2.locator('#mGroups li').first().waitFor();
+    const linksOf = async (pg) => pg.locator('#mGroups .members__group').allTextContents();
+    assert.deepEqual(await linksOf(p2), ['GAIN Main Sanctuary']);
     assert.equal(await p2.getAttribute('#mGroups li:first-child a', 'href'), 'https://chat.whatsapp.com/main-example');
+    assert.ok(!(await p2.content()).includes('pastors-example') && !(await p2.content()).includes('media-example'), 'the hidden links are nowhere in the page');
+    assert.deepEqual(await p2.locator('#mWaiting li').allTextContents(), [
+      'Pastors and heads of ministry: waiting for approval. The link will appear here once an administrator has approved you.',
+      'Media team: waiting for approval. The link will appear here once an administrator has approved you.']);
     assert.equal(await p2.isVisible('#mAdmin'), false);
     assert.equal(await p2.locator('#mGroups .members__tools').count(), 0);
-    await shot(p2, '6-member-sees-links-dark');
-    ok('a link opened in a different browser asks for the email, then signs in; the member sees the links but no admin tools');
+    await shot(p2, '6-member-waiting-dark');
+    ok('a link opened in a different browser asks for the email, then signs in; a new member sees only the open link and is told the others await approval');
+
+    // The administrator sees the two requests, approves one and declines the other.
+    await page.reload();
+    await visible(page, 'mAdmin');
+    await page.locator('#mRequests li').nth(1).waitFor();
+    assert.equal(await page.locator('#mRequests li').count(), 2, 'two requests, both from Tunde, none from the administrator herself');
+    assert.match(await page.locator('#mRequests li').first().textContent(), /Tunde Bello.*tunde@example\.org · Nigeria · Member.*Pastors and heads of ministry/s);
+    assert.match(await page.textContent('#mCount'), /2 members have a profile/);
+    await shot(page, '5-admin-requests');
+    await page.locator('#mRequests li', { hasText: 'Pastors and heads of ministry' }).getByRole('button', { name: 'Approve' }).click();
+    await page.locator('#mApproved li').first().waitFor();
+    await page.locator('#mRequests li', { hasText: 'Media team' }).getByRole('button', { name: 'Decline' }).click();
+    await page.locator('#mNoRequests').waitFor({ state: 'visible' });
+    assert.match(await page.textContent('#mApproved'), /Tunde Bello.*Pastors and heads of ministry/s);
+    assert.equal(await page.locator('#mApproved li').count(), 1);
+    await p2.reload();
+    await p2.locator('#mGroups li').nth(1).waitFor();
+    assert.deepEqual(await linksOf(p2), ['GAIN Main Sanctuary', 'Pastors and heads of ministry']);
+    assert.deepEqual(await p2.locator('#mWaiting li').allTextContents(), ['Media team: your request was not approved. If you think this is a mistake, write to info@example.org.']);
+    await shot(p2, '7-member-approved-dark');
+    ok('after approval the member sees the pastors link; the declined request says so, and the media link stays hidden');
+
+    await page.locator('#mApproved li').getByRole('button', { name: 'Remove approval' }).click();
+    await page.locator('#mNoApproved').waitFor({ state: 'visible' });
+    await p2.reload();
+    await p2.locator('#mWaiting li').nth(1).waitFor();
+    assert.deepEqual(await linksOf(p2), ['GAIN Main Sanctuary']);
+    ok('removing the approval takes the pastors link away again');
 
     await p2.click('#mEdit');
     await visible(p2, 'mProfile');
@@ -314,7 +399,7 @@ async function browser() {
     const priv = await desk.newPage();
     await priv.goto(`${site.url}/privacy/`);
     assert.equal(await priv.textContent('h1'), 'Privacy notice');
-    await shot(priv, '7-privacy-dark');
+    await shot(priv, '8-privacy-dark');
 
     assert.deepEqual(errors, [], 'no page errors and no requests to other hosts');
     ok('no page errors, and the page contacted nothing but our site and the sign-in service');
@@ -324,8 +409,13 @@ async function browser() {
   }
 }
 
-await fetch(`http://${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
-await fetch(`http://${STORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+/** Start from nothing: no accounts, no data. */
+async function reset() {
+  await fetch(`http://${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
+  await fetch(`http://${STORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+}
+
+await reset();
 await rules();
-if (!process.argv.includes('--rules-only')) await browser();
+if (!process.argv.includes('--rules-only')) { await reset(); await browser(); }
 console.log(`\n${passed} checks passed`);

@@ -6,13 +6,15 @@ import {
   isSignInWithEmailLink, signInWithEmailLink, signOut, deleteUser,
 } from './vendor/firebase-auth.js';
 import {
-  getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, orderBy, serverTimestamp,
+  getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp,
 } from './vendor/firebase-firestore-lite.js';
 
 const M = window.MEMBERS || {};
 const $ = (id) => document.getElementById(id);
 const EMAIL_KEY = 'ga-signin-email';
-const TEAM_LABELS = Object.fromEntries([...document.querySelectorAll('#mProfile input[name="teams"]')].map((i) => [i.value, i.parentElement.textContent.trim()]));
+const TEAMS = M.teams || [];
+const TEAM_LABELS = Object.fromEntries(TEAMS.map((t) => [t.key, t.label]));
+const NEEDS_APPROVAL = TEAMS.filter((t) => t.approval).map((t) => t.key); // teams whose links only approved people see
 const PANELS = ['mSignedOut', 'mLinkSent', 'mConfirmEmail', 'mProfile', 'mHome'];
 
 const app = initializeApp(M.config);
@@ -27,6 +29,9 @@ if (M.emulator) {
 let profile = null; // the signed-in member's saved profile
 let isAdmin = false;
 let groups = [];
+let approval = { teams: [], declined: [] }; // what an administrator has decided about this member's team requests
+let marks = {}; // administrators only: every member's approvals, by account id
+let people = []; // administrators only: every member's profile
 let handlingLink = false;
 let after = null; // what to tell the visitor once they are signed out: { text, bad }
 
@@ -200,17 +205,18 @@ function renderGroups() {
     li.append(el('a', g.label, { href: g.url, target: '_blank', rel: 'noopener noreferrer', class: 'members__group' }));
     if (g.note) li.append(el('span', g.note, { class: 'members__small' }));
     if (isAdmin) {
+      li.append(el('span', g.audience === 'all' ? 'Every member sees this' : `Only approved: ${TEAM_LABELS[g.audience] || g.audience}`, { class: 'members__small members__audience' }));
       const tools = el('span', null, { class: 'members__tools' });
       const edit = el('button', 'Edit', { type: 'button', class: 'members__link' });
       edit.addEventListener('click', () => {
         const f = $('mGroupForm');
         f.elements.id.value = g.id; f.elements.label.value = g.label; f.elements.url.value = g.url;
-        f.elements.note.value = g.note || ''; f.elements.order.value = g.order;
+        f.elements.audience.value = g.audience; f.elements.note.value = g.note || ''; f.elements.order.value = g.order;
         f.elements.label.focus();
       });
       const remove = el('button', 'Remove', { type: 'button', class: 'members__link' });
       remove.addEventListener('click', async () => {
-        if (!confirm(`Remove "${g.label}" from the list every member sees?`)) return;
+        if (!confirm(`Remove "${g.label}" from the list members see?`)) return;
         try { await deleteDoc(doc(db, 'groups', g.id)); await loadGroups(); say('Removed.'); } catch (err) { say(explain(err), true); }
       });
       tools.append(edit, remove);
@@ -221,9 +227,32 @@ function renderGroups() {
   $('mNoGroups').hidden = list.children.length > 0;
 }
 
+/** Tell a member where their requests for approval-only teams stand. */
+function renderWaiting() {
+  const list = $('mWaiting');
+  list.replaceChildren();
+  if (isAdmin) return; // administrators see every link
+  for (const t of (profile.teams || []).filter((k) => NEEDS_APPROVAL.includes(k))) {
+    if (approval.teams.includes(t)) continue;
+    const label = TEAM_LABELS[t] || t;
+    list.append(el('li', approval.declined.includes(t)
+      ? `${label}: your request was not approved.${M.contact ? ` If you think this is a mistake, write to ${M.contact}.` : ''}`
+      : `${label}: waiting for approval. The link will appear here once an administrator has approved you.`));
+  }
+}
+
+/** The links this person may see. The access rules refuse a request for more, so ask only for what is allowed. */
 async function loadGroups() {
-  const snap = await getDocs(query(collection(db, 'groups'), orderBy('order')));
-  groups = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const all = collection(db, 'groups');
+  let docs = [];
+  if (isAdmin) docs = (await getDocs(all)).docs;
+  else {
+    const audiences = ['all', ...approval.teams.filter((t) => NEEDS_APPROVAL.includes(t))];
+    const results = await Promise.allSettled(audiences.map((a) => getDocs(query(all, where('audience', '==', a)))));
+    if (results[0].status === 'rejected') throw results[0].reason;
+    docs = results.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value.docs);
+  }
+  groups = docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order - b.order) || String(a.label).localeCompare(String(b.label)));
   renderGroups();
 }
 
@@ -236,7 +265,7 @@ $('mGroupForm').addEventListener('submit', async (e) => {
   const order = Math.min(99, Math.max(1, Math.round(Number(f.elements.order.value) || 1)));
   if (!label) { say('Please give the group a name.', true); return; }
   if (!/^https:\/\/\S+$/.test(url)) { say('The link must start with https://', true); return; }
-  const data = { label, url, order };
+  const data = { label, url, order, audience: f.elements.audience.value };
   if (note) data.note = note;
   try {
     const ref = f.elements.id.value ? doc(db, 'groups', f.elements.id.value) : doc(collection(db, 'groups'));
@@ -250,6 +279,71 @@ $('mGroupForm').addEventListener('submit', async (e) => {
 });
 $('mGroupForm').addEventListener('reset', (e) => { e.target.elements.id.value = ''; });
 
+// ---- administrators: who is approved for which team ---------------------------------------------------------------
+
+/** Record an administrator's decision about one member and one team, then redraw the lists. */
+async function decide(uid, team, approve) {
+  const cur = marks[uid] || { teams: [], declined: [] };
+  const next = {
+    teams: approve ? [...new Set([...cur.teams, team])] : cur.teams.filter((t) => t !== team),
+    declined: approve ? cur.declined.filter((t) => t !== team) : [...new Set([...cur.declined, team])],
+  };
+  try {
+    await setDoc(doc(db, 'approvals', uid), { ...next, updatedAt: serverTimestamp() });
+    marks[uid] = next;
+    renderPeople();
+    say(approve ? 'Approved. They will see the link the next time they open this page.' : 'Done. They no longer see that link.');
+  } catch (err) {
+    say(explain(err), true);
+  }
+}
+
+function personRow(p, team, buttons) {
+  const li = el('li');
+  li.append(el('strong', p ? p.name : 'A member who has deleted their profile'));
+  if (p) li.append(el('span', [p.email, p.country, p.church, p.role].filter(Boolean).join(' · '), { class: 'members__small' }));
+  li.append(el('span', TEAM_LABELS[team] || team, { class: 'members__team' }));
+  const tools = el('span', null, { class: 'members__tools' });
+  for (const [text, approve] of buttons) {
+    const b = el('button', text, { type: 'button', class: 'members__link' });
+    b.addEventListener('click', () => decide(p ? p.uid : li.dataset.uid, team, approve));
+    tools.append(b);
+  }
+  li.append(tools);
+  return li;
+}
+
+function renderPeople() {
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+  const requests = $('mRequests'); const approved = $('mApproved');
+  requests.replaceChildren(); approved.replaceChildren();
+  for (const p of [...people].sort(byName)) {
+    if (p.uid === auth.currentUser?.uid) continue; // an administrator already sees every link
+    const m = marks[p.uid] || { teams: [], declined: [] };
+    for (const t of (p.teams || []).filter((k) => NEEDS_APPROVAL.includes(k))) {
+      if (!m.teams.includes(t) && !m.declined.includes(t)) requests.append(personRow(p, t, [['Approve', true], ['Decline', false]]));
+    }
+  }
+  const known = Object.fromEntries(people.map((p) => [p.uid, p]));
+  for (const [uid, m] of Object.entries(marks).sort((a, b) => byName(known[a[0]] || { name: '' }, known[b[0]] || { name: '' }))) {
+    for (const t of m.teams) {
+      const row = personRow(known[uid], t, [['Remove approval', false]]);
+      row.dataset.uid = uid;
+      approved.append(row);
+    }
+  }
+  $('mNoRequests').hidden = requests.children.length > 0;
+  $('mNoApproved').hidden = approved.children.length > 0;
+  $('mCount').textContent = `${people.length} ${people.length === 1 ? 'member has' : 'members have'} a profile.`;
+}
+
+async function loadPeople() {
+  const [members, approvals] = await Promise.all([getDocs(collection(db, 'members')), getDocs(collection(db, 'approvals'))]);
+  people = members.docs.map((d) => ({ uid: d.id, ...d.data() }));
+  marks = Object.fromEntries(approvals.docs.map((d) => [d.id, { teams: d.data().teams || [], declined: d.data().declined || [] }]));
+  renderPeople();
+}
+
 async function showHome(user) {
   $('mWelcome').textContent = `Welcome, ${profile.name.split(' ')[0]}`;
   renderFacts();
@@ -257,8 +351,17 @@ async function showHome(user) {
   try {
     isAdmin = (await getDoc(doc(db, 'admins', user.uid))).exists();
   } catch { isAdmin = false; }
+  approval = { teams: [], declined: [] };
+  try {
+    const mine = await getDoc(doc(db, 'approvals', user.uid));
+    if (mine.exists()) approval = { teams: mine.data().teams || [], declined: mine.data().declined || [] };
+  } catch { /* no decision recorded yet */ }
   $('mAdmin').hidden = !isAdmin;
-  try { await loadGroups(); } catch (err) { say(explain(err), true); }
+  try {
+    await loadGroups();
+    renderWaiting();
+    if (isAdmin) await loadPeople();
+  } catch (err) { say(explain(err), true); }
 }
 
 $('mDelete').addEventListener('click', async () => {
@@ -275,6 +378,7 @@ $('mDelete').addEventListener('click', async () => {
   }
   say('Deleting…');
   try {
+    await deleteDoc(doc(db, 'approvals', user.uid));
     await deleteDoc(doc(db, 'members', user.uid));
     after = { text: 'Your account and profile have been deleted.', bad: false };
     await deleteUser(user);

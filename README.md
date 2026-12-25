@@ -144,10 +144,16 @@ That block is the web app's config from the Firebase console (Project settings â
 only says which project the page talks to. What protects the data is `firestore.rules`.
 
 - **Where things live.** Accounts are in Firebase Authentication. Firestore holds `members/{uid}` (the profile),
-  `groups/{id}` (label, https link, note, order) and `admins/{uid}` (who is an administrator).
+  `groups/{id}` (label, https link, note, order, audience), `approvals/{uid}` (which approval-only teams an
+  administrator has approved or declined for that member) and `admins/{uid}` (who is an administrator).
 - **Who can do what** (`firestore.rules`). Only people signed in with a proven email can read or write anything. A
-  member reads and writes their own profile and reads the group links. Administrators read every profile and edit
-  the group links, on the members' page itself. Nobody can make themselves an administrator.
+  member reads and writes their own profile. A group link whose audience is `all` is shown to every member; a link
+  whose audience is a team (`pastors`, `media`: the teams marked as needing approval in `scripts/lib/members.js`)
+  is shown only to members an administrator has approved for that team. A member asks by ticking the team in
+  their profile; administrators see the requests on the members' page and approve or decline them there, and can
+  take an approval away again. Administrators read every profile and edit the group links. Nobody can approve
+  themselves or make themselves an administrator. There is no server, so administrators are not emailed about a
+  new request: they see it the next time they open the members' page.
 - **Owner-side upkeep** (`.github/workflows/members.yml`, `scripts/members-admin.js`). With the
   `FIREBASE_SERVICE_ACCOUNT` secret (the key file from Project settings â†’ Service accounts), the workflow publishes
   `firestore.rules` whenever it changes, and makes the email addresses in the `MEMBERS_ADMINS` secret the

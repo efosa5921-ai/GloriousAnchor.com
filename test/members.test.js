@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { firebaseConfig, renderMembersPage, renderPrivacyPage, TEAMS, ROLES } from '../scripts/lib/members.js';
+import { firebaseConfig, renderMembersPage, renderPrivacyPage, TEAMS, APPROVAL_TEAMS, ROLES } from '../scripts/lib/members.js';
 
 const site = {
   name: 'Glorious Anchor', url: 'https://gloriousanchor.com', network: 'Glorious Anchor International Network (GAIN)', contactEmail: 'info@example.org',
@@ -54,6 +54,19 @@ test('the access rules accept exactly the roles and teams the form offers', asyn
   const list = (after) => JSON.parse(rules.slice(rules.indexOf(after) + after.length).match(/\[[^\]]*\]/)[0].replaceAll("'", '"'));
   assert.deepEqual(list('d.role in '), ROLES);
   assert.deepEqual(list('d.teams.hasOnly('), TEAMS.map(([k]) => k));
+  assert.deepEqual(APPROVAL_TEAMS, ['pastors', 'media']);
+  assert.deepEqual(list('d.audience in '), ['all', ...APPROVAL_TEAMS], 'a link is for everyone or for one approval-only team');
+  const approvals = rules.slice(rules.indexOf('function validApproval'));
+  assert.deepEqual(JSON.parse(approvals.match(/d\.teams\.hasOnly\((\[[^\]]*\])/)[1].replaceAll("'", '"')), APPROVAL_TEAMS);
+  assert.deepEqual(JSON.parse(approvals.match(/d\.declined\.hasOnly\((\[[^\]]*\])/)[1].replaceAll("'", '"')), APPROVAL_TEAMS);
+});
+
+test('the page offers the approval-only teams as audiences for a link, and says which teams need approval', () => {
+  const html = renderMembersPage(site);
+  assert.match(html, /<option value="all">Every member<\/option><option value="pastors">Only approved: Pastors and heads of ministry<\/option><option value="media">Only approved: Media team<\/option><\/select>/);
+  assert.equal((html.match(/an administrator approves this/g) || []).length, 2);
+  const data = JSON.parse(html.match(/window\.MEMBERS=(\{.*?\});<\/script>/)[1]);
+  assert.deepEqual(data.teams.filter((t) => t.approval).map((t) => t.key), APPROVAL_TEAMS);
 });
 
 // ---- owner-side upkeep (scripts/lib/firebase-admin.js) ------------------------------------------------------------

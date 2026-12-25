@@ -39,20 +39,46 @@ service cloud.firestore {
       allow delete: if member() && (request.auth.uid == uid || admin());
     }
 
+    // The teams an administrator has approved this member for (none until a decision is recorded).
+    function approvedTeams() {
+      return exists(/databases/$(database)/documents/approvals/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/approvals/$(request.auth.uid)).data.teams
+        : [];
+    }
+
     function validGroup(d) {
-      return d.keys().hasOnly(['label', 'url', 'note', 'order'])
-        && d.keys().hasAll(['label', 'url', 'order'])
+      return d.keys().hasOnly(['label', 'url', 'note', 'order', 'audience'])
+        && d.keys().hasAll(['label', 'url', 'order', 'audience'])
         && d.label is string && d.label.size() >= 1 && d.label.size() <= 80
         && d.url is string && d.url.size() <= 300 && d.url.matches('^https://[^ ]+$')
         && (!('note' in d) || (d.note is string && d.note.size() <= 200))
-        && d.order is int && d.order >= 1 && d.order <= 99;
+        && d.order is int && d.order >= 1 && d.order <= 99
+        && d.audience in ['all', 'pastors', 'media'];
     }
 
-    // The links to our groups: every member sees them; only administrators change them.
+    // The links to our groups. A link marked 'all' is for every member; a link marked with a team is only for
+    // members an administrator has approved for that team. Only administrators change the links.
     match /groups/{id} {
-      allow read: if member();
+      allow read: if member() && (resource.data.audience == 'all' || admin() || resource.data.audience in approvedTeams());
       allow create, update: if admin() && validGroup(request.resource.data);
       allow delete: if admin();
+    }
+
+    function validApproval(d) {
+      return d.keys().hasOnly(['teams', 'declined', 'updatedAt'])
+        && d.keys().hasAll(['teams', 'declined', 'updatedAt'])
+        && d.teams is list && d.teams.size() <= 2 && d.teams.hasOnly(['pastors', 'media'])
+        && d.declined is list && d.declined.size() <= 2 && d.declined.hasOnly(['pastors', 'media'])
+        && d.updatedAt == request.time;
+    }
+
+    // An administrator's decisions about one member. The member may read theirs (and delete it with their
+    // account, which only ever takes access away); only administrators write them.
+    match /approvals/{uid} {
+      allow get: if member() && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      allow create, update: if admin() && validApproval(request.resource.data);
+      allow delete: if member() && (request.auth.uid == uid || admin());
     }
 
     // A member may check whether they are an administrator. Nobody can write here from the site.

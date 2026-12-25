@@ -681,3 +681,11 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .members__card .btn:not(.btn--ghost) { background: var(--gold); color: #1a1405; } }
 .members__group { text-decoration: underline; text-underline-offset: 3px; }
 .members__group::after { content: " ›"; }
+.members__card h3 { font-size: 1.02rem; margin: 22px 0 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+.members__people, .members__waiting { list-style: none; padding: 0; margin: 0 0 10px; }
+.members__people li { padding: 10px 0; border-bottom: 1px solid var(--line); display: grid; gap: 3px; }
+.members__team { font-size: .88rem; font-weight: 600; }
+.members__waiting li { margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: .92rem; line-height: 1.45; }
+.members__waiting:empty { display: none; }
+.members__people .members__tools { gap: 22px; margin-top: 4px; }
+.members__people .members__link { font-size: .95rem; font-weight: 600; color: var(--text); padding: 6px 0; }
