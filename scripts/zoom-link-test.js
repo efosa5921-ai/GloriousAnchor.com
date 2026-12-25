@@ -47,7 +47,7 @@ try {
 
   say('Switching a link off and on by changing the registration\'s status:');
   for (const action of ['deny', 'approve', 'cancel']) {
-    const r = await call('PUT', `/meetings/${id}/registrants/status`, { action, registrants: [{ id: rid, email: EMAIL }] });
+    const r = await call('PUT', `/meetings/${id}/registrants/status`, { action, registrants: [{ id: rid }] } /* by registration id alone, as the bridge does */);
     say(`  ${action}: ${r.ok ? 'accepted' : `refused (${why(r)})${scopes(r) ? ` — needs permission ${scopes(r)}` : ''}`}; Zoom now lists it as ${await where(rid)}.`);
     if (action === 'approve' && r.ok) {
       const again = await add();
@@ -57,16 +57,10 @@ try {
   const back = await add();
   say(`  after cancel, registering again: ${back.ok ? `${back.data.registrant_id === rid ? 'same registration' : 'a NEW registration'}, ${back.data.join_url === url ? 'THE SAME link' : 'a NEW link'}; listed as ${await where(back.data.registrant_id)}` : `refused (${why(back)})`}.`);
 
-  say('Replacing a link by deleting the registration and registering again, six times:');
-  let last = back.ok ? back.data : first.data; const seen = new Set([url, last.join_url]);
-  for (let i = 1; i <= 6; i++) {
-    const del = await call('DELETE', `/meetings/${id}/registrants/${encodeURIComponent(last.registrant_id)}`);
-    if (!del.ok) { say(`  ${i}. delete refused (${why(del)})${scopes(del) ? ` — needs permission ${scopes(del)}` : ''}`); break; }
-    const re = await add();
-    if (!re.ok) { say(`  ${i}. deleted, but registering again was refused (${why(re)})`); break; }
-    say(`  ${i}. deleted and registered again: ${re.data.registrant_id === last.registrant_id ? 'same registration' : 'new registration'}, ${seen.has(re.data.join_url) ? 'A LINK SEEN BEFORE' : 'a new link'}.`);
-    seen.add(re.data.join_url); last = re.data;
-  }
+  // Known from the first run: Zoom allows only 3 "add registrant" requests a day for one address in one meeting,
+  // so a link cannot be replaced on every visit. Deleting is still needed when a member deletes their account.
+  const del = await call('DELETE', `/meetings/${id}/registrants/${encodeURIComponent(back.ok ? back.data.registrant_id : rid)}`);
+  say(`Deleting the registration: ${del.ok ? `accepted; Zoom now lists it as ${await where(rid)}` : `refused (${why(del)})`}.`);
 } catch (e) {
   say(`✗ ${safe(e.message)}`);
 } finally {
