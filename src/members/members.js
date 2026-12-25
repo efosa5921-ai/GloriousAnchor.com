@@ -349,7 +349,7 @@ async function showHome(user) {
   renderFacts();
   show('mHome');
   try {
-    isAdmin = (await getDoc(doc(db, 'admins', user.uid))).exists();
+    isAdmin = (await getDoc(doc(db, 'admins', String(user.email).toLowerCase()))).exists();
   } catch { isAdmin = false; }
   approval = { teams: [], declined: [] };
   try {

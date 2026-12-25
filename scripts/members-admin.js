@@ -28,8 +28,7 @@ try {
     if (!process.env.MEMBERS_ADMINS) console.log('The MEMBERS_ADMINS secret is not set, so the administrators are left as they are.');
     else {
       const r = await syncAdmins(sa, emails, { token });
-      console.log(`✓ Administrators: ${r.admins} of the ${r.listed} listed (${r.added} added, ${r.removed} removed)`);
-      if (r.waiting) console.log(`  ${r.waiting} listed address(es) have not signed in to the members' area yet. Run this again after they have.`);
+      console.log(`✓ Administrators: ${r.admins} listed (${r.added} added, ${r.removed} removed)`);
     }
   }
 } catch (err) {

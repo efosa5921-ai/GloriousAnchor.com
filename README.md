@@ -149,7 +149,7 @@ only says which project the page talks to. What protects the data is `firestore.
 
 - **Where things live.** Accounts are in Firebase Authentication. Firestore holds `members/{uid}` (the profile),
   `groups/{id}` (label, https link, note, order, audience), `approvals/{uid}` (which approval-only teams an
-  administrator has approved or declined for that member) and `admins/{uid}` (who is an administrator).
+  administrator has approved or declined for that member) and `admins/{email}` (who is an administrator).
 - **Who can do what** (`firestore.rules`). Only people signed in with a proven email can read or write anything. A
   member reads and writes their own profile. A group link whose audience is `all` is shown to every member; a link
   whose audience is a team (`pastors`, `media`: the teams marked as needing approval in `scripts/lib/members.js`)
@@ -158,11 +158,15 @@ only says which project the page talks to. What protects the data is `firestore.
   take an approval away again. Administrators read every profile and edit the group links. Nobody can approve
   themselves or make themselves an administrator. There is no server, so administrators are not emailed about a
   new request: they see it the next time they open the members' page.
-- **Owner-side upkeep** (`.github/workflows/members.yml`, `scripts/members-admin.js`). With the
-  `FIREBASE_SERVICE_ACCOUNT` secret (the key file from Project settings → Service accounts), the workflow publishes
-  `firestore.rules` whenever it changes, and makes the email addresses in the `MEMBERS_ADMINS` secret the
-  administrators. A listed person becomes an administrator once they have signed in; run the workflow again after.
-  The repository is public, so the workflow prints counts only, never an address.
+- **Owner-side upkeep, by hand** (no key needed). Publish the rules by pasting `firestore.rules` into the Firebase
+  console (Firestore → Rules → Publish); do it again whenever that file changes. Make someone an administrator by
+  adding a document to the `admins` collection (Firestore → Data) whose Document ID is their email address in
+  small letters; delete the document to remove them.
+- **Owner-side upkeep, automated** (`.github/workflows/members.yml`, `scripts/members-admin.js`). Only where the
+  Google account allows service account keys (organisation accounts block them by default): with the
+  `FIREBASE_SERVICE_ACCOUNT` secret the workflow publishes `firestore.rules` whenever it changes and makes the
+  addresses in the `MEMBERS_ADMINS` secret the administrators. Without the secret it does nothing. The repository
+  is public, so the workflow prints counts only, never an address.
 - **The page's code.** `scripts/lib/members.js` renders the pages; `src/members/members.js` is the browser side.
   Firebase's own browser files are served from our site (`src/members/vendor/`, copied by
   `node scripts/vendor-firebase.js` after `npm i --no-save firebase`), so nothing loads from another host until a

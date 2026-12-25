@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Who may read and write the members' data. Deployed to Firebase by .github/workflows/members.yml.
+// Who may read and write the members' data. Published by pasting this file into the Firebase console
+// (Firestore, Rules tab), or by .github/workflows/members.yml when the project allows a service account key.
 // The lists of roles and teams must match scripts/lib/members.js (test/members.test.js checks that they do).
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -9,9 +10,10 @@ service cloud.firestore {
     function member() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
-    // Administrators are listed in /admins by the owner, in the Firebase console. Nobody can add themselves.
+    // Administrators are listed in /admins by the owner, in the Firebase console: one document per person, named
+    // with their email address in small letters. Nobody can add themselves.
     function admin() {
-      return member() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return member() && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
     }
 
     function validProfile(d) {
@@ -82,8 +84,8 @@ service cloud.firestore {
     }
 
     // A member may check whether they are an administrator. Nobody can write here from the site.
-    match /admins/{uid} {
-      allow get: if member() && request.auth.uid == uid;
+    match /admins/{email} {
+      allow get: if member() && request.auth.token.email.lower() == email;
     }
 
     // Everything else is closed.

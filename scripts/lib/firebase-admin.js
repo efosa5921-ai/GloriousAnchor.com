@@ -59,34 +59,28 @@ export async function deployRules(sa, source, { fetchImpl = fetch, token } = {})
 export const adminEmails = (raw) => [...new Set(String(raw || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
 
 /**
- * Make the administrators exactly the people in `emails` who have signed in at least once. Returns counts only.
- * Someone who has not signed in yet is counted as `waiting`; run it again after they have.
+ * Make the administrators exactly the people in `emails`: one document in /admins per person, named with their
+ * email address in small letters (the same thing the owner can do by hand in the Firebase console). Returns counts only.
  */
 export async function syncAdmins(sa, emails, { fetchImpl = fetch, token, now = new Date() } = {}) {
   const t = token || await accessToken(sa, { fetchImpl });
   const docs = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents`;
-  let users = [];
-  if (emails.length) {
-    const found = await call(fetchImpl, t, 'POST', `https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:lookup`, { email: emails });
-    if (!found.ok) throw fail('Looking up the administrators', found);
-    users = (found.json.users || []).filter((u) => u.emailVerified && emails.includes(String(u.email || '').toLowerCase()));
-  }
-  const want = new Set(users.map((u) => u.localId));
+  const want = new Set(emails);
   const listed = await call(fetchImpl, t, 'GET', `${docs}/admins?pageSize=300`);
   if (!listed.ok) throw fail('Reading the administrators', listed);
   const have = new Set((listed.json.documents || []).map((d) => d.name.split('/').pop()));
   let added = 0; let removed = 0;
-  for (const uid of want) {
-    if (have.has(uid)) continue;
-    const r = await call(fetchImpl, t, 'PATCH', `${docs}/admins/${uid}`, { fields: { since: { timestampValue: now.toISOString() } } });
+  for (const email of want) {
+    if (have.has(email)) continue;
+    const r = await call(fetchImpl, t, 'PATCH', `${docs}/admins/${encodeURIComponent(email)}`, { fields: { since: { timestampValue: now.toISOString() } } });
     if (!r.ok) throw fail('Adding an administrator', r);
     added += 1;
   }
-  for (const uid of have) {
-    if (want.has(uid)) continue;
-    const r = await call(fetchImpl, t, 'DELETE', `${docs}/admins/${uid}`);
+  for (const email of have) {
+    if (want.has(email)) continue;
+    const r = await call(fetchImpl, t, 'DELETE', `${docs}/admins/${encodeURIComponent(email)}`);
     if (!r.ok) throw fail('Removing an administrator', r);
     removed += 1;
   }
-  return { listed: emails.length, admins: want.size, added, removed, waiting: emails.length - want.size };
+  return { admins: want.size, added, removed };
 }

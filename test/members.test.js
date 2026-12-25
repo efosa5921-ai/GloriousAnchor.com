@@ -119,14 +119,13 @@ test('rules with a mistake in them change nothing', async () => {
   assert.equal(g.calls.length, 1, 'the database is never pointed at broken rules');
 });
 
-test('administrators become exactly the listed people who have signed in', async () => {
+test('administrators become exactly the listed people, named by email', async () => {
   assert.deepEqual(adminEmails(' Owner@Example.org, second@example.org\nowner@example.org; nonsense '), ['owner@example.org', 'second@example.org']);
   const g = fakeGoogle([
-    [(u) => u.endsWith('accounts:lookup'), { status: 200, json: { users: [{ localId: 'u1', email: 'Owner@example.org', emailVerified: true }, { localId: 'u9', email: 'second@example.org', emailVerified: false }] } }],
-    [(u, m) => u.includes('/admins?') && m === 'GET', { status: 200, json: { documents: [{ name: 'projects/demo/databases/(default)/documents/admins/old' }] } }],
+    [(u, m) => u.includes('/admins?') && m === 'GET', { status: 200, json: { documents: [{ name: 'projects/demo/databases/(default)/documents/admins/old@example.org' }, { name: 'projects/demo/databases/(default)/documents/admins/second@example.org' }] } }],
     [(u) => u.includes('/admins/'), { status: 200, json: {} }],
   ]);
   const r = await syncAdmins(sa, ['owner@example.org', 'second@example.org'], { fetchImpl: g.fetchImpl, token: 't' });
-  assert.deepEqual(r, { listed: 2, admins: 1, added: 1, removed: 1, waiting: 1 });
-  assert.deepEqual(g.calls.slice(2).map((c) => `${c.method} ${c.url.split('/').pop()}`), ['PATCH u1', 'DELETE old'], 'an unproved email is never made an administrator');
+  assert.deepEqual(r, { admins: 2, added: 1, removed: 1 });
+  assert.deepEqual(g.calls.slice(1).map((c) => `${c.method} ${decodeURIComponent(c.url.split('/').pop())}`), ['PATCH owner@example.org', 'DELETE old@example.org']);
 });

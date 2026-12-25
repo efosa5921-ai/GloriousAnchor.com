@@ -88,7 +88,7 @@ async function rules() {
   const ben = await verified('ben@example.org');
   const eve = await unverified('eve@example.org');
   const boss = await verified('boss@example.org');
-  assert.equal(await write(OWNER, `admins/${boss.uid}`, { since: 'test' }), 200);
+  assert.equal(await write(OWNER, `admins/${boss.email}`, { since: 'test' }), 200);
 
   assert.equal((await get(null, `members/${ada.uid}`)).status, 403);
   assert.equal((await get(null, 'groups')).status, 403);
@@ -177,10 +177,10 @@ async function rules() {
   assert.equal((await get(boss, `members/${ada.uid}`)).status, 200);
   ok('an administrator can read every profile');
 
-  assert.equal(await write(ada, `admins/${ada.uid}`, { since: 'now' }), 403);
-  assert.equal((await get(ada, `admins/${boss.uid}`)).status, 403);
-  assert.equal((await get(ada, `admins/${ada.uid}`)).status, 404, 'allowed to look, and not there');
-  assert.equal((await get(boss, `admins/${boss.uid}`)).status, 200);
+  assert.equal(await write(ada, `admins/${ada.email}`, { since: 'now' }), 403);
+  assert.equal((await get(ada, `admins/${boss.email}`)).status, 403);
+  assert.equal((await get(ada, `admins/${ada.email}`)).status, 404, 'allowed to look, and not there');
+  assert.equal((await get(boss, `admins/${boss.email}`)).status, 200);
   assert.equal(await write(ada, 'notes/x', { a: 'b' }), 403);
   ok('nobody can make themselves an administrator or write anywhere else');
 
@@ -284,7 +284,7 @@ async function browser() {
     // Grace becomes an administrator (the owner does this in the Firebase console) and adds a group link.
     const everyone = await (await get(OWNER, 'members')).json();
     const graceUid = everyone.documents.find((d) => d.fields.email.stringValue === 'grace@example.org').name.split('/').pop();
-    assert.equal(await write(OWNER, `admins/${graceUid}`, { since: 'test' }), 200);
+    assert.equal(await write(OWNER, `admins/grace@example.org`, { since: 'test' }), 200);
     await page.reload();
     await visible(page, 'mAdmin');
     assert.equal(await page.locator('#mWaiting li').count(), 0, 'an administrator is not kept waiting for links they already see');
