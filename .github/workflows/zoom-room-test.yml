@@ -1,0 +1,43 @@
+name: Zoom room test
+
+# A join test for the Prayer Room design (scripts/zoom-room-test.js). Started by hand only.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "open = create the test room and email a personal link; report = what Zoom recorded; close = delete it"
+        type: choice
+        options: [report, open, close]
+        default: report
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zoom-room-test
+  cancel-in-progress: false
+
+jobs:
+  room:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v4
+        with:
+          path: .zoom-room-test.enc
+          key: zoom-room-test-${{ github.run_id }}
+          restore-keys: zoom-room-test-
+      - run: node scripts/zoom-room-test.js "${{ inputs.step }}"
+        env:
+          ZOOM_ACCOUNT_ID: ${{ secrets.ZOOM_ACCOUNT_ID }}
+          ZOOM_CLIENT_ID: ${{ secrets.ZOOM_CLIENT_ID }}
+          ZOOM_CLIENT_SECRET: ${{ secrets.ZOOM_CLIENT_SECRET }}
+      - if: inputs.step != 'report'
+        uses: actions/cache/save@v4
+        with:
+          path: .zoom-room-test.enc
+          key: zoom-room-test-${{ github.run_id }}
