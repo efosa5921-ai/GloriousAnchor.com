@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.gloriousanchor.app",
+      "sha256_cert_fingerprints": [
+        "BD:13:A6:76:BC:CD:A8:F5:03:C9:07:0F:59:38:07:06:8B:C2:68:4B:EC:3E:03:8D:46:70:ED:4E:B0:9D:43:89"
+      ]
+    }
+  }
+]
