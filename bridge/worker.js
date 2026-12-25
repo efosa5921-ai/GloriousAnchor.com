@@ -238,6 +238,20 @@ async function webhook(env, request) {
   const o = body.payload?.object || {};
   const room = await getRoom(env);
   if (!room?.meetingId || String(o.id) !== String(room.meetingId)) return { ok: true, ignored: 'another meeting' }; // only the Prayer Room is recorded
+  // Keep a note of when each kind of message last arrived and whether it was handled: no names, only for fault-finding.
+  const kind = String(body.event || 'unknown').replace(/[^a-z_]/gi, '_').slice(0, 40);
+  try {
+    const done = await record(env, body, o, room);
+    await setDoc(env, 'bridge/seen', { [kind]: new Date(), [`${kind}_result`]: 'ok' }).catch(() => {});
+    return done;
+  } catch (e) {
+    await setDoc(env, 'bridge/seen', { [kind]: new Date(), [`${kind}_result`]: `failed: ${String(e?.message || e).slice(0, 200)}` }).catch(() => {});
+    throw e;
+  }
+}
+
+/** Record one message about the Prayer Room. */
+async function record(env, body, o, room) {
   const meetingId = String(room.meetingId);
 
   if (body.event === 'meeting.started') {
