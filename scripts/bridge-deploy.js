@@ -53,6 +53,24 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
     const state = await (await fetch(`${docs}/room/state`, { headers: auth })).json().catch(() => ({}));
     const f = state.fields || {};
     console.log(f.updatedAt ? `Room: ${f.open?.booleanValue ? 'open' : 'closed'}, ${f.count?.integerValue || 0} in the room; last message from Zoom or upkeep at ${f.updatedAt.timestampValue}.` : 'Room: nothing recorded yet (no message from Zoom so far).');
+    // Who is registered for the room in Zoom: facts only, never a name or an address.
+    try {
+      const roomDoc = await res.json();
+      const meetingId = roomDoc.fields?.meetingId?.stringValue;
+      const tok = await (await fetch(`https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${encodeURIComponent(env('ZOOM_ACCOUNT_ID'))}`, { method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${env('ZOOM_CLIENT_ID')}:${env('ZOOM_CLIENT_SECRET')}`).toString('base64')}` } })).json();
+      const z = async (path) => (await fetch(`https://api.zoom.us/v2${path}`, { headers: { Authorization: `Bearer ${tok.access_token}` } })).json().catch(() => ({}));
+      const host = await z('/users/me');
+      const reg = await z(`/meetings/${meetingId}/registrants?page_size=300`);
+      const list = reg.registrants || [];
+      console.log(`Zoom registrations for the room: ${list.length}.`);
+      const hostEmail = String(host.email || '').toLowerCase();
+      for (const r of list) {
+        const e = String(r.email || '').toLowerCase();
+        console.log(`  - ${e === hostEmail ? 'SAME address as the Zoom host login' : 'not the host login'}; ${e.split('@')[1] === hostEmail.split('@')[1] ? 'same domain as the host' : 'another domain'}; name ${/@/.test(`${r.first_name} ${r.last_name || ''}`) ? 'LOOKS LIKE AN EMAIL ADDRESS' : `has ${`${r.first_name} ${r.last_name || ''}`.trim().split(/\s+/).length} word(s)`}; status ${r.status}`);
+      }
+      const links = await (await fetch(`${docs}/roomLinks?pageSize=50`, { headers: auth })).json().catch(() => ({}));
+      console.log(`Personal links handed out by the bridge: ${(links.documents || []).length}.`);
+    } catch (e) { console.log(`? Could not read the room's registrations: ${String(e?.message || e).slice(0, 120)}`); }
     const seen = await (await fetch(`${docs}/bridge/seen`, { headers: auth })).json().catch(() => ({}));
     const kinds = Object.keys(seen.fields || {}).filter((k) => !k.endsWith('_result')).sort();
     if (!kinds.length) console.log('Messages from Zoom about the room: none noted yet.');
