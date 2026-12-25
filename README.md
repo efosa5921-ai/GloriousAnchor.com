@@ -144,6 +144,11 @@ With the block alone the two pages exist but nothing links to them, so sign-in c
 Set `"membersOpen": true` beside it to show the "Members" links on the home and section pages and list the
 privacy notice in the sitemap.
 
+Set `"membersApproval": false` while every group link is for every member (the case today: only the Main Sanctuary
+link is listed). The page then says nothing about approval: the profile's teams carry no "an administrator approves
+this" note, members are not told they are waiting, and the administrators' card has no requests and no choice of
+who sees a link. Remove the line to bring the approval step back; `firestore.rules` is the same either way.
+
 That block is the web app's config from the Firebase console (Project settings → Your apps). It is not a secret: it
 only says which project the page talks to. What protects the data is `firestore.rules`.
 

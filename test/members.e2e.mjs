@@ -195,8 +195,8 @@ async function rules() {
 // ---- the page, in a browser ---------------------------------------------------------------------------------------
 
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
-function serve() {
-  const site = { name: 'Glorious Anchor', network: 'Glorious Anchor International Network (GAIN)', contactEmail: 'info@example.org',
+function serve(extra = {}) {
+  const site = { ...extra, name: 'Glorious Anchor', network: 'Glorious Anchor International Network (GAIN)', contactEmail: 'info@example.org',
     firebase: { apiKey: 'fake-api-key', authDomain: `${PROJECT}.firebaseapp.com`, projectId: PROJECT, appId: '1:1:web:1' } };
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -409,6 +409,64 @@ async function browser() {
   }
 }
 
+/** The same page with the approval step switched off (site.membersApproval false): every link is for every member. */
+async function simple() {
+  console.log('The page, with the approval step off');
+  const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
+  const { server, site } = await serve({ membersApproval: false });
+  const b = await chromium.launch();
+  const visible = (page, id) => page.locator(`#${id}`).waitFor({ state: 'visible', timeout: 15000 });
+  const errors = [];
+  const signIn = async (email, name, teams) => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    await page.goto(`${site.url}/members/`);
+    await visible(page, 'mSignedOut');
+    await page.fill('#mEmail', email); await page.click('#mEmailForm button');
+    await visible(page, 'mLinkSent');
+    await page.goto((await latestLink(email)).oobLink);
+    await visible(page, 'mProfile');
+    assert.ok(!/approv/i.test(await page.textContent('#mProfile')), 'the profile form does not mention approval');
+    await page.fill('#mName', name); await page.fill('#mCountry', 'Ghana');
+    for (const t of teams) await page.check(`input[name="teams"][value="${t}"]`);
+    await page.check('#mAgree'); await page.click('#mSave');
+    await visible(page, 'mHome');
+    return page;
+  };
+  try {
+    const admin = await signIn('ama@example.org', 'Ama Mensah', ['prayer']);
+    assert.equal(await write(OWNER, 'admins/ama@example.org', { since: 'test' }), 200);
+    await admin.reload();
+    await visible(admin, 'mAdmin');
+    assert.ok(!/approv/i.test(await admin.textContent('#mAdmin')), 'the administrators\' card does not mention approval');
+    assert.equal(await admin.locator('#mGroupAudience').count(), 0, 'there is no choice of who sees a link');
+    await admin.fill('#mGroupLabel', 'Main Sanctuary'); await admin.fill('#mGroupUrl', 'https://chat.whatsapp.com/main');
+    await admin.fill('#mGroupOrder', '1'); await admin.click('#mGroupForm button[type="submit"]');
+    await admin.locator('#mGroups .members__group', { hasText: 'Main Sanctuary' }).waitFor();
+    ok('an administrator adds a link without choosing who sees it, and sees nothing about approval');
+
+    const member = await signIn('kofi@example.org', 'Kofi Boateng', ['pastors', 'media']);
+    await member.locator('#mGroups .members__group', { hasText: 'Main Sanctuary' }).waitFor();
+    assert.equal(await member.locator('#mWaiting li').count(), 0, 'nobody is told they are waiting for approval');
+    assert.ok((await member.textContent('#mFacts')).includes('Pastors and heads of ministry, Media team'), 'the teams are still recorded');
+    ok('a member who ticks pastors or media sees the link and is not left waiting');
+
+    await admin.reload();
+    await visible(admin, 'mAdmin');
+    await admin.locator('#mCount', { hasText: '2 members have a profile.' }).waitFor();
+    await admin.locator('#mGroups li', { hasText: 'Main Sanctuary' }).locator('button', { hasText: 'Edit' }).click();
+    await admin.fill('#mGroupNote', 'Our 24/7 prayer room'); await admin.click('#mGroupForm button[type="submit"]');
+    await admin.locator('#mGroups li', { hasText: 'Our 24/7 prayer room' }).waitFor();
+    assert.deepEqual(errors, [], 'no page errors');
+    ok('the administrator sees the member count and can change a link; no page errors');
+  } finally {
+    await b.close();
+    server.close();
+  }
+}
+
 /** Start from nothing: no accounts, no data. */
 async function reset() {
   await fetch(`http://${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
@@ -417,5 +475,5 @@ async function reset() {
 
 await reset();
 await rules();
-if (!process.argv.includes('--rules-only')) { await reset(); await browser(); }
+if (!process.argv.includes('--rules-only')) { await reset(); await browser(); await reset(); await simple(); }
 console.log(`\n${passed} checks passed`);

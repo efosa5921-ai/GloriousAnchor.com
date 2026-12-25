@@ -211,7 +211,7 @@ function renderGroups() {
       edit.addEventListener('click', () => {
         const f = $('mGroupForm');
         f.elements.id.value = g.id; f.elements.label.value = g.label; f.elements.url.value = g.url;
-        f.elements.audience.value = g.audience; f.elements.note.value = g.note || ''; f.elements.order.value = g.order;
+        if (f.elements.audience.tagName === 'SELECT') f.elements.audience.value = g.audience; f.elements.note.value = g.note || ''; f.elements.order.value = g.order;
         f.elements.label.focus();
       });
       const remove = el('button', 'Remove', { type: 'button', class: 'members__link' });
@@ -315,7 +315,9 @@ function personRow(p, team, buttons) {
 
 function renderPeople() {
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+  $('mCount').textContent = `${people.length} ${people.length === 1 ? 'member has' : 'members have'} a profile.`;
   const requests = $('mRequests'); const approved = $('mApproved');
+  if (!requests || !approved) return; // the approval step is switched off for this site
   requests.replaceChildren(); approved.replaceChildren();
   for (const p of [...people].sort(byName)) {
     if (p.uid === auth.currentUser?.uid) continue; // an administrator already sees every link
@@ -334,7 +336,6 @@ function renderPeople() {
   }
   $('mNoRequests').hidden = requests.children.length > 0;
   $('mNoApproved').hidden = approved.children.length > 0;
-  $('mCount').textContent = `${people.length} ${people.length === 1 ? 'member has' : 'members have'} a profile.`;
 }
 
 async function loadPeople() {

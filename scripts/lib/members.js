@@ -82,7 +82,10 @@ export function renderMembersPage(site, { emulator = null } = {}) {
   const short = (network.match(/\(([^)]+)\)/) || [])[1] || site.name;
   const title = `Members' area — ${short}`;
   const description = `Sign in to the ${short} members' area: your profile and the links to our prayer and ministry groups.`;
-  const teams = TEAMS.map(([k, label, approval]) => `<label class="members__check"><input type="checkbox" name="teams" value="${esc(k)}"> <span>${esc(label)}${approval ? ' <span class="members__opt">(an administrator approves this)</span>' : ''}</span></label>`).join('\n          ');
+  // The approval step is used only when some links are kept for approved people. With site.membersApproval false
+  // every link is for every member, so the page says nothing about approval and administrators see no requests.
+  const gated = site.membersApproval !== false;
+  const teams = TEAMS.map(([k, label, approval]) => `<label class="members__check"><input type="checkbox" name="teams" value="${esc(k)}"> <span>${esc(label)}${approval && gated ? ' <span class="members__opt">(an administrator approves this)</span>' : ''}</span></label>`).join('\n          ');
   const audiences = ['<option value="all">Every member</option>', ...TEAMS.filter((t) => t[2]).map(([k, label]) => `<option value="${esc(k)}">Only approved: ${esc(label)}</option>`)].join('');
   const roles = ROLES.map((r) => `<option>${esc(r)}</option>`).join('');
   return `${head(site, { title, description, path: 'members', robots: 'noindex' })}
@@ -166,23 +169,23 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
         <div class="members__card" id="mAdmin" hidden>
           <h2>For administrators</h2>
           <p class="members__small">Only administrators see this card. <span id="mCount"></span></p>
-          <h3>Requests to approve</h3>
+${gated ? `          <h3>Requests to approve</h3>
           <p class="members__small">These members ticked a team whose links only approved people see. Approve the ones you know.</p>
           <ul class="members__people" id="mRequests"></ul>
           <p class="members__small" id="mNoRequests">No requests are waiting.</p>
           <h3>Approved people</h3>
           <ul class="members__people" id="mApproved"></ul>
           <p class="members__small" id="mNoApproved">Nobody has been approved yet.</p>
-          <h3>Add or change a group link</h3>
+` : ''}          <h3>Add or change a group link</h3>
           <form id="mGroupForm" novalidate>
             <input type="hidden" name="id">
             <label for="mGroupLabel">Name of the group</label>
             <input id="mGroupLabel" name="label" type="text" maxlength="80" required>
             <label for="mGroupUrl">Link (starts with https://)</label>
             <input id="mGroupUrl" name="url" type="url" maxlength="300" required placeholder="https://chat.whatsapp.com/…">
-            <label for="mGroupAudience">Who sees this link</label>
+${gated ? `            <label for="mGroupAudience">Who sees this link</label>
             <select id="mGroupAudience" name="audience">${audiences}</select>
-            <label for="mGroupNote">A line about who it is for <span class="members__opt">(optional)</span></label>
+` : '            <input type="hidden" name="audience" value="all">\n'}            <label for="mGroupNote">A line about who it is for <span class="members__opt">(optional)</span></label>
             <input id="mGroupNote" name="note" type="text" maxlength="200">
             <label for="mGroupOrder">Position in the list (1 is first)</label>
             <input id="mGroupOrder" name="order" type="number" min="1" max="99" value="1" required>
@@ -197,7 +200,7 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
     </section>
   </main>
 ${footer(site)}
-  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/`, contact: site.contactEmail || '', teams: TEAMS.map(([key, label, approval]) => ({ key, label, approval })) })};</script>
+  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/`, contact: site.contactEmail || '', teams: TEAMS.map(([key, label, approval]) => ({ key, label, approval: approval && gated })) })};</script>
   <script type="module" src="members.js"></script>
 </body>
 </html>
@@ -232,8 +235,8 @@ ${masthead(site, '<a href="../members/">Members</a>')}
       <ul>
         <li>your email address, and your name and picture if you sign in with Google, so that we know the account is yours;</li>
         <li>what you enter in your profile: your name, country, church or ministry, your role, the teams you belong to, and a phone number if you choose to give one;</li>
-        <li>if you ask to join a team whose links only approved people see, whether an administrator approved it;</li>
-        <li>the dates your account was created and last changed.</li>
+${site.membersApproval !== false ? `        <li>if you ask to join a team whose links only approved people see, whether an administrator approved it;</li>
+` : ''}        <li>the dates your account was created and last changed.</li>
       </ul>
       <p>We use these to know who our members are, to show you the members' pages, and to contact you about ${esc(short)} prayer and ministry. We do not sell them, we do not use them for advertising, and we do not pass them to anyone outside ${esc(short)}.</p>
 

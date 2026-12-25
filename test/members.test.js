@@ -129,3 +129,14 @@ test('administrators become exactly the listed people, named by email', async ()
   assert.deepEqual(r, { admins: 2, added: 1, removed: 1 });
   assert.deepEqual(g.calls.slice(1).map((c) => `${c.method} ${decodeURIComponent(c.url.split('/').pop())}`), ['PATCH owner@example.org', 'DELETE old@example.org']);
 });
+
+test('with the approval step switched off the page says nothing about approval', () => {
+  const html = renderMembersPage({ ...site, membersApproval: false });
+  assert.ok(!/approv/i.test(html.replace(/<script>window\.MEMBERS=[\s\S]*$/, '')), 'no mention of approval');
+  assert.ok(!html.includes('id="mRequests"') && !html.includes('id="mApproved"'));
+  assert.ok(html.includes('<input type="hidden" name="audience" value="all">'), 'every link is for every member');
+  const data = JSON.parse(html.match(/window\.MEMBERS=(\{.*?\});<\/script>/s)[1]);
+  assert.deepEqual(data.teams.filter((t) => t.approval), []);
+  assert.equal(data.teams.length, TEAMS.length, 'members can still say which teams they are in');
+  assert.ok(!/approv/i.test(renderPrivacyPage({ ...site, membersApproval: false })));
+});
