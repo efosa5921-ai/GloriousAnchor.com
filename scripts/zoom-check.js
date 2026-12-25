@@ -102,6 +102,40 @@ for (const [label, extra] of KINDS) {
   }
 }
 
+// 3b. Whether a room with personal links can be kept going: moving its date forward must not cancel the links.
+const days = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 19) + 'Z';
+const LASTING = [
+  ['one-date meeting set 300 days ahead, then moved to 330', { type: 2, start_time: days(300), duration: 60 }, { start_time: days(330), duration: 60 }],
+  ['daily meeting for 60 days, then restarted 30 days later for another 60', { type: 8, start_time: days(1), duration: 60, recurrence: { type: 1, repeat_interval: 1, end_times: 60 } }, { start_time: days(31), duration: 60, recurrence: { type: 1, repeat_interval: 1, end_times: 60 } }],
+  ['daily meeting for 90 days', { type: 8, start_time: days(1), duration: 60, recurrence: { type: 1, repeat_interval: 1, end_times: 90 } }, null],
+];
+say('Keeping a room with personal links going:');
+for (const [label, extra, change] of LASTING) {
+  const made = await call('POST', `/users/${host}/meetings`, { ...base, ...extra });
+  if (!made.ok) { say(`  ✗ ${label}: could not create (${why(made)})`); continue; }
+  const id = made.data.id;
+  try {
+    const notes = [];
+    if (made.data.occurrences) notes.push(`${made.data.occurrences.length} dates created`);
+    const reg = await call('POST', `/meetings/${id}/registrants`, { email: 'prayer-room-test@example.com', first_name: 'Test', last_name: 'Member' });
+    if (!reg.ok) { say(`  ✗ ${label}: personal link refused (${why(reg)})`); continue; }
+    if (change) {
+      const moved = await call('PATCH', `/meetings/${id}`, change);
+      notes.push(moved.status === 204 ? 'date moved' : `date not moved (${why(moved)})`);
+      const after = await call('GET', `/meetings/${id}/registrants?status=approved&page_size=30`);
+      const mine = (after.data.registrants || []).find((r) => r.id === reg.data.registrant_id || r.id === reg.data.id);
+      notes.push(after.ok ? `registrations afterwards: ${(after.data.registrants || []).length}` : `could not list registrations (${why(after)})`);
+      notes.push(mine ? `the personal link is ${mine.join_url === reg.data.join_url ? 'unchanged' : 'different'}` : 'the registration is gone');
+      const now = await call('GET', `/meetings/${id}`);
+      if (now.ok) notes.push(`still takes registration: ${now.data.settings?.approval_type === 0 ? 'yes' : 'no'}${now.data.occurrences ? `; ${now.data.occurrences.length} dates now` : ''}`);
+    }
+    say(`  ✓ ${label}: ${notes.join('; ')}`);
+  } finally {
+    const gone = await call('DELETE', `/meetings/${id}?schedule_for_reminder=false`);
+    if (!gone.ok && gone.status !== 204) say(`  ! ${label}: the test meeting could not be deleted (${why(gone)}). Delete "Test, please ignore" in Zoom by hand.`);
+  }
+}
+
 // 4. Whether attendance can be read back afterwards.
 const report = await call('GET', '/report/meetings/0/participants');
 say(`Attendance report: ${[400, 404].includes(report.status) && !/scope/i.test(report.data?.message || '') ? 'reachable (no such meeting, as expected)' : report.ok ? 'reachable' : `not reachable (${why(report)})`}`);
