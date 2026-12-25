@@ -1,0 +1,77 @@
+name: Android app
+
+# Builds the Play Store package of the site (a Trusted Web Activity) from android/twa-manifest.json. Started by hand.
+# With the secrets ANDROID_KEYSTORE (the upload key, a .p12 file in base64) and ANDROID_KEYSTORE_PASSWORD it signs
+# the package for upload to Google Play. Without them it signs with a throwaway key, only to prove the build works.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Write the Android project
+        run: |
+          npm install --no-save --no-audit --no-fund @bubblewrap/core@1.28.1
+          node scripts/android-project.mjs build/android "${{ github.run_number }}"
+      - name: Compile
+        working-directory: build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --console=plain bundleRelease assembleRelease
+      - name: Sign
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          if [ -n "${ANDROID_KEYSTORE:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+            echo "$ANDROID_KEYSTORE" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/upload.p12"
+            export KS_PASS="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\n\r')"
+            ALIAS="$(keytool -list -keystore "$RUNNER_TEMP/upload.p12" -storetype PKCS12 -storepass:env KS_PASS 2>/dev/null | grep -m1 PrivateKeyEntry | cut -d, -f1)"
+            [ -n "$ALIAS" ] || { echo "✗ The upload key could not be opened: check ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD."; exit 1; }
+            TAG="upload"
+            echo "✓ Signing with the upload key from the secrets."
+          else
+            export KS_PASS="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
+            ALIAS="upload"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/upload.p12" -storetype PKCS12 -storepass:env KS_PASS -keypass:env KS_PASS -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Throwaway test key" >/dev/null 2>&1
+            TAG="TESTKEY-not-for-upload"
+            echo "! ANDROID_KEYSTORE or ANDROID_KEYSTORE_PASSWORD is not set: signing with a throwaway key. This package is only a proof that the build works; Google Play must never be given it."
+          fi
+          VERSION="$(grep -m1 'versionName' build/android/app/build.gradle | sed 's/[^0-9.]//g')"
+          TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          AAB="out/glorious-anchor-$VERSION-$TAG.aab"; APK="out/glorious-anchor-$VERSION-$TAG.apk"
+          cp build/android/app/build/outputs/bundle/release/app-release.aab "$AAB"
+          jarsigner -keystore "$RUNNER_TEMP/upload.p12" -storetype PKCS12 -storepass:env KS_PASS -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$ALIAS" >/dev/null
+          jarsigner -verify "$AAB" >/dev/null && echo "✓ The bundle for Google Play is signed: $(basename "$AAB"), $(du -k "$AAB" | cut -f1) KB."
+          "$TOOLS/zipalign" -p -f 4 build/android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/upload.p12" --ks-type PKCS12 --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$APK" "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" verify "$APK" && echo "✓ The test copy for a phone is signed: $(basename "$APK"), $(du -k "$APK" | cut -f1) KB."
+          rm -f out/*.idsig
+          echo "Version $VERSION, version code ${{ github.run_number }}, package $(grep -m1 'applicationId "' build/android/app/build.gradle | sed 's/.*"\(.*\)"/\1/')."
+          echo "Fingerprint of the key this was signed with (public; it goes into the site's assetlinks.json):"
+          keytool -list -v -keystore "$RUNNER_TEMP/upload.p12" -storetype PKCS12 -storepass:env KS_PASS -alias "$ALIAS" 2>/dev/null | grep -m1 'SHA256:' | sed 's/^[[:space:]]*/  /'
+          rm -f "$RUNNER_TEMP/upload.p12" "$RUNNER_TEMP/aligned.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glorious-anchor-android
+          path: out/
+          retention-days: 30

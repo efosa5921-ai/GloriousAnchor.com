@@ -11,3 +11,4 @@ ui-debug.log
 .zoom-room-test.enc
 bridge/.secrets.json
 .wrangler/
+build/
