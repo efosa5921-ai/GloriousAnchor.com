@@ -156,6 +156,11 @@ test('the Prayer Room appears only once the bridge has an address', async () => 
   assert.ok(html.indexOf('id="mRoom"') < html.indexOf('<h2>Our groups</h2>'), 'the room comes before the group links');
   assert.match(html, /Zoom receives your name and email address, and we keep a record of when you come in and leave/);
   assert.equal(JSON.parse(html.match(/window\.MEMBERS=(\{.*?\});<\/script>/s)[1]).room.bridge, 'https://gain-prayer-room.example.workers.dev');
+  assert.ok(!html.includes('members__preview') && !/id="mRoom"[^>]*hidden/.test(html), 'open to every member');
+  const trial = renderMembersPage({ ...on, prayerRoom: { ...on.prayerRoom, preview: true } });
+  assert.match(trial, /id="mRoom" hidden>/, 'while it is being tried out the card starts hidden');
+  assert.match(trial, /only administrators see this card/);
+  assert.equal(JSON.parse(trial.match(/window\.MEMBERS=(\{.*?\});<\/script>/s)[1]).room.preview, true);
   const privacy = renderPrivacyPage(on);
   assert.match(privacy, /id="prayer-room">If you join the Prayer Room/);
   assert.match(privacy, /we give Zoom your name and your email address/);

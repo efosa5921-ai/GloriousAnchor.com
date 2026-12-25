@@ -216,6 +216,18 @@ async function page() {
     assert.equal(z.meetings.get(meetingId).registrants.has('wanjiru@example.org'), false);
     ok('deleting the account removes the profile, the attendance record and the Zoom registration');
 
+    // While the room is being tried out, only administrators see its card.
+    site.prayerRoom.preview = true;
+    await hostPage.reload(); await hostPage.locator('#mHome').waitFor({ state: 'visible', timeout: 15000 });
+    await hostPage.locator('#mGroups, #mNoGroups').first().waitFor({ state: 'attached' });
+    await ad.reload(); await ad.locator('#mAttendance').waitFor({ state: 'visible', timeout: 15000 });
+    await ad.locator('#mRoom').waitFor({ state: 'visible', timeout: 15000 });
+    assert.match(await ad.textContent('#mRoom'), /only administrators see this card/);
+    await hostPage.waitForTimeout(1500);
+    assert.equal(await hostPage.locator('#mRoom').isVisible(), false, 'a member does not see the room while it is being tried out');
+    site.prayerRoom.preview = false;
+    ok('while the room is being tried out, administrators see it and members do not');
+
     const priv = await desk.newPage();
     await priv.goto(`${web.url}/privacy/`);
     assert.match(await priv.textContent('#prayer-room'), /If you join the Prayer Room/);

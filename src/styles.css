@@ -673,6 +673,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .members__roomstate.is-open { color: var(--text); font-weight: 600; }
 .members__roomstate.is-open::before { content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; background: #2e9e5b; }
 .members__join { font-size: 1.05rem; padding: 12px 22px; }
+.members__preview { border-left: 3px solid var(--gold); padding-left: 10px; }
 .members__small.is-bad { color: #b3261e; }
 .members__attday { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .members__card .members__attday input { width: auto; }

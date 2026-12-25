@@ -366,7 +366,8 @@ async function showHome(user) {
   if (ROOM) {
     $('mAttendance').hidden = !isAdmin;
     if (isAdmin) window.dispatchEvent(new Event('ga-room-admin'));
-    await loadRoom(user);
+    if (ROOM.preview) $('mRoom').hidden = !isAdmin; // being tried out: administrators only
+    if (!ROOM.preview || isAdmin) await loadRoom(user);
   }
 }
 

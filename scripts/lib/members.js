@@ -96,6 +96,8 @@ export function renderMembersPage(site, { emulator = null } = {}) {
   const gated = site.membersApproval !== false;
   // The Zoom Prayer Room appears once the bridge that hands out personal links has an address (site.prayerRoom.bridge).
   const room = prayerRoomBridge(site);
+  // With site.prayerRoom.preview true the room is shown to administrators only, so it can be tried before members see it.
+  const preview = Boolean(room) && site.prayerRoom.preview === true;
   const teams = TEAMS.map(([k, label, approval]) => `<label class="members__check"><input type="checkbox" name="teams" value="${esc(k)}"> <span>${esc(label)}${approval && gated ? ' <span class="members__opt">(an administrator approves this)</span>' : ''}</span></label>`).join('\n          ');
   const audiences = ['<option value="all">Every member</option>', ...TEAMS.filter((t) => t[2]).map(([k, label]) => `<option value="${esc(k)}">Only approved: ${esc(label)}</option>`)].join('');
   const roles = ROLES.map((r) => `<option>${esc(r)}</option>`).join('');
@@ -169,8 +171,9 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
             <button class="btn btn--ghost" type="button" id="mSignOut">Sign out</button>
           </div>
         </div>
-${room ? `        <div class="members__card members__room" id="mRoom">
-          <h2>The Prayer Room</h2>
+${room ? `        <div class="members__card members__room" id="mRoom"${preview ? ' hidden' : ''}>
+          <h2>The Prayer Room</h2>${preview ? `
+          <p class="members__small members__preview">Being tried out: only administrators see this card until the room is opened to every member.</p>` : ''}
           <p class="members__roomstate" id="mRoomState" role="status" aria-live="polite"></p>
           <p><button class="btn members__join" type="button" id="mJoin">Join the Prayer Room</button></p>
           <p class="members__small" id="mJoinNote">Opens in Zoom with your name already filled in. The link is yours alone, so please do not pass it on. Zoom receives your name and email address, and we keep a record of when you come in and leave: see the <a href="../privacy/#prayer-room">privacy notice</a>.</p>
@@ -228,7 +231,7 @@ ${room ? `        <div class="members__card" id="mAttendance" hidden>
     </section>
   </main>
 ${footer(site)}
-  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/`, room: room ? { bridge: room } : undefined, contact: site.contactEmail || '', teams: TEAMS.map(([key, label, approval]) => ({ key, label, approval: approval && gated })) })};</script>
+  <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/`, room: room ? { bridge: room, preview: preview || undefined } : undefined, contact: site.contactEmail || '', teams: TEAMS.map(([key, label, approval]) => ({ key, label, approval: approval && gated })) })};</script>
   <script type="module" src="members.js"></script>
 </body>
 </html>
