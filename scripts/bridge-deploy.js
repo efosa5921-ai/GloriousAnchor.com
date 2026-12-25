@@ -92,9 +92,10 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
       console.log(`Personal links kept by the bridge: ${(links.documents || []).length}, of which switched on now: ${(links.documents || []).filter((d) => d.fields?.active?.booleanValue === true).length}.`);
     } catch (e) { console.log(`? Could not read the room's registrations: ${String(e?.message || e).slice(0, 120)}`); }
     const seen = await (await fetch(`${docs}/bridge/seen`, { headers: auth })).json().catch(() => ({}));
-    const kinds = Object.keys(seen.fields || {}).filter((k) => !k.endsWith('_result')).sort();
+    const kinds = Object.keys(seen.fields || {}).filter((k) => !/_result$|_error$|_error_at$/.test(k)).sort();
     if (!kinds.length) console.log('Messages from Zoom about the room: none noted yet.');
     for (const k of kinds) console.log(`Zoom message ${k}: last at ${seen.fields[k].timestampValue}, ${seen.fields[`${k}_result`]?.stringValue || '?'}`);
+    for (const k of Object.keys(seen.fields || {}).filter((x) => x.endsWith('_error')).sort()) console.log(`Last failure of ${k.replace(/_error$/, '')}: at ${seen.fields[`${k}_at`]?.timestampValue || '?'}: ${seen.fields[k].stringValue}`);
     const day = new Date().toISOString().slice(0, 10);
     const q = await (await fetch(`${docs}:runQuery`, { method: 'POST', headers: auth, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'attendance' }], where: { fieldFilter: { field: { fieldPath: 'day' }, op: 'EQUAL', value: { stringValue: day } } } } }) })).json().catch(() => []);
     const rows = (Array.isArray(q) ? q : []).filter((r) => r.document).map((r) => r.document.fields);

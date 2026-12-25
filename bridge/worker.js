@@ -426,6 +426,13 @@ export default {
       if (request.method === 'POST' && url.pathname === '/zoom/webhook') return reply(await webhook(env, request), 200, {});
       return reply({ error: 'not-found' }, 404, headers);
     } catch (e) {
+      // Keep a note of the last failure of each kind, so it can be looked up without anyone's details: our own
+      // messages carry only status codes, and anything else is stripped of addresses, links and long ids.
+      if (!(e instanceof Problem) || e.status >= 500) {
+        const kind = url.pathname.replace(/\W+/g, '_').replace(/^_|_$/g, '') || 'root';
+        const note = String(e instanceof Problem ? `${e.code}: ${e.message}` : e?.message || e).replace(/[\w.+-]+@[\w.-]+/g, '[email]').replace(/https?:\/\/\S+/g, '[link]').replace(/\b[\w-]{20,}\b/g, '[id]').slice(0, 200);
+        await setDoc(env, 'bridge/seen', { [`${kind}_error`]: note, [`${kind}_error_at`]: new Date() }).catch(() => {});
+      }
       if (e instanceof Problem) {
         if (e.status >= 500) console.error(`${url.pathname}: ${e.code}: ${e.message}`);
         return reply({ error: e.code, message: e.status < 500 || e.code === 'no-room' ? e.message : 'Something went wrong on our side. Please try again in a minute.' }, e.status, headers);

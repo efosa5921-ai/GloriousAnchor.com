@@ -40,6 +40,10 @@ const where = async (rid) => {
 };
 const add = () => call('POST', `/meetings/${id}/registrants`, { email: EMAIL, first_name: 'Link', last_name: 'Test' });
 try {
+  // What does Zoom answer when the room's own host asks for a link, in a room that needs approval?
+  const me = await call('GET', '/users/me');
+  const asHost = await call('POST', `/meetings/${id}/registrants`, { email: me.data.email, first_name: 'Host', last_name: 'Test' });
+  say(`The host asking for a link: ${asHost.ok ? `ACCEPTED (status ${asHost.status}); a link ${asHost.data.join_url ? 'came back' : 'did not come back'}` : `refused (${why(asHost)})`}.`);
   const first = await add();
   if (!first.ok) throw new Error(`could not register the test address (${why(first)})`);
   const rid = first.data.registrant_id; const url = first.data.join_url;
