@@ -43,6 +43,14 @@ MORE
 
 Glorious Anchor is the website and app of the Glorious Anchor International Network (GAIN). Reading needs no account. Only the members' area asks you to sign in, and what we keep is set out in our privacy notice at gloriousanchor.com/privacy.
 
+## Pictures (in `android/store/`)
+
+- `app-icon-512.png`: the app icon, 512 x 512.
+- `feature-graphic-1024x500.png`: the banner at the top of the store page.
+- `phone-1` to `phone-6`: phone screenshots, 1215 x 2160 (9:16), taken from the live site by the **Store screenshots**
+  workflow (`scripts/store-screens.mjs`), which leaves a fresh set on the `store-assets` branch each time it is run.
+  The six chosen show only our own pages and writing, so no other publisher's pictures appear in the listing.
+
 ## What Google will ask in the Play Console (answers to have ready)
 
 - Ads: none.
