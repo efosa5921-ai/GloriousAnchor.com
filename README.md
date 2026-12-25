@@ -194,8 +194,15 @@ The Prayer Room is one Zoom meeting that members enter from the members' page. `
 Worker (free plan) that sits between the page, Zoom and Firestore:
 
 - `POST /join`: the page sends the member's sign-in token; the bridge reads their profile with it (so Firestore checks
-  who they are), registers them for the room in Zoom and returns their personal joining link. The link is kept in
-  `roomLinks/{uid}` so Zoom is asked only once per member. Zoom sends no email: the link is only ever given on the page.
+  who they are), registers them for the room in Zoom (once: Zoom allows three registrations a day for one address)
+  and returns their personal joining link, kept in `roomLinks/{uid}`. Zoom sends no email: the link is only ever
+  given on the page.
+- **A link is normally switched off.** The room is set so that nobody gets in until approved (`approval_type 1`).
+  Pressing Join approves the member's registration for `LINK_MINUTES` (5); it is denied again as soon as Zoom reports
+  them in the room (`LINK_OFF = "on-join"`; `"on-leave"` keeps it on until they leave), or when the minutes pass (a
+  check every 2 minutes). A link that was saved or passed on therefore opens nothing, and someone who registers
+  themselves on Zoom's own page stays unapproved. Upkeep denies anyone approved who should not be. This needs the
+  Zoom scopes `meeting:update:registrant_status:admin` and `meeting:delete:registrant:admin`.
 - `POST /zoom/webhook`: Zoom reports who came in and left. Each stay becomes one `attendance/{id}` document (member's
   account id and name, or a guest's display name; time in, time out, seconds). `room/state` holds "open, N praying".
   Messages are accepted only with Zoom's signature (`ZOOM_WEBHOOK_SECRET`).

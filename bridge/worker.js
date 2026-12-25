@@ -5,6 +5,7 @@
  *   POST /forget         a member who is deleting their account asks us to remove what the room holds about them
  *   POST /zoom/webhook   Zoom tells us who joined and left, and when the room opened and closed
  *   every 10 minutes     upkeep: keep the room's dates renewed, and put right anything a lost message left wrong
+ *   every 2 minutes      switch off members' links whose few minutes have passed
  *
  * It keeps nothing itself. Members' details and attendance live in Firestore, which it reaches by signing in as one
  * ordinary account (the "bridge" account) that firestore.rules allows to write the room's records. A member is
@@ -143,7 +144,7 @@ function roomSettings(env, from = new Date()) {
     topic: env.ROOM_TOPIC || 'GAIN Prayer Room', type: 8, start_time: `${start.toISOString().slice(0, 19)}Z`, duration: 60, timezone: 'UTC',
     recurrence: { type: 1, repeat_interval: 1, end_times: 60 },
     settings: {
-      approval_type: 0, registration_type: 1, // everyone we register is approved, once, for every date
+      approval_type: 1, registration_type: 1, // nobody gets in until we approve them: a stranger who finds Zoom's sign-up page stays waiting for ever
       registrants_confirmation_email: false, registrants_email_notification: false, email_notification: false, // members get their link from the members' page, never by email
       join_before_host: true, jbh_time: 0, waiting_room: false, meeting_authentication: false, // the room opens for whoever arrives first
       mute_upon_entry: true, host_video: false, participant_video: false, auto_recording: 'none', audio: 'both',
@@ -176,21 +177,67 @@ async function member(env, request) {
 
 const getRoom = (env) => getDoc(env, 'bridge/room');
 
+/** How long a member's link works after they press Join, in minutes. */
+const linkMinutes = (env) => Math.min(60, Math.max(1, Number(env.LINK_MINUTES) || 5));
+const setStatus = (env, meetingId, action, registrantId) => zoom(env, 'PUT', `/meetings/${meetingId}/registrants/status`, { action, registrants: [{ id: registrantId }] });
+
+/** Switch a member's link off in Zoom and in our record. */
+async function switchOff(env, meetingId, uid, registrantId) {
+  const r = await setStatus(env, meetingId, 'deny', registrantId);
+  if (!r.ok) throw new Problem(502, 'zoom', `Zoom would not switch a link off (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
+  await setDoc(env, `roomLinks/${uid}`, { active: false });
+}
+
+/**
+ * A member's link is theirs alone, and it is normally switched off. Pressing Join switches it on for a few minutes;
+ * it goes off again as soon as they are in the room (or when the minutes pass), so a link that was passed on or
+ * saved does not open the door. Zoom allows only three registrations a day for one address, so a member is
+ * registered once and the same registration is switched on and off after that.
+ */
 async function join(env, request) {
   const { uid, profile } = await member(env, request);
   const room = await getRoom(env);
   if (!room?.meetingId) throw new Problem(503, 'no-room', 'The Prayer Room is not open yet. Please try again later.');
+  const meetingId = String(room.meetingId);
   const have = await getDoc(env, `roomLinks/${uid}`);
-  if (have?.joinUrl && String(have.meetingId) === String(room.meetingId)) return { url: have.joinUrl };
+  let link = have?.registrantId && String(have.meetingId) === meetingId ? have : null;
+  if (!link) {
+    const name = String(profile.name).trim().replace(/\s+/g, ' ');
+    const cut = name.lastIndexOf(' ');
+    const r = await zoom(env, 'POST', `/meetings/${meetingId}/registrants`, { email: profile.email, first_name: cut > 0 ? name.slice(0, cut) : name, ...(cut > 0 ? { last_name: name.slice(cut + 1) } : {}) });
+    if (r.data?.code === 3027) return { host: true }; // Zoom gives the room's own host no personal link: they start the room from Zoom itself
+    if (!r.ok || !r.data.registrant_id) throw new Problem(502, 'zoom', `Zoom would not register this member (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
+    link = { meetingId, registrantId: r.data.registrant_id, joinUrl: r.data.join_url || '', name, active: false, createdAt: new Date() };
+    await setDoc(env, `registrants/${link.registrantId}`, { uid, name, meetingId });
+    await setDoc(env, `roomLinks/${uid}`, link); // kept at once, so the same member is never registered twice
+  }
+  const on = await setStatus(env, meetingId, 'approve', link.registrantId);
+  if (!on.ok) throw new Problem(502, 'zoom', `Zoom would not switch the link on (${on.status}${on.data?.code ? ` code ${on.data.code}` : ''})`);
+  let url = link.joinUrl;
+  if (!url) { // Zoom gives the link only once the registration is approved
+    const list = await zoom(env, 'GET', `/meetings/${meetingId}/registrants?status=approved&page_size=300`);
+    url = (list.data.registrants || []).find((x) => x.id === link.registrantId)?.join_url || '';
+    if (!url) throw new Problem(502, 'zoom', `Zoom did not give the link (${list.status})`);
+  }
+  const minutes = linkMinutes(env);
+  await setDoc(env, `roomLinks/${uid}`, { joinUrl: url, active: true, activeUntil: new Date(Date.now() + minutes * 60e3) });
+  return { url, minutes };
+}
 
-  const name = String(profile.name).trim().replace(/\s+/g, ' ');
-  const cut = name.lastIndexOf(' ');
-  const r = await zoom(env, 'POST', `/meetings/${room.meetingId}/registrants`, { email: profile.email, first_name: cut > 0 ? name.slice(0, cut) : name, ...(cut > 0 ? { last_name: name.slice(cut + 1) } : {}) });
-  if (r.data?.code === 3027) return { host: true }; // Zoom gives the room's own host no personal link: they start the room from Zoom itself
-  if (!r.ok || !r.data.join_url || !r.data.registrant_id) throw new Problem(502, 'zoom', `Zoom would not issue a link (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
-  await setDoc(env, `registrants/${r.data.registrant_id}`, { uid, name, meetingId: String(room.meetingId) });
-  await setDoc(env, `roomLinks/${uid}`, { meetingId: String(room.meetingId), registrantId: r.data.registrant_id, joinUrl: r.data.join_url, name, createdAt: new Date() });
-  return { url: r.data.join_url };
+/** Switch off every link whose minutes have passed. Run often; it reads only the links that are on. */
+export async function expireLinks(env, now = new Date()) {
+  const room = await getRoom(env);
+  if (!room?.meetingId) return 0;
+  let off = 0;
+  for (const link of await find(env, 'roomLinks', { active: true })) {
+    if (off >= 12) break; // the rest wait two minutes: each run stays well inside Cloudflare's free limit on outside requests
+    if (link.activeUntil && new Date(link.activeUntil) > now) continue;
+    if (String(link.meetingId) !== String(room.meetingId) || !link.registrantId) { await setDoc(env, `roomLinks/${link.id}`, { active: false }); continue; }
+    if (env.LINK_OFF === 'on-leave' && (await count(env, 'attendance', { uid: link.id, open: true })) > 0) continue; // still in the room
+    await switchOff(env, room.meetingId, link.id, link.registrantId);
+    off++;
+  }
+  return off;
 }
 
 /** Remove what the room holds about a member who is deleting their account. */
@@ -274,9 +321,14 @@ async function record(env, body, o, room) {
         meetingId, meetingUuid: String(o.uuid || ''), joinAt, day: joinAt.toISOString().slice(0, 10), open: !left,
         ...(left ? { seconds: Math.max(0, Math.round((left - joinAt) / 1000)) } : {}),
       });
+      if (known && env.LINK_OFF !== 'on-leave') await switchOff(env, meetingId, known.uid, p.registrant_id).catch(() => {}); // they are in: the link has done its work (upkeep retries if this fails)
     } else {
       const leaveAt = when(p.leave_time || p.date_time);
       await setDoc(env, `attendance/${id}`, { meetingId, open: false, leaveAt, ...(before?.joinAt ? { seconds: Math.max(0, Math.round((leaveAt - when(before.joinAt)) / 1000)) } : {}) });
+      if (env.LINK_OFF === 'on-leave' && before?.uid) {
+        const link = await getDoc(env, `roomLinks/${before.uid}`);
+        if (link?.registrantId && !(link.activeUntil && new Date(link.activeUntil) > new Date())) await switchOff(env, meetingId, before.uid, link.registrantId).catch(() => {});
+      }
     }
     await restate(env, room);
   }
@@ -313,6 +365,24 @@ export async function upkeep(env, now = new Date()) {
     return [...did, 'the room was gone from Zoom: created a new one'];
   }
   if (!m.ok) throw new Problem(502, 'zoom', `Zoom would not show the room (${m.status})`);
+  if (m.data.settings && m.data.settings.approval_type !== 1) {
+    const r = await zoom(env, 'PATCH', `/meetings/${room.meetingId}`, { settings: { approval_type: 1 } });
+    did.push(r.ok ? 'set the room so that nobody gets in until approved' : `Zoom would NOT set the room to "nobody in until approved" (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`); // not fatal: the rest of upkeep still matters
+  }
+  // Anyone Zoom lists as approved must be a member whose minutes are running. Everyone else is switched off:
+  // links whose time has passed, and anybody who registered themselves on Zoom's own page.
+  const approved = await zoom(env, 'GET', `/meetings/${room.meetingId}/registrants?status=approved&page_size=300`);
+  if (!approved.ok) did.push(`Zoom would NOT list the room's registrations (${approved.status}${approved.data?.code ? ` code ${approved.data.code}` : ''})`);
+  let off = 0;
+  for (const r of (approved.data?.registrants || []).slice(0, 8)) { // a few each run, for the same limit
+    const known = await getDoc(env, `registrants/${r.id}`);
+    const link = known?.uid ? await getDoc(env, `roomLinks/${known.uid}`) : null;
+    if (link?.active && link.activeUntil && new Date(link.activeUntil) > now) continue;
+    if (link && env.LINK_OFF === 'on-leave' && (await count(env, 'attendance', { uid: known.uid, open: true })) > 0) continue;
+    const d = await setStatus(env, room.meetingId, 'deny', r.id);
+    if (d.ok) { off++; if (link) await setDoc(env, `roomLinks/${known.uid}`, { active: false }); }
+  }
+  if (off) did.push(`switched off ${off} link(s) that should not have been on`);
   const ahead = (m.data.occurrences || []).filter((x) => x.status !== 'deleted' && new Date(x.start_time) > now).length;
   if (ahead < 30) {
     const s = roomSettings(env, now);
@@ -365,7 +435,9 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(upkeep(env).then((did) => console.log(`upkeep: ${did.join('; ')}`), (e) => console.error(`upkeep failed: ${e?.code || ''} ${e?.message || e}`)));
+    // Every two minutes: switch off links whose minutes have passed. Every ten: the full upkeep as well.
+    if (event.cron === '*/2 * * * *') ctx.waitUntil(expireLinks(env).then((n) => { if (n) console.log(`switched off ${n} link(s)`); }, (e) => console.error(`expiring links failed: ${e?.code || ''} ${e?.message || e}`)));
+    else ctx.waitUntil(upkeep(env).then((did) => console.log(`upkeep: ${did.join('; ')}`), (e) => console.error(`upkeep failed: ${e?.code || ''} ${e?.message || e}`)));
   },
 };
 

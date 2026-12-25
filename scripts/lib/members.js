@@ -176,7 +176,7 @@ ${room ? `        <div class="members__card members__room" id="mRoom"${preview ?
           <p class="members__small members__preview">Being tried out: only administrators see this card until the room is opened to every member.</p>` : ''}
           <p class="members__roomstate" id="mRoomState" role="status" aria-live="polite"></p>
           <p><button class="btn members__join" type="button" id="mJoin">Join the Prayer Room</button></p>
-          <p class="members__small" id="mJoinNote">Opens in Zoom with your name already filled in. The link is yours alone, so please do not pass it on. Zoom receives your name and email address, and we keep a record of when you come in and leave: see the <a href="../privacy/#prayer-room">privacy notice</a>.</p>
+          <p class="members__small" id="mJoinNote">Opens in Zoom with your name already filled in. Always come in from this button: your link is switched on for a few minutes when you press it and off again once you are in, so a saved or forwarded link will not open the room. Zoom receives your name and email address, and we keep a record of when you come in and leave: see the <a href="../privacy/#prayer-room">privacy notice</a>.</p>
           <p class="members__small" id="mMyTime" hidden></p>
         </div>
 ` : ''}        <div class="members__card">

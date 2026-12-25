@@ -60,14 +60,17 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
       const tok = await (await fetch(`https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${encodeURIComponent(env('ZOOM_ACCOUNT_ID'))}`, { method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${env('ZOOM_CLIENT_ID')}:${env('ZOOM_CLIENT_SECRET')}`).toString('base64')}` } })).json();
       const z = async (path) => (await fetch(`https://api.zoom.us/v2${path}`, { headers: { Authorization: `Bearer ${tok.access_token}` } })).json().catch(() => ({}));
       const host = await z('/users/me');
-      const reg = await z(`/meetings/${meetingId}/registrants?page_size=300`);
-      const list = reg.registrants || [];
-      console.log(`Zoom registrations for the room: ${list.length}.`);
-      const hostEmail = String(host.email || '').toLowerCase();
-      for (const r of list) {
-        const e = String(r.email || '').toLowerCase();
-        console.log(`  - ${e === hostEmail ? 'SAME address as the Zoom host login' : 'not the host login'}; ${e.split('@')[1] === hostEmail.split('@')[1] ? 'same domain as the host' : 'another domain'}; name ${/@/.test(`${r.first_name} ${r.last_name || ''}`) ? 'LOOKS LIKE AN EMAIL ADDRESS' : `has ${`${r.first_name} ${r.last_name || ''}`.trim().split(/\s+/).length} word(s)`}; status ${r.status}`);
+      const meeting = await z(`/meetings/${meetingId}`);
+      console.log(`The room in Zoom: ${meeting.settings?.approval_type === 1 ? 'nobody gets in until approved (as it should be)' : `approval setting reads ${meeting.settings?.approval_type} (should be 1: upkeep sets it within 10 minutes)`}.`);
+      const reg = await z(`/meetings/${meetingId}/registrants?status=approved&page_size=300`);
+      const list = [];
+      for (const status of ['approved', 'pending', 'denied']) {
+        const r = status === 'approved' ? reg : await z(`/meetings/${meetingId}/registrants?status=${status}&page_size=300`);
+        for (const x of r.registrants || []) list.push({ ...x, status });
       }
+      const n = (st) => list.filter((x) => x.status === st).length;
+      console.log(`Zoom registrations for the room: ${n('approved')} switched on now, ${n('denied')} switched off, ${n('pending')} waiting (never approved).`);
+      const hostEmail = String(host.email || '').toLowerCase();
       // Zoom's own list of who was in each of today's sittings of the room, beside what the bridge recorded.
       const today = new Date().toISOString().slice(0, 10);
       const aq = await (await fetch(`${docs}:runQuery`, { method: 'POST', headers: auth, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'attendance' }], where: { fieldFilter: { field: { fieldPath: 'day' }, op: 'EQUAL', value: { stringValue: today } } } } }) })).json().catch(() => []);
@@ -86,7 +89,7 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
         }
       }
       const links = await (await fetch(`${docs}/roomLinks?pageSize=50`, { headers: auth })).json().catch(() => ({}));
-      console.log(`Personal links handed out by the bridge: ${(links.documents || []).length}.`);
+      console.log(`Personal links kept by the bridge: ${(links.documents || []).length}, of which switched on now: ${(links.documents || []).filter((d) => d.fields?.active?.booleanValue === true).length}.`);
     } catch (e) { console.log(`? Could not read the room's registrations: ${String(e?.message || e).slice(0, 120)}`); }
     const seen = await (await fetch(`${docs}/bridge/seen`, { headers: auth })).json().catch(() => ({}));
     const kinds = Object.keys(seen.fields || {}).filter((k) => !k.endsWith('_result')).sort();

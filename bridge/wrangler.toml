@@ -7,7 +7,7 @@ compatibility_date = "2025-06-01"
 workers_dev = true
 
 [triggers]
-crons = ["*/10 * * * *"] # upkeep: renew the room's dates, correct the "open now" line
+crons = ["*/10 * * * *", "*/2 * * * *"] # every 10 minutes: upkeep (renew the room's dates, correct the "open now" line); every 2: switch off links whose minutes have passed
 
 [observability]
 enabled = true
@@ -19,4 +19,6 @@ SITE_ORIGINS = "https://gloriousanchor.com,https://www.gloriousanchor.com"
 BRIDGE_EMAIL = "prayer-room-bridge@gloriousanchor.com"
 ZOOM_HOST = "me"                # the Zoom login that hosts the room: "me" is the owner of the access key
 ROOM_TOPIC = "GAIN Prayer Room"
+LINK_MINUTES = "5"              # how long a member's link works after they press Join
+LINK_OFF = "on-join"            # the link goes off once its owner is in the room ("on-leave": when they leave)
 ROOM_AUTOCREATE = "true"        # "true" lets upkeep create the room in Zoom when there is none

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderMembersPage, renderPrivacyPage } from '../scripts/lib/members.js';
 import { createHmac } from 'node:crypto';
-import worker, { upkeep, forgetTokens } from '../bridge/worker.js';
+import worker, { upkeep, expireLinks, forgetTokens } from '../bridge/worker.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SHOTS = process.env.SHOTS || '';
@@ -55,6 +55,7 @@ const HOST_EMAIL = 'host@example.org';
 const z = { meetings: new Map(), calls: [], next: 81000000001, reg: 0 };
 const days = (n, from = Date.now()) => new Date(from + n * 864e5).toISOString();
 function zoomServer() {
+  const linkOf = (meeting, r) => `http://127.0.0.1:${server.address().port}/w/${meeting.id}?tk=${r.registrant_id}`;
   const server = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const body = raw ? JSON.parse(raw) : {};
@@ -74,7 +75,11 @@ function zoomServer() {
       const meeting = z.meetings.get(m[1]);
       if (!meeting) return send(404, { code: 3001, message: `Meeting does not exist: ${m[1]}.` });
       if (req.method === 'GET') return send(200, { id: meeting.id, status: meeting.status, occurrences: meeting.occurrences, settings: meeting.settings });
-      if (req.method === 'PATCH') { meeting.occurrences = Array.from({ length: body.recurrence.end_times }, (_, i) => ({ start_time: days(i, new Date(body.start_time).getTime()), status: 'available' })); return send(204); }
+      if (req.method === 'PATCH') {
+        if (body.settings) Object.assign(meeting.settings, body.settings);
+        if (body.recurrence) meeting.occurrences = Array.from({ length: body.recurrence.end_times }, (_, i) => ({ start_time: days(i, new Date(body.start_time).getTime()), status: 'available' }));
+        return send(204);
+      }
       if (req.method === 'DELETE') { z.meetings.delete(m[1]); return send(204); }
     }
     if ((m = url.pathname.match(/^\/v2\/meetings\/(\d+)\/registrants$/)) && req.method === 'POST') {
@@ -82,9 +87,24 @@ function zoomServer() {
       if (!meeting) return send(404, { code: 3001, message: 'Meeting does not exist.' });
       if (body.email === HOST_EMAIL) return send(400, { code: 3027, message: 'Host can not register' });
       if (!body.first_name) return send(400, { code: 300, message: 'first_name is required' });
-      if (!meeting.registrants.has(body.email)) meeting.registrants.set(body.email, { registrant_id: `reg-${++z.reg}`, first_name: body.first_name, last_name: body.last_name || '' });
+      // As the real Zoom does: with approval needed, a new registration waits and comes back without a link.
+      const waits = meeting.settings.approval_type === 1;
+      if (!meeting.registrants.has(body.email)) meeting.registrants.set(body.email, { registrant_id: `reg-${++z.reg}`, first_name: body.first_name, last_name: body.last_name || '', status: waits ? 'pending' : 'approved' });
       const r = meeting.registrants.get(body.email);
-      return send(201, { id: meeting.id, registrant_id: r.registrant_id, join_url: `http://127.0.0.1:${server.address().port}/w/${meeting.id}?tk=${r.registrant_id}` });
+      return send(201, { id: meeting.id, registrant_id: r.registrant_id, ...(r.status === 'approved' ? { join_url: linkOf(meeting, r) } : {}) });
+    }
+    if ((m = url.pathname.match(/^\/v2\/meetings\/(\d+)\/registrants$/)) && req.method === 'GET') {
+      const meeting = z.meetings.get(m[1]);
+      if (!meeting) return send(404, { code: 3001, message: 'Meeting does not exist.' });
+      const want = url.searchParams.get('status') || 'approved';
+      return send(200, { registrants: [...meeting.registrants].filter(([, r]) => r.status === want).map(([email, r]) => ({ id: r.registrant_id, email, first_name: r.first_name, last_name: r.last_name, status: r.status, ...(r.status === 'approved' ? { join_url: linkOf(meeting, r) } : {}) })) });
+    }
+    if ((m = url.pathname.match(/^\/v2\/meetings\/(\d+)\/registrants\/status$/)) && req.method === 'PUT') {
+      const meeting = z.meetings.get(m[1]);
+      if (!meeting) return send(404, { code: 3001, message: 'Meeting does not exist.' });
+      if (z.refuseStatus) return send(429, { code: 429, message: 'Too many requests.' });
+      for (const want of body.registrants || []) for (const r of meeting.registrants.values()) if (r.registrant_id === want.id) r.status = body.action === 'approve' ? 'approved' : 'denied';
+      return send(204);
     }
     if ((m = url.pathname.match(/^\/v2\/meetings\/(\d+)\/registrants\/([^/]+)$/)) && req.method === 'DELETE') {
       const meeting = z.meetings.get(m[1]);
@@ -292,12 +312,12 @@ try {
   assert.ok((await upkeep(env)).includes('created the room'));
   assert.equal(z.meetings.size, 1);
   const first = [...z.meetings.values()][0];
-  assert.equal(first.settings.approval_type, 0); assert.equal(first.settings.join_before_host, true); assert.equal(first.settings.waiting_room, false);
+  assert.equal(first.settings.approval_type, 1, 'nobody gets in until we approve them'); assert.equal(first.settings.join_before_host, true); assert.equal(first.settings.waiting_room, false);
   assert.equal(first.settings.registrants_confirmation_email, false); assert.equal(first.occurrences.length, 60);
   assert.deepEqual(await upkeep(env), ['nothing to do']);
   assert.deepEqual(await upkeep(env), ['nothing to do']);
   assert.equal(z.meetings.size, 1, 'upkeep never creates a second room');
-  ok('upkeep creates the room once (daily, 60 dates, personal links on, no emails) and then leaves it alone');
+  ok('upkeep creates the room once (daily, 60 dates, nobody in until approved, no emails) and then leaves it alone');
 
   console.log('Joining');
   assert.equal((await call('/join')).status, 401);
@@ -305,19 +325,46 @@ try {
   assert.equal((await call('/join', { who: { token: `x.${Buffer.from(JSON.stringify({ user_id: ama.uid })).toString('base64url')}.x` } })).status, 401, 'a made-up token naming a real member is refused');
   assert.equal((await call('/join', { who: noProfile })).json.error, 'no-profile');
   ok('joining needs a real sign-in and a profile');
+  const reg = (email) => first.registrants.get(email);
+  const link = async (m) => (await read(OWNER, `roomLinks/${m.uid}`)).data;
   const j1 = await call('/join', { who: ama, origin: 'https://site.example' });
-  assert.equal(j1.status, 200); assert.match(j1.json.url, /^http:\/\/127\.0\.0\.1:\d+\/w\/\d+\?tk=reg-1$/);
+  assert.equal(j1.status, 200); assert.match(j1.json.url, /^http:\/\/127\.0\.0\.1:\d+\/w\/\d+\?tk=reg-1$/); assert.equal(j1.json.minutes, 5);
   assert.equal(j1.headers.get('access-control-allow-origin'), 'https://site.example');
   assert.equal((await call('/join', { who: ama, origin: 'https://elsewhere.example' })).headers.get('access-control-allow-origin'), null);
-  assert.deepEqual(first.registrants.get('ama@example.org'), { registrant_id: 'reg-1', first_name: 'Ama Serwaa', last_name: 'Mensah' });
-  const before = z.calls.filter((c) => c.endsWith('/registrants')).length;
+  assert.deepEqual(reg('ama@example.org'), { registrant_id: 'reg-1', first_name: 'Ama Serwaa', last_name: 'Mensah', status: 'approved' });
+  const before = z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length;
   assert.equal((await call('/join', { who: ama })).json.url, j1.json.url);
-  assert.equal(z.calls.filter((c) => c.endsWith('/registrants')).length, before, 'the second ask is answered from our own record, not by asking Zoom again');
+  assert.equal(z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length, before, 'a member is registered with Zoom once only (Zoom allows three a day)');
   const j2 = await call('/join', { who: kofi });
-  assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(first.registrants.get('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: '' });
+  assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(reg('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: '', status: 'approved' });
   assert.deepEqual((await call('/join', { who: host })).json, { host: true });
   assert.equal((await read(ama, `roomLinks/${ama.uid}`)).status, 403, 'a member cannot read links from the database, only ask the bridge for their own');
-  ok('each member gets their own link, the same one every time; the room\'s host is told to start it from Zoom');
+  ok('each member gets their own link when they press Join; the room\'s host is told to start it from Zoom');
+
+  console.log('A link works only for its owner, for a few minutes');
+  assert.equal((await link(ama)).active, true);
+  assert.equal(await expireLinks(env), 0); assert.equal(reg('ama@example.org').status, 'approved');
+  ok('a link stays on while its few minutes are running');
+  assert.equal(await expireLinks(env, new Date(Date.now() + 6 * 60e3)), 2);
+  assert.equal(reg('ama@example.org').status, 'denied'); assert.equal(reg('kofi@example.org').status, 'denied');
+  assert.equal((await link(ama)).active, false);
+  ok('when the minutes pass, the link is switched off in Zoom: a saved or forwarded link opens nothing');
+  const again = await call('/join', { who: ama });
+  assert.equal(again.json.url, j1.json.url); assert.equal(reg('ama@example.org').status, 'approved'); assert.equal(reg('kofi@example.org').status, 'denied');
+  ok('pressing Join switches the member\'s own link back on, and nobody else\'s');
+  first.registrants.set('stranger@example.net', { registrant_id: 'reg-stranger', first_name: 'A', last_name: 'Stranger', status: 'pending' });
+  await upkeep(env);
+  assert.equal(reg('stranger@example.net').status, 'pending', 'someone who signs up on Zoom\'s own page is never approved');
+  first.registrants.get('stranger@example.net').status = 'approved'; reg('kofi@example.org').status = 'approved'; // as if approved by hand in Zoom, or a switch-off was lost
+  assert.ok((await upkeep(env)).some((d) => /switched off 2 link\(s\)/.test(d)));
+  assert.equal(reg('stranger@example.net').status, 'denied'); assert.equal(reg('kofi@example.org').status, 'denied'); assert.equal(reg('ama@example.org').status, 'approved');
+  first.settings.approval_type = 0;
+  assert.ok((await upkeep(env)).some((d) => /nobody gets in until approved/.test(d))); assert.equal(first.settings.approval_type, 1);
+  ok('upkeep switches off anyone approved who should not be, and keeps the room on "nobody in until approved"');
+  z.refuseStatus = true;
+  assert.equal((await call('/join', { who: kofi })).status, 502);
+  z.refuseStatus = false;
+  ok('if Zoom will not switch a link on, the member is told to try again and gets no link');
 
   console.log('What Zoom reports');
   const room = String(first.id);
@@ -333,7 +380,10 @@ try {
   const t0 = Date.now() - 3600e3;
   const at = (min) => new Date(t0 + min * 60e3).toISOString();
   await hook('meeting.started', { id: room, uuid: 'u1', start_time: at(0) });
+  assert.equal(reg('ama@example.org').status, 'approved', 'Ama pressed Join a moment ago, so her link is on');
   assert.equal((await hook('meeting.participant_joined', { id: room, uuid: 'u1', participant: { user_id: '101', user_name: 'Ama Serwaa Mensah', registrant_id: 'reg-1', join_time: at(0) } })).status, 200);
+  assert.equal(reg('ama@example.org').status, 'denied'); assert.equal((await link(ama)).active, false);
+  ok('once a member is in the room their link is switched off, so it cannot bring anyone else in');
   await hook('meeting.participant_joined', { id: room, uuid: 'u1', participant: { user_id: '102', user_name: 'A Visitor', join_time: at(1) } });
   await hook('meeting.participant_joined', { id: room, uuid: 'u1', participant: { user_id: '103', user_name: '+44 7700 900123', join_time: at(2) } });
   let state = (await read(kofi, 'room/state')).data;
