@@ -27,7 +27,7 @@ const scopes = (r) => (String(r.data?.message || '').match(/\[([^\]]+)\]/) || []
 const start = new Date(Date.now() + 864e5); start.setUTCHours(3, 0, 0, 0);
 const made = await call('POST', '/users/me/meetings', {
   topic: 'GAIN link test (delete me)', type: 8, start_time: `${start.toISOString().slice(0, 19)}Z`, duration: 30, timezone: 'UTC', recurrence: { type: 1, repeat_interval: 1, end_times: 3 },
-  settings: { approval_type: 0, registration_type: 1, registrants_confirmation_email: false, registrants_email_notification: false, email_notification: false, join_before_host: true, waiting_room: false },
+  settings: { approval_type: 1 /* nobody is let in until we approve them */, registration_type: 1, registrants_confirmation_email: false, registrants_email_notification: false, email_notification: false, join_before_host: true, waiting_room: false },
 });
 if (!made.ok) { say(`✗ Could not create the test meeting (${why(made)}).`); process.exit(1); }
 const id = made.data.id;
@@ -43,7 +43,9 @@ try {
   const first = await add();
   if (!first.ok) throw new Error(`could not register the test address (${why(first)})`);
   const rid = first.data.registrant_id; const url = first.data.join_url;
-  say(`✓ Registered: Zoom lists it as ${await where(rid)}.`);
+  say(`✓ Registered in a meeting that needs our approval: Zoom lists it as ${await where(rid)}; a link ${url ? 'came back with the registration' : 'did NOT come back with the registration'}.`);
+  const shown = await call('GET', `/meetings/${id}`);
+  say(`  the meeting's approval setting reads ${shown.data?.settings?.approval_type}; a public sign-up page ${shown.data?.registration_url ? 'exists' : 'is not listed'}.`);
 
   say('Switching a link off and on by changing the registration\'s status:');
   for (const action of ['deny', 'approve', 'cancel']) {
@@ -52,6 +54,9 @@ try {
     if (action === 'approve' && r.ok) {
       const again = await add();
       say(`  after approve, asking for the link again gives ${again.ok ? (again.data.join_url === url ? 'THE SAME link' : 'a different link') : `an error (${why(again)})`}.`);
+      const listed = await call('GET', `/meetings/${id}/registrants?status=approved&page_size=100`);
+      const row = (listed.data.registrants || []).find((x) => x.id === rid);
+      say(`  Zoom's list of approved registrations ${row?.join_url ? `gives the link${url ? (row.join_url === url ? ' (the same one)' : ' (a different one)') : ''}` : 'does not give the link'}.`);
     }
   }
   const back = await add();
