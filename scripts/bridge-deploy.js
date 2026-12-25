@@ -38,7 +38,10 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
 const secrets = { BRIDGE_PASSWORD: password };
 for (const k of [...zoom, 'ZOOM_WEBHOOK_SECRET']) if (env(k)) secrets[k] = env(k);
 if (!env('ZOOM_WEBHOOK_SECRET')) console.log('– ZOOM_WEBHOOK_SECRET is not set yet: the bridge can hand out links, but will not accept attendance messages from Zoom.');
-if (!env('CLOUDFLARE_API_TOKEN') || !env('CLOUDFLARE_ACCOUNT_ID')) { console.log('The Cloudflare secrets are not set yet, so the bridge is not deployed.'); await out('ready', 'false'); process.exit(0); }
+const cloud = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'];
+for (const k of cloud) console.log(`${env(k) ? '✓' : '✗'} ${k} is ${env(k) ? 'set' : 'not set'}.`);
+if (env('CLOUDFLARE_ACCOUNT_ID') && !/^[0-9a-f]{32}$/.test(env('CLOUDFLARE_ACCOUNT_ID'))) console.log('  CLOUDFLARE_ACCOUNT_ID does not look like an account id (32 letters a to f and digits): it may hold something else.');
+if (cloud.some((k) => !env(k))) { console.log('The Cloudflare secrets are not both set, so the bridge is not deployed.'); await out('ready', 'false'); process.exit(0); }
 await writeFile(new URL('../bridge/.secrets.json', import.meta.url), JSON.stringify(secrets));
 await out('ready', 'true');
 console.log('Ready to deploy.');
