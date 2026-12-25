@@ -45,6 +45,21 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
   else if (res.status === 404) console.log('✓ The access rules are published. No room has been created yet.');
   else if (res.status === 403) console.log('✗ The access rules are NOT published yet: Firebase refuses the bridge its own records.');
   else console.log(`? Firebase answered ${res.status} when the bridge asked for its records.`);
+
+  // What the room has recorded so far today: numbers only, never names (this log is public).
+  if (res.ok) {
+    const docs = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
+    const auth = { Authorization: `Bearer ${account.data.idToken}`, 'Content-Type': 'application/json' };
+    const state = await (await fetch(`${docs}/room/state`, { headers: auth })).json().catch(() => ({}));
+    const f = state.fields || {};
+    console.log(f.updatedAt ? `Room: ${f.open?.booleanValue ? 'open' : 'closed'}, ${f.count?.integerValue || 0} in the room; last message from Zoom or upkeep at ${f.updatedAt.timestampValue}.` : 'Room: nothing recorded yet (no message from Zoom so far).');
+    const day = new Date().toISOString().slice(0, 10);
+    const q = await (await fetch(`${docs}:runQuery`, { method: 'POST', headers: auth, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'attendance' }], where: { fieldFilter: { field: { fieldPath: 'day' }, op: 'EQUAL', value: { stringValue: day } } } } }) })).json().catch(() => []);
+    const rows = (Array.isArray(q) ? q : []).filter((r) => r.document).map((r) => r.document.fields);
+    const members = rows.filter((r) => r.guest?.booleanValue === false).length;
+    console.log(`Attendance today (UTC): ${rows.length} visit(s): ${members} by signed-in members, ${rows.length - members} by guests; ${rows.filter((r) => r.open?.booleanValue).length} still in the room.`);
+    for (const r of rows) console.log(`  - ${r.guest?.booleanValue === false ? 'member' : 'guest'}, in ${r.joinAt?.timestampValue?.slice(11, 16) || '?'}, ${r.open?.booleanValue ? 'still in the room' : `out ${r.leaveAt?.timestampValue?.slice(11, 16) || '?'} (${Math.round(Number(r.seconds?.integerValue || 0) / 60)} min)`}`);
+  }
 }
 
 const secrets = { BRIDGE_PASSWORD: password };
