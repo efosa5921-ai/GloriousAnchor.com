@@ -35,6 +35,9 @@ export function firebaseConfig(site) {
   return out;
 }
 
+/** True when the members' area is open, so pages may link to it. */
+export const membersOpen = (site) => Boolean(firebaseConfig(site)) && site?.membersOpen === true;
+
 /** JSON that is safe inside a <script> element. */
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
 

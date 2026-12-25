@@ -23,7 +23,7 @@ import { computeHealth } from './lib/health.js';
 import { compilePost, postToArticle, renderPostPage, renderIndexPage, renderFeed, seoWarnings, OWN_SOURCE } from './lib/posts.js';
 import { normaliseChurch, geocodeKey, nominatimUrl, parseNominatim } from './lib/churches.js';
 import { renderAboutPage, renderPrayPage } from './lib/about.js';
-import { renderMembersPage, renderPrivacyPage, firebaseConfig } from './lib/members.js';
+import { renderMembersPage, renderPrivacyPage, firebaseConfig, membersOpen } from './lib/members.js';
 import { validateWriters, renderWriterPage } from './lib/writers.js';
 import { subscribeHtml, followHtml, sitemapXml, homeJsonLd, churchJsonLd, sectionJsonLd, sectionLinksHtml, prerenderCards, metaTags, churchSlug, base as siteBase } from './lib/seo.js';
 import { readdir } from 'node:fs/promises';
@@ -322,7 +322,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
     .map((c) => ({ ...c, slug: brandByCategory[c.id] || c.slug || c.id, isBrand: Boolean(brandByCategory[c.id]) }));
   // Links to the members' area, on the home and section pages. The pages themselves are built as soon as the Firebase
   // project is named, so sign-in can be tried at /members/; the links appear when site.membersOpen is true.
-  const membersOn = Boolean(firebaseConfig(site)) && site.membersOpen === true;
+  const membersOn = membersOpen(site);
   const membersLinks = (page, prefix) => page
     .replace('<!--members-->', membersOn ? `<a class="masthead__about" href="${prefix}members/" title="Members' area" aria-label="Members' area"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Members</span></a>` : '')
     .replace('<!--memberslink-->', membersOn ? `<a href="${prefix}members/">Members</a> · <a href="${prefix}privacy/">Privacy</a> · ` : '');

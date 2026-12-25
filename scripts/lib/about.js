@@ -5,6 +5,7 @@
  */
 
 import { base, subscribeHtml } from './seo.js';
+import { membersOpen } from './members.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const bare = (url) => String(url || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
@@ -181,7 +182,7 @@ export function renderAboutPage(site, { mission = null, now = new Date(), writer
 <body class="article-page about-page">
   <header class="masthead"><div class="wrap masthead__row">
     <a class="brand" href="../" aria-label="${esc(site.name)} home"><svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><use href="../assets/anchor.svg#anchor"/></svg><span class="brand__text"><span class="brand__name">${esc(site.name)}</span><span class="brand__tag">About us</span></span></a>
-    <nav class="masthead__tools article-nav"><a href="../">← All headlines</a></nav>
+    <nav class="masthead__tools article-nav">${membersOpen(site) ? '<a href="../members/">Members</a><a href="../">← Headlines</a>' : '<a href="../">← All headlines</a>'}</nav>
   </div></header>
   <main class="wrap about">
     <section class="about__head">
@@ -248,7 +249,7 @@ ${writers.length ? `    <section class="about__section" id="writers">
   </main>
   <footer class="footer">
     <div class="wrap footer__row">
-      <div><p class="footer__verse">${esc(site.verse || '')}</p><p><strong>${esc(site.name)}</strong> · <a href="../">Back to the headlines</a></p></div>
+      <div><p class="footer__verse">${esc(site.verse || '')}</p><p><strong>${esc(site.name)}</strong> · <a href="../">Back to the headlines</a> · <a href="../pray/">Prayer times</a>${membersOpen(site) ? ' · <a href="../members/">Members</a>' : ''}</p></div>
     </div>
   </footer>
 </body>
@@ -307,7 +308,7 @@ export function renderPrayPage(site, { now = new Date() } = {}) {
 <body class="article-page about-page pray-page">
   <header class="masthead"><div class="wrap masthead__row">
     <a class="brand" href="../" aria-label="${esc(site.name)} home"><svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><use href="../assets/anchor.svg#anchor"/></svg><span class="brand__text"><span class="brand__name">${esc(site.name)}</span><span class="brand__tag">Pray with us</span></span></a>
-    <nav class="masthead__tools article-nav"><a href="../about/">About us</a></nav>
+    <nav class="masthead__tools article-nav">${membersOpen(site) ? '<a href="../members/">Members</a>' : ''}<a href="../about/">About us</a></nav>
   </div></header>
   <main class="wrap about">
     <section class="pray" id="your-time" aria-live="polite">
@@ -336,7 +337,7 @@ ${cfg ? `      <div class="pray__check">
   </main>
   <footer class="footer">
     <div class="wrap footer__row">
-      <div><p class="footer__verse">${esc(site.verse || '')}</p><p><strong>${esc(site.name)}</strong> · <a href="../">Headlines</a> · <a href="../about/">About us</a></p></div>
+      <div><p class="footer__verse">${esc(site.verse || '')}</p><p><strong>${esc(site.name)}</strong> · <a href="../">Headlines</a> · <a href="../about/">About us</a>${membersOpen(site) ? ' · <a href="../members/">Members</a>' : ''}</p></div>
     </div>
   </footer>
 ${cfg ? `  <script>window.PRAY=${JSON.stringify(cfg)};</script>
