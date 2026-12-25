@@ -188,6 +188,23 @@ only says which project the page talks to. What protects the data is `firestore.
   different people, then drives the real page in headless Chromium: email-link sign-in, profile, group links,
   administrator tools, account deletion. Google's sign-in window is not covered there; check it on the live site.
 
+### The Android app (Google Play)
+
+The Play Store app is a Trusted Web Activity: a thin Android package (`com.gloriousanchor.app`) that opens the site
+full screen in Chrome's engine, so the app is always the live site and needs a new upload only when its name, icon
+or shortcuts change. It is described in `android/twa-manifest.json`; `scripts/android-project.mjs` writes the Android
+project from that with `@bubblewrap/core` (the library behind Google's Bubblewrap), and the **Android app** workflow
+(`.github/workflows/android.yml`, started by hand) compiles it and signs an `.aab` for Google Play and an `.apk` for
+trying on a phone. Each run's number is the app's version code, so every build can be uploaded.
+
+- **The upload key** is made once on the owner's computer and lives only in the secrets `ANDROID_KEYSTORE` (the `.p12`
+  file in base64) and `ANDROID_KEYSTORE_PASSWORD`. Without them the workflow signs with a throwaway key, which only
+  proves the build works.
+- **`src/.well-known/assetlinks.json`** is the site vouching for the app. It must list the SHA-256 fingerprint of
+  Google's app signing key (Play Console, App signing) and of the upload key (printed by the workflow); until it
+  does, the app shows a browser address bar.
+- `android/store-listing.md` holds the draft text for the Play listing.
+
 ### The Prayer Room (Zoom) and attendance
 
 The Prayer Room is one Zoom meeting that members enter from the members' page. `bridge/worker.js` is a small Cloudflare
