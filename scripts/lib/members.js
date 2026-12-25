@@ -141,8 +141,10 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
       <form class="members__card" id="mProfile" hidden novalidate>
         <h2 id="mProfileTitle">Your profile</h2>
         <p class="members__small">Signed in as <strong id="mWho"></strong></p>
-        <label for="mName">Full name</label>
-        <input id="mName" name="name" type="text" autocomplete="name" maxlength="80" required>
+        <label for="mFirst">First name</label>
+        <input id="mFirst" name="firstName" type="text" autocomplete="given-name" maxlength="50" required>
+        <label for="mLast">Last name</label>
+        <input id="mLast" name="lastName" type="text" autocomplete="family-name" maxlength="29" required>
         <label for="mCountry">Country</label>
         <input id="mCountry" name="country" type="text" autocomplete="country-name" maxlength="60" required>
         <label for="mChurch">Church or ministry <span class="members__opt">(optional)</span></label>

@@ -252,8 +252,11 @@ async function browser() {
     ok('opening the link signs the visitor in and asks for their profile');
 
     await page.click('#mSave');
-    assert.match(await page.textContent('#mStatus'), /full name/i);
-    await page.fill('#mName', 'Grace Okafor');
+    assert.match(await page.textContent('#mStatus'), /first name/i);
+    await page.fill('#mFirst', 'Grace');
+    await page.click('#mSave');
+    assert.match(await page.textContent('#mStatus'), /last name/i, 'a first name alone is not enough');
+    await page.fill('#mLast', 'Okafor');
     await page.fill('#mCountry', 'United Kingdom');
     await page.fill('#mChurch', 'Living Word Assembly');
     await page.selectOption('#mRole', 'Pastor');
@@ -316,7 +319,7 @@ async function browser() {
     await p2.fill('#mConfirm', 'tunde@example.org');
     await p2.click('#mConfirmEmail button');
     await visible(p2, 'mProfile');
-    await p2.fill('#mName', 'Tunde Bello'); await p2.fill('#mCountry', 'Nigeria'); await p2.check('#mAgree');
+    await p2.fill('#mFirst', 'Tunde'); await p2.fill('#mLast', 'Bello'); await p2.fill('#mCountry', 'Nigeria'); await p2.check('#mAgree');
     await p2.check('input[name="teams"][value="pastors"]'); await p2.check('input[name="teams"][value="media"]');
     await p2.click('#mSave');
     await visible(p2, 'mHome');
@@ -363,7 +366,7 @@ async function browser() {
 
     await p2.click('#mEdit');
     await visible(p2, 'mProfile');
-    assert.equal(await p2.inputValue('#mName'), 'Tunde Bello');
+    assert.equal(await p2.inputValue('#mFirst'), 'Tunde'); assert.equal(await p2.inputValue('#mLast'), 'Bello');
     assert.equal(await p2.isVisible('#mAgreeRow'), false);
     await p2.fill('#mCountry', 'Ghana');
     await p2.click('#mSave');
@@ -429,7 +432,7 @@ async function simple() {
     await page.goto((await latestLink(email)).oobLink);
     await visible(page, 'mProfile');
     assert.ok(!/approv/i.test(await page.textContent('#mProfile')), 'the profile form does not mention approval');
-    await page.fill('#mName', name); await page.fill('#mCountry', 'Ghana');
+    await page.fill('#mFirst', name.slice(0, name.lastIndexOf(' '))); await page.fill('#mLast', name.slice(name.lastIndexOf(' ') + 1)); await page.fill('#mCountry', 'Ghana');
     for (const t of teams) await page.check(`input[name="teams"][value="${t}"]`);
     await page.check('#mAgree'); await page.click('#mSave');
     await visible(page, 'mHome');

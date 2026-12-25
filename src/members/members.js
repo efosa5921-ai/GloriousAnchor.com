@@ -128,7 +128,11 @@ function fillProfileForm(user) {
   const p = profile || {};
   $('mProfileTitle').textContent = profile ? 'Edit your profile' : 'Welcome. Tell us about yourself';
   $('mWho').textContent = user.email || '';
-  f.elements.name.value = p.name || user.displayName || '';
+  // Kept as one name ("first last"); shown as two boxes, split at the last space, because both are required.
+  const whole = String(p.name || user.displayName || '').trim().replace(/\s+/g, ' ');
+  const cut = whole.lastIndexOf(' ');
+  f.elements.firstName.value = cut > 0 ? whole.slice(0, cut) : whole;
+  f.elements.lastName.value = cut > 0 ? whole.slice(cut + 1) : '';
   f.elements.country.value = p.country || '';
   f.elements.church.value = p.church || '';
   f.elements.role.value = p.role || f.elements.role.options[0].value;
@@ -145,12 +149,15 @@ $('mProfile').addEventListener('submit', async (e) => {
   const user = auth.currentUser;
   if (!user) return;
   const f = e.target;
-  const name = clean(f.elements.name.value, 80);
+  const first = clean(f.elements.firstName.value, 50);
+  const last = clean(f.elements.lastName.value, 29);
+  const name = `${first} ${last}`.trim();
   const country = clean(f.elements.country.value, 60);
   const church = clean(f.elements.church.value, 120);
   const phone = clean(f.elements.phone.value, 24);
   const teams = [...f.querySelectorAll('input[name="teams"]:checked')].map((b) => b.value);
-  if (name.length < 2) { say('Please enter your full name.', true); f.elements.name.focus(); return; }
+  if (!/\p{L}/u.test(first)) { say('Please enter your first name.', true); f.elements.firstName.focus(); return; }
+  if (!/\p{L}/u.test(last)) { say('Please enter your last name.', true); f.elements.lastName.focus(); return; }
   if (country.length < 2) { say('Please enter your country.', true); f.elements.country.focus(); return; }
   if (phone && !/^\+?[0-9 ()-]{6,23}$/.test(phone)) { say('Please check the phone number: digits only, starting with + and your country code.', true); f.elements.phone.focus(); return; }
   if (!$('mAgree').checked) { say('Please tick the box to agree to the privacy notice.', true); $('mAgree').focus(); return; }

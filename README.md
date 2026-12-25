@@ -203,6 +203,8 @@ Worker (free plan) that sits between the page, Zoom and Firestore:
   check every 2 minutes). A link that was saved or passed on therefore opens nothing, and someone who registers
   themselves on Zoom's own page stays unapproved. Upkeep denies anyone approved who should not be. This needs the
   Zoom scopes `meeting:update:registrant_status:admin` and `meeting:delete:registrant:admin`.
+- **A first name and a last name are both required**: by the profile form (two boxes, saved together as `name`), and by
+  the bridge, which turns back a one-word name before Zoom is asked (Zoom refuses a registration without a last name).
 - **Zoom's limits shape this.** Zoom allows 3 registrations a day for one address (so a member is registered once,
   and the host is recognised from `/users/me` instead of being registered) and **10 status changes a day for one
   registration**, counted from midnight GMT. A visit costs two changes, so the bridge counts them per member

@@ -165,7 +165,7 @@ async function page() {
     await pg.goto(oobCodes.filter((c) => c.email === email).pop().oobLink);
     await Promise.race([pg.locator('#mProfile').waitFor({ state: 'visible', timeout: 15000 }), pg.locator('#mHome').waitFor({ state: 'visible', timeout: 15000 })]);
     if (await pg.locator('#mProfile').isVisible()) {
-      await pg.fill('#mName', name); await pg.fill('#mCountry', 'Kenya'); await pg.selectOption('#mRole', 'Member'); await pg.check('#mAgree'); await pg.click('#mSave');
+      await pg.fill('#mFirst', name.slice(0, name.lastIndexOf(' '))); await pg.fill('#mLast', name.slice(name.lastIndexOf(' ') + 1)); await pg.fill('#mCountry', 'Kenya'); await pg.selectOption('#mRole', 'Member'); await pg.check('#mAgree'); await pg.click('#mSave');
       await pg.locator('#mHome').waitFor({ state: 'visible', timeout: 15000 });
     }
     return pg;
@@ -298,7 +298,8 @@ const hook = async (event, object, { secret = env.ZOOM_WEBHOOK_SECRET, age = 0, 
 try {
   console.log('Access rules for the room\'s records');
   const ama = await verified('ama@example.org'); await profile(ama, 'Ama Serwaa Mensah');
-  const kofi = await verified('kofi@example.org'); await profile(kofi, 'Kofi');
+  const kofi = await verified('kofi@example.org'); await profile(kofi, 'Kofi Boateng');
+  const oneName = await verified('abena@example.org'); await profile(oneName, 'Abena');
   const boss = await verified('boss@example.org'); await profile(boss, 'Boss Admin');
   const host = await verified(HOST_EMAIL); await profile(host, 'Room Host');
   const noProfile = await verified('new@example.org');
@@ -345,7 +346,11 @@ try {
   assert.equal(reg('ama@example.org').changes, 1, 'pressing Join again while the link is on asks Zoom for nothing');
   assert.equal(z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length, before, 'a member is registered with Zoom once only (Zoom allows three a day)');
   const j2 = await call('/join', { who: kofi });
-  assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(reg('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: '.', status: 'approved', changes: 1 }, 'someone with one name is still registered: Zoom insists on a last name');
+  assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(reg('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: 'Boateng', status: 'approved', changes: 1 });
+  const asked = z.calls.length;
+  const short = await call('/join', { who: oneName });
+  assert.equal(short.status, 400); assert.equal(short.json.error, 'no-last-name'); assert.match(short.json.message, /first name and last name/);
+  assert.equal(z.calls.length, asked, 'a profile without a last name is turned back before Zoom is asked, so none of Zoom\'s three asks a day is spent');
   const asks = () => z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length;
   const beforeHost = asks();
   for (let i = 0; i < 5; i++) assert.deepEqual((await call('/join', { who: host })).json, { host: true });
