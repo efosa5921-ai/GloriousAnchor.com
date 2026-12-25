@@ -5,7 +5,7 @@ author: The Glorious Anchor team
 summary: One calm page for Christian news, teaching, video, podcasts and prophecy, a church finder near you, a daily digest and a Bible quiz. Here is how it works.
 image: https://gloriousanchor.com/assets/social.jpg
 keywords: Christian news aggregator, Christian news app, Christian teaching online, Christian podcasts, Bible quiz, find a church near me, Glorious Anchor, GAIN TV, GAIN Radio, Pentecostal news, charismatic Christian news, evangelistic ministries
-updated: 2026-10-25
+updated: 2026-12-25
 pinned: true
 ---
 
@@ -42,6 +42,10 @@ Use the search box to look across every headline, video and post at once. Type `
 ## GAIN TV and GAIN Radio
 
 Glorious Anchor is part of the Glorious Anchor International Network, GAIN for short. Who we are, every place to follow us, how to reach us and our mission document to download are on the [About us](/about/) page. When and how to join the GAIN prayer room, with the hours shown on your own clock, is at [gloriousanchor.com/pray](/pray/). The people who write for us each have a profile there too, with their ministry and their articles. Two of its channels live here as their own front doors: [GAIN TV](/tv/) opens straight onto the video section, and [GAIN Radio](/radio/) opens onto the podcasts. They have their own addresses too: gaintv.app and gainradio.app bring you straight here. Everything else on the site is one tap away from either.
+
+## The members' area
+
+Members of GAIN have their own page. Tap **Members** at the top of the site, or open the [members' area](/members/), and sign in with your Google account or with a link sent to your email; there is no password to remember. After a short profile you will find the link to our prayer room, the GAIN Main Sanctuary. Your details are seen only by you and our administrators, and the [privacy notice](/privacy/) says what we keep and how to delete it.
 
 ## Make it yours
 

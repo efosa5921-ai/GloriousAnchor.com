@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 25 December 2026
+
+- **New: a members' area for GAIN members.** Tap **Members** at the top of any page, or go to [gloriousanchor.com/members](/members/). Sign in with your Google account or with a link we send to your email, so there is no password to remember. Fill in a short profile and you will find the link to our prayer room, the GAIN Main Sanctuary, with the prayer times in your own time zone. More will be added here as we build towards prayer that never stops. What we keep about you, why, and how to delete it are set out in plain words in the [privacy notice](/privacy/).
+
 ## 18 December 2026
 
 - **Our posts on X now carry trending hashtags, when they fit.** Just before a post goes out, the site reads what is trending on X (worldwide, United States, United Kingdom and Nigeria) and adds up to two hashtags: trends about the faith, such as #Jesus or #HolySpirit, and trends that name the very subject of the post. A trend that has nothing to do with the post is never added.
