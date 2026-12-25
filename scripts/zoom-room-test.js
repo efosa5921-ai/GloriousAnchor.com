@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * A join test for the Prayer Room design, run by hand from the "Zoom room test" workflow:
- *   open    creates a test room that takes personal join links, and has Zoom email one to the site's public
- *           contact address (site.contactEmail in feeds.json);
+ *   open    creates a test room that takes personal join links, and has Zoom email one to the address in the
+ *           ZOOM_TEST_EMAIL secret (Zoom refuses the host's own address);
  *   report  says what Zoom recorded about who joined, in facts only;
  *   close   deletes the test room.
  * The room's number is kept between runs in .zoom-room-test.enc, encrypted with a key made from the Zoom secret,
@@ -38,9 +38,10 @@ const why = (r) => `${r.status}${r.data?.code ? ` code ${r.data.code}` : ''}: ${
 
 if (MODE === 'open') {
   if (await load()) { say('A test room already exists. Run "report" or "close".'); process.exit(0); }
-  const { site } = JSON.parse(await readFile('feeds.json', 'utf8'));
-  const email = String(site.contactEmail || '').trim();
-  if (!email) { say('✗ feeds.json has no site.contactEmail to send the link to.'); process.exit(1); }
+  // Zoom will not give the room's own host a personal link, so the test needs another address. It is read from a
+  // secret because this repository's logs are public.
+  const email = env('ZOOM_TEST_EMAIL');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say('✗ Add a repository secret named ZOOM_TEST_EMAIL holding the email address to send the test link to (not the Zoom host\'s own address).'); process.exit(1); }
   // Scheduled for noon UTC from tomorrow, so that joining today also tests joining outside the scheduled hour.
   const start = new Date(Date.now() + 864e5); start.setUTCHours(12, 0, 0, 0);
   const made = await call('POST', '/users/me/meetings', {
@@ -55,7 +56,7 @@ if (MODE === 'open') {
     say(`✗ Could not issue the personal link (${why(reg)}); the test room was deleted.`); process.exit(1);
   }
   await writeFile(STATE, seal({ id: made.data.id, registrant: reg.data.registrant_id, at: new Date().toISOString() }));
-  say('✓ Test room created; Zoom is emailing a personal join link to the site\'s contact address.');
+  say('✓ Test room created; Zoom is emailing a personal join link to the test address.');
   say(`  Settings Zoom kept: personal links ${made.data.settings?.approval_type === 0 ? 'on' : 'OFF'}; join before host ${made.data.settings?.join_before_host ? 'on' : 'OFF'}; waiting room ${made.data.settings?.waiting_room ? 'ON' : 'off'}; ${(made.data.occurrences || []).length} dates.`);
 } else {
   const state = await load();

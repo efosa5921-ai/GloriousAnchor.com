@@ -36,6 +36,7 @@ jobs:
           ZOOM_ACCOUNT_ID: ${{ secrets.ZOOM_ACCOUNT_ID }}
           ZOOM_CLIENT_ID: ${{ secrets.ZOOM_CLIENT_ID }}
           ZOOM_CLIENT_SECRET: ${{ secrets.ZOOM_CLIENT_SECRET }}
+          ZOOM_TEST_EMAIL: ${{ secrets.ZOOM_TEST_EMAIL }}
       - if: inputs.step != 'report'
         uses: actions/cache/save@v4
         with:
