@@ -203,6 +203,13 @@ Worker (free plan) that sits between the page, Zoom and Firestore:
   check every 2 minutes). A link that was saved or passed on therefore opens nothing, and someone who registers
   themselves on Zoom's own page stays unapproved. Upkeep denies anyone approved who should not be. This needs the
   Zoom scopes `meeting:update:registrant_status:admin` and `meeting:delete:registrant:admin`.
+- **Zoom's limits shape this.** Zoom allows 3 registrations a day for one address (so a member is registered once,
+  and the host is recognised from `/users/me` instead of being registered) and **10 status changes a day for one
+  registration**, counted from midnight GMT. A visit costs two changes, so the bridge counts them per member
+  (`changeDay`, `changes` in `roomLinks`): the first four visits of a day switch the link off each time; from the
+  fifth, the link is left on until midnight so the member is never shut out.
+- A device signed in to Zoom as the room's host always comes in as the host, whatever link was used. Such a visit is
+  recorded under the host's own member account (`hostUid` in `bridge/room`, learned when the host presses Join).
 - `POST /zoom/webhook`: Zoom reports who came in and left. Each stay becomes one `attendance/{id}` document (member's
   account id and name, or a guest's display name; time in, time out, seconds). `room/state` holds "open, N praying".
   Messages are accepted only with Zoom's signature (`ZOOM_WEBHOOK_SECRET`).

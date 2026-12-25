@@ -90,6 +90,8 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
       }
       const links = await (await fetch(`${docs}/roomLinks?pageSize=50`, { headers: auth })).json().catch(() => ({}));
       console.log(`Personal links kept by the bridge: ${(links.documents || []).length}, of which switched on now: ${(links.documents || []).filter((d) => d.fields?.active?.booleanValue === true).length}.`);
+      const utc = new Date().toISOString().slice(0, 10);
+      for (const d of links.documents || []) console.log(`  - a link: ${d.fields?.active?.booleanValue === true ? `on until ${String(d.fields?.activeUntil?.timestampValue || '?').slice(0, 16)}Z` : 'off'}; changes used today (of Zoom's 10): ${d.fields?.changeDay?.stringValue === utc ? d.fields?.changes?.integerValue || 0 : 0}`);
     } catch (e) { console.log(`? Could not read the room's registrations: ${String(e?.message || e).slice(0, 120)}`); }
     const seen = await (await fetch(`${docs}/bridge/seen`, { headers: auth })).json().catch(() => ({}));
     const kinds = Object.keys(seen.fields || {}).filter((k) => !/_result$|_error$|_error_at$/.test(k)).sort();

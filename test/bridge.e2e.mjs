@@ -52,7 +52,7 @@ async function list(who, collection, match) {
 
 // ---- a stand-in for Zoom ------------------------------------------------------------------------------------------
 const HOST_EMAIL = 'host@example.org';
-const z = { meetings: new Map(), calls: [], next: 81000000001, reg: 0 };
+const z = { meetings: new Map(), calls: [], next: 81000000001, reg: 0, limited: 0 };
 const days = (n, from = Date.now()) => new Date(from + n * 864e5).toISOString();
 function zoomServer() {
   const linkOf = (meeting, r) => `http://127.0.0.1:${server.address().port}/w/${meeting.id}?tk=${r.registrant_id}`;
@@ -104,8 +104,12 @@ function zoomServer() {
     if ((m = url.pathname.match(/^\/v2\/meetings\/(\d+)\/registrants\/status$/)) && req.method === 'PUT') {
       const meeting = z.meetings.get(m[1]);
       if (!meeting) return send(404, { code: 3001, message: 'Meeting does not exist.' });
-      if (z.refuseStatus) return send(429, { code: 429, message: 'Too many requests.' });
-      for (const want of body.registrants || []) for (const r of meeting.registrants.values()) if (r.registrant_id === want.id) r.status = body.action === 'approve' ? 'approved' : 'denied';
+      if (z.refuseStatus) return send(500, { code: 0, message: 'Something broke.' });
+      // As the real Zoom does: ten changes a day to one registration, then "too many requests" until midnight GMT.
+      for (const want of body.registrants || []) for (const r of meeting.registrants.values()) if (r.registrant_id === want.id) {
+        if ((r.changes || 0) >= 10) { z.limited++; return send(429, { code: 429, message: 'You have exceeded the daily rate limit of (10) for meeting Update registrant\'s status API requests for the registrant.' }); }
+        r.changes = (r.changes || 0) + 1; r.status = body.action === 'approve' ? 'approved' : 'denied';
+      }
       return send(204);
     }
     if ((m = url.pathname.match(/^\/v2\/meetings\/(\d+)\/registrants\/([^/]+)$/)) && req.method === 'DELETE') {
@@ -334,12 +338,13 @@ try {
   assert.equal(j1.status, 200); assert.match(j1.json.url, /^http:\/\/127\.0\.0\.1:\d+\/w\/\d+\?tk=reg-1$/); assert.equal(j1.json.minutes, 5);
   assert.equal(j1.headers.get('access-control-allow-origin'), 'https://site.example');
   assert.equal((await call('/join', { who: ama, origin: 'https://elsewhere.example' })).headers.get('access-control-allow-origin'), null);
-  assert.deepEqual(reg('ama@example.org'), { registrant_id: 'reg-1', first_name: 'Ama Serwaa', last_name: 'Mensah', status: 'approved' });
+  assert.deepEqual(reg('ama@example.org'), { registrant_id: 'reg-1', first_name: 'Ama Serwaa', last_name: 'Mensah', status: 'approved', changes: 1 });
   const before = z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length;
   assert.equal((await call('/join', { who: ama })).json.url, j1.json.url);
+  assert.equal(reg('ama@example.org').changes, 1, 'pressing Join again while the link is on asks Zoom for nothing');
   assert.equal(z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length, before, 'a member is registered with Zoom once only (Zoom allows three a day)');
   const j2 = await call('/join', { who: kofi });
-  assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(reg('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: '', status: 'approved' });
+  assert.match(j2.json.url, /tk=reg-2$/); assert.deepEqual(reg('kofi@example.org'), { registrant_id: 'reg-2', first_name: 'Kofi', last_name: '', status: 'approved', changes: 1 });
   const asks = () => z.calls.filter((c) => c === 'POST /v2/meetings/:id/registrants').length;
   const beforeHost = asks();
   for (let i = 0; i < 5; i++) assert.deepEqual((await call('/join', { who: host })).json, { host: true });
@@ -436,6 +441,37 @@ try {
   const hosted = (await list(OWNER, 'attendance', { uid: host.uid })).docs;
   assert.equal(hosted.length, 1); assert.equal(hosted[0].guest, false); assert.equal(hosted[0].name, 'Room Host'); assert.equal(hosted[0].seconds, 120);
   ok('a device signed in to Zoom as the room\'s host is recorded under the host\'s own member account, not as a guest');
+
+  console.log('Zoom allows ten changes a day to one link');
+  const efua = () => reg('efua@example.org');
+  const visit = async (n) => {
+    assert.equal((await call('/join', { who: noLink })).status, 200); assert.equal(efua().status, 'approved');
+    await hook('meeting.participant_joined', { id: room, uuid: 'ul', participant: { user_id: `40${n}`, user_name: 'Efua Owusu', registrant_id: efua().registrant_id, join_time: days(0) } });
+    const after = efua().status;
+    await hook('meeting.participant_left', { id: room, uuid: 'ul', participant: { user_id: `40${n}`, registrant_id: efua().registrant_id, leave_time: new Date(Date.now() + 60e3).toISOString() } });
+    return after;
+  };
+  await hook('meeting.started', { id: room, uuid: 'ul', start_time: days(0) });
+  for (let n = 1; n <= 4; n++) assert.equal(await visit(n), 'denied', `visit ${n}: the link goes off once she is in`);
+  assert.equal(efua().changes, 8);
+  assert.equal(await visit(5), 'approved', 'on the fifth visit the link is left on, so that Zoom\'s limit is never met');
+  for (let n = 6; n <= 9; n++) assert.equal(await visit(n), 'approved');
+  assert.equal(efua().changes, 9); assert.equal(z.limited, 0, 'Zoom never had to refuse');
+  const until = new Date((await link(noLink)).activeUntil);
+  assert.equal(until.getUTCHours(), 0); assert.ok(until > new Date() && until - Date.now() <= 24.2 * 3600e3, 'left on until midnight GMT');
+  assert.equal(await expireLinks(env), 0);
+  ok('four visits a day switch the link off each time; after that it stays on until midnight, and the member is never shut out');
+  for (const r of first.registrants.values()) r.changes = 0; // midnight GMT: Zoom starts counting again
+  assert.equal(await expireLinks(env, new Date(until.getTime() + 60e3)), 1); assert.equal(efua().status, 'denied');
+  ok('after midnight the link is switched off again and the count starts afresh');
+  efua().changes = 10; // as if the count had been used up some other way
+  const shut = await call('/join', { who: noLink });
+  assert.equal(shut.status, 429); assert.match(shut.json.message, /try again tomorrow/);
+  efua().status = 'approved';
+  assert.equal((await call('/join', { who: noLink })).status, 200, 'if the link happens to be on, it is still handed out');
+  assert.equal(new Date((await link(noLink)).activeUntil).getUTCHours(), 0);
+  await hook('meeting.ended', { id: room, uuid: 'ul', end_time: new Date(Date.now() + 120e3).toISOString() });
+  ok('if Zoom does refuse, the member is told plainly, and a link that is already on still works');
 
   console.log('Upkeep, later on');
   await hook('meeting.started', { id: room, uuid: 'u2', start_time: days(0) });

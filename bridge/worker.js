@@ -197,11 +197,36 @@ async function isHost(env, room, uid, profile) {
 const linkMinutes = (env) => Math.min(60, Math.max(1, Number(env.LINK_MINUTES) || 5));
 const setStatus = (env, meetingId, action, registrantId) => zoom(env, 'PUT', `/meetings/${meetingId}/registrants/status`, { action, registrants: [{ id: registrantId }] });
 
-/** Switch a member's link off in Zoom and in our record. */
-async function switchOff(env, meetingId, uid, registrantId) {
-  const r = await setStatus(env, meetingId, 'deny', registrantId);
-  if (!r.ok) throw new Problem(502, 'zoom', `Zoom would not switch a link off (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
-  await setDoc(env, `roomLinks/${uid}`, { active: false });
+/**
+ * Zoom allows TEN changes a day (counted from midnight GMT) to one registration's status, and answers "too many
+ * requests" after that. A visit costs two (on, then off), so the bridge keeps count for each member and never
+ * spends the last ones on switching a link off: once SPARE or fewer would be left, the link is left on until
+ * midnight instead. A member can then always get in; what gives way, for someone who comes and goes more than
+ * four times in a day, is that their link stays open for the rest of that day.
+ */
+const DAILY_CHANGES = 10;
+const SPARE = 2; // changes never spent on switching off: one to switch on again, one in hand
+const dayOf = (d) => d.toISOString().slice(0, 10);
+const usedToday = (link, now) => (link?.changeDay === dayOf(now) ? Number(link.changes || 0) : 0);
+const midnight = (now) => { const d = new Date(now); d.setUTCHours(24, 5, 0, 0); return d; }; // five past, so Zoom's own clock has surely turned
+
+/** Ask Zoom to switch a link on or off, and count it. Resolves to Zoom's answer; `limited` when Zoom says "no more today". */
+async function change(env, meetingId, uid, link, action, now, also = {}) {
+  const r = await setStatus(env, meetingId, action, link.registrantId);
+  const limited = r.status === 429;
+  link.changes = limited ? DAILY_CHANGES : usedToday(link, now) + 1; link.changeDay = dayOf(now);
+  await setDoc(env, `roomLinks/${uid}`, { changeDay: link.changeDay, changes: link.changes, ...(r.ok ? also : {}) });
+  return { ...r, limited };
+}
+
+/** Switch a member's link off, if today's count allows it; otherwise leave it on until midnight. True when it went off. */
+async function switchOff(env, meetingId, uid, link, now = new Date()) {
+  const keepOn = () => setDoc(env, `roomLinks/${uid}`, { active: true, activeUntil: midnight(now) }).then(() => false);
+  if (usedToday(link, now) >= DAILY_CHANGES - SPARE) return keepOn();
+  const r = await change(env, meetingId, uid, link, 'deny', now, { active: false });
+  if (r.ok) return true;
+  if (r.limited) return keepOn();
+  throw new Problem(502, 'zoom', `Zoom would not switch a link off (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
 }
 
 /**
@@ -210,7 +235,7 @@ async function switchOff(env, meetingId, uid, registrantId) {
  * saved does not open the door. Zoom allows only three registrations a day for one address, so a member is
  * registered once and the same registration is switched on and off after that.
  */
-async function join(env, request) {
+async function join(env, request, now = new Date()) {
   const { uid, profile } = await member(env, request);
   const room = await getRoom(env);
   if (!room?.meetingId) throw new Problem(503, 'no-room', 'The Prayer Room is not open yet. Please try again later.');
@@ -230,31 +255,38 @@ async function join(env, request) {
     await setDoc(env, `registrants/${link.registrantId}`, { uid, name, meetingId });
     await setDoc(env, `roomLinks/${uid}`, link); // kept at once, so the same member is never registered twice
   }
-  const on = await setStatus(env, meetingId, 'approve', link.registrantId);
-  if (!on.ok) throw new Problem(502, 'zoom', `Zoom would not switch the link on (${on.status}${on.data?.code ? ` code ${on.data.code}` : ''})`);
-  let url = link.joinUrl;
-  if (!url) { // Zoom gives the link only once the registration is approved
-    const list = await zoom(env, 'GET', `/meetings/${meetingId}/registrants?status=approved&page_size=300`);
-    url = (list.data.registrants || []).find((x) => x.id === link.registrantId)?.join_url || '';
-    if (!url) throw new Problem(502, 'zoom', `Zoom did not give the link (${list.status})`);
-  }
   const minutes = linkMinutes(env);
-  await setDoc(env, `roomLinks/${uid}`, { joinUrl: url, active: true, activeUntil: new Date(Date.now() + minutes * 60e3) });
+  // Already on (they pressed Join a moment ago, or it is staying on until midnight): nothing to ask Zoom.
+  if (link.active && link.joinUrl && link.activeUntil && new Date(link.activeUntil) > now) return { url: link.joinUrl, minutes };
+
+  const listed = async () => (await zoom(env, 'GET', `/meetings/${meetingId}/registrants?status=approved&page_size=300`)).data.registrants?.find((x) => x.id === link.registrantId);
+  const on = await change(env, meetingId, uid, link, 'approve', now);
+  let url = link.joinUrl;
+  if (on.limited) { // Zoom will take no more changes today: the link works only if it happens to be on already
+    const row = await listed();
+    if (!row) throw new Problem(429, 'zoom-limit', 'Zoom has reached its daily limit for your joining link. Please try again tomorrow.');
+    url = url || row.join_url || '';
+  } else if (!on.ok) throw new Problem(502, 'zoom', `Zoom would not switch the link on (${on.status}${on.data?.code ? ` code ${on.data.code}` : ''})`);
+  if (!url) url = (await listed())?.join_url || ''; // Zoom gives the link only once the registration is approved
+  if (!url) throw new Problem(502, 'zoom', 'Zoom did not give the link');
+  // On for a few minutes if it can be switched off afterwards; otherwise on until midnight, when the count starts again.
+  const few = usedToday(link, now) < DAILY_CHANGES - SPARE;
+  await setDoc(env, `roomLinks/${uid}`, { joinUrl: url, active: true, activeUntil: few ? new Date(now.getTime() + minutes * 60e3) : midnight(now) });
   return { url, minutes };
 }
 
-/** Switch off every link whose minutes have passed. Run often; it reads only the links that are on. */
+/** Switch off every link whose time has passed. Run often; it reads only the links that are on. */
 export async function expireLinks(env, now = new Date()) {
   const room = await getRoom(env);
   if (!room?.meetingId) return 0;
-  let off = 0;
+  let off = 0; let asked = 0;
   for (const link of await find(env, 'roomLinks', { active: true })) {
-    if (off >= 12) break; // the rest wait two minutes: each run stays well inside Cloudflare's free limit on outside requests
+    if (asked >= 12) break; // the rest wait two minutes: each run stays well inside Cloudflare's free limit on outside requests
     if (link.activeUntil && new Date(link.activeUntil) > now) continue;
     if (String(link.meetingId) !== String(room.meetingId) || !link.registrantId) { await setDoc(env, `roomLinks/${link.id}`, { active: false }); continue; }
     if (env.LINK_OFF === 'on-leave' && (await count(env, 'attendance', { uid: link.id, open: true })) > 0) continue; // still in the room
-    await switchOff(env, room.meetingId, link.id, link.registrantId);
-    off++;
+    asked++;
+    if (await switchOff(env, room.meetingId, link.id, link, now).catch((e) => { console.error(`switching a link off failed: ${e?.message || e}`); return false; })) off++;
   }
   return off;
 }
@@ -346,13 +378,16 @@ async function record(env, body, o, room) {
         meetingId, meetingUuid: String(o.uuid || ''), joinAt, day: joinAt.toISOString().slice(0, 10), open: !left,
         ...(left ? { seconds: Math.max(0, Math.round((left - joinAt) / 1000)) } : {}),
       });
-      if (known && p.registrant_id && env.LINK_OFF !== 'on-leave') await switchOff(env, meetingId, known.uid, p.registrant_id).catch(() => {}); // they are in: the link has done its work (upkeep retries if this fails)
+      if (known && p.registrant_id && env.LINK_OFF !== 'on-leave') { // they are in: the link has done its work (the two-minute check retries if this fails)
+        const link = await getDoc(env, `roomLinks/${known.uid}`).catch(() => null);
+        if (link?.active && link.registrantId === p.registrant_id) await switchOff(env, meetingId, known.uid, link).catch(() => {});
+      }
     } else {
       const leaveAt = when(p.leave_time || p.date_time);
       await setDoc(env, `attendance/${id}`, { meetingId, open: false, leaveAt, ...(before?.joinAt ? { seconds: Math.max(0, Math.round((leaveAt - when(before.joinAt)) / 1000)) } : {}) });
       if (env.LINK_OFF === 'on-leave' && before?.uid) {
         const link = await getDoc(env, `roomLinks/${before.uid}`);
-        if (link?.registrantId && !(link.activeUntil && new Date(link.activeUntil) > new Date())) await switchOff(env, meetingId, before.uid, link.registrantId).catch(() => {});
+        if (link?.active && link.registrantId && !(link.activeUntil && new Date(link.activeUntil) > new Date())) await switchOff(env, meetingId, before.uid, link).catch(() => {});
       }
     }
     await restate(env, room);
@@ -404,8 +439,13 @@ export async function upkeep(env, now = new Date()) {
     const link = known?.uid ? await getDoc(env, `roomLinks/${known.uid}`) : null;
     if (link?.active && link.activeUntil && new Date(link.activeUntil) > now) continue;
     if (link && env.LINK_OFF === 'on-leave' && (await count(env, 'attendance', { uid: known.uid, open: true })) > 0) continue;
-    const d = await setStatus(env, room.meetingId, 'deny', r.id);
-    if (d.ok) { off++; if (link) await setDoc(env, `roomLinks/${known.uid}`, { active: false }); }
+    if (link?.registrantId === r.id) { if (await switchOff(env, room.meetingId, known.uid, link, now).catch(() => false)) off++; continue; } // a member's link: counted, and left on if today's changes are nearly spent
+    if ((await setStatus(env, room.meetingId, 'deny', r.id)).ok) off++; // nobody we know
+  }
+  // The other way round: a link we believe is on that Zoom does not list as approved is not on.
+  if (approved.ok && (approved.data.registrants || []).length < 300) {
+    const on = new Set((approved.data.registrants || []).map((r) => r.id));
+    for (const link of (await find(env, 'roomLinks', { active: true })).slice(0, 8)) if (String(link.meetingId) === String(room.meetingId) && !on.has(link.registrantId)) await setDoc(env, `roomLinks/${link.id}`, { active: false });
   }
   if (off) did.push(`switched off ${off} link(s) that should not have been on`);
   const ahead = (m.data.occurrences || []).filter((x) => x.status !== 'deleted' && new Date(x.start_time) > now).length;
