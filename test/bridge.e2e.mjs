@@ -33,7 +33,7 @@ async function verified(email) {
   const { json } = await post(`${IDT}/accounts:signInWithEmailLink?key=fake`, { email, oobCode });
   return { uid: json.localId, token: json.idToken, email };
 }
-const val = (v) => (typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isInteger(v) ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(val) } } : { nullValue: null });
+const val = (v) => (v instanceof Date ? { timestampValue: v.toISOString() } : typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isInteger(v) ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(val) } } : { nullValue: null });
 const fields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, val(v)]));
 const as = (who) => (who?.token ? { Authorization: `Bearer ${who.token}` } : who || {});
 async function profile(who, name) {
@@ -385,6 +385,24 @@ try {
   first.settings.approval_type = 0;
   assert.ok((await upkeep(env)).some((d) => /nobody gets in until approved/.test(d))); assert.equal(first.settings.approval_type, 1);
   ok('upkeep switches off anyone approved who should not be, and keeps the room on "nobody in until approved"');
+  // A busy day: ten members whose links are properly on come first in Zoom's list, and a stranger comes last.
+  const busy = Array.from({ length: 10 }, (_, i) => `reg-busy-${i}`);
+  const soon = new Date(Date.now() + 5 * 60e3);
+  for (const id of busy) {
+    first.registrants.set(`${id}@example.org`, { registrant_id: id, first_name: 'Busy', last_name: 'Member', status: 'approved' });
+    assert.equal(await put(OWNER, `roomLinks/${id}`, { meetingId: String(first.id), registrantId: id, joinUrl: 'https://zoom.example/x', active: true, activeUntil: soon }), 200);
+    assert.equal(await put(OWNER, `registrants/${id}`, { uid: id, name: 'Busy Member', meetingId: String(first.id) }), 200);
+  }
+  first.registrants.delete('stranger@example.net');
+  first.registrants.set('stranger@example.net', { registrant_id: 'reg-stranger', first_name: 'A', last_name: 'Stranger', status: 'approved' });
+  assert.ok((await upkeep(env)).some((d) => /switched off 1 link\(s\)/.test(d)));
+  assert.equal(reg('stranger@example.net').status, 'denied');
+  for (const id of busy) {
+    assert.equal(reg(`${id}@example.org`).status, 'approved');
+    first.registrants.delete(`${id}@example.org`);
+    for (const path of [`roomLinks/${id}`, `registrants/${id}`]) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: OWNER });
+  }
+  ok('on a busy day, with many links properly on, somebody who should not be there is still found');
   z.refuseStatus = true;
   assert.equal((await call('/join', { who: kofi })).status, 502);
   z.refuseStatus = false;

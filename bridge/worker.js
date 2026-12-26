@@ -437,7 +437,10 @@ export async function upkeep(env, now = new Date()) {
   const approved = await zoom(env, 'GET', `/meetings/${room.meetingId}/registrants?status=approved&page_size=300`);
   if (!approved.ok) did.push(`Zoom would NOT list the room's registrations (${approved.status}${approved.data?.code ? ` code ${approved.data.code}` : ''})`);
   let off = 0;
-  for (const r of (approved.data?.registrants || []).slice(0, 8)) { // a few each run, for the same limit
+  // Set aside everyone whose minutes are running before taking a few: on a busy day they could fill the first
+  // places on Zoom's list, and somebody further down who should not be there would never be looked at.
+  const running = new Set((await find(env, 'roomLinks', { active: true })).filter((l) => l.activeUntil && new Date(l.activeUntil) > now).map((l) => l.registrantId));
+  for (const r of (approved.data?.registrants || []).filter((x) => !running.has(x.id)).slice(0, 8)) { // a few each run, for the same limit
     const known = await getDoc(env, `registrants/${r.id}`);
     const link = known?.uid ? await getDoc(env, `roomLinks/${known.uid}`) : null;
     if (link?.active && link.activeUntil && new Date(link.activeUntil) > now) continue;
