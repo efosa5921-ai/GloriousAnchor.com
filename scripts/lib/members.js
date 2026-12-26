@@ -111,10 +111,10 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
       <p class="members__status" id="mStatus" role="status" aria-live="polite">Loading…</p>
       <noscript><p class="members__status">The members' area needs JavaScript switched on in your browser.</p></noscript>
 
-      <div class="members__card" id="mSignedOut" hidden>
+      <div class="members__card members__signin" id="mSignedOut" hidden>
         <h2>Sign in</h2>
         <p>For members of ${esc(network)}. New here? Signing in for the first time creates your account.</p>
-        <button class="btn members__google" id="mGoogle" type="button">Continue with Google</button>
+        <button class="btn members__google" id="mGoogle" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59A14.5 14.5 0 0 1 9.77 24c0-1.6.28-3.14.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Continue with Google</span></button>
         <p class="members__or">or</p>
         <form id="mEmailForm" novalidate>
           <label for="mEmail">Your email address</label>
@@ -165,13 +165,15 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
       </form>
 
       <div id="mHome" hidden>
-        <div class="members__card">
-          <h2 id="mWelcome">Welcome</h2>
-          <dl class="members__facts" id="mFacts"></dl>
-          <div class="members__actions">
-            <button class="btn btn--ghost" type="button" id="mEdit">Edit my profile</button>
-            <button class="btn btn--ghost" type="button" id="mSignOut">Sign out</button>
+        <div class="members__hero">
+          <svg class="members__watermark" viewBox="0 0 32 32" aria-hidden="true"><use href="../assets/anchor.svg#anchor"/></svg>
+          <span class="members__avatar" id="mInitials" aria-hidden="true"></span>
+          <div class="members__hello">
+            <p class="members__herokicker">${esc(short)} members' area</p>
+            <h2 id="mWelcome">Welcome</h2>
+            <p class="members__heroline" id="mHeroLine"></p>
           </div>
+          <a class="btn members__herobtn" href="../pray/">Prayer times in your time zone</a>
         </div>
 ${room ? `        <div class="members__card members__room" id="mRoom"${preview ? ' hidden' : ''}>
           <h2>The Prayer Room</h2>${preview ? `
@@ -187,7 +189,14 @@ ${room ? `        <div class="members__card members__room" id="mRoom"${preview ?
           <ul class="members__groups" id="mGroups"></ul>
           <p class="members__small" id="mNoGroups" hidden>The group links will appear here soon.</p>
           <ul class="members__waiting" id="mWaiting"></ul>
-          <p><a class="btn" href="../pray/">Prayer times in your time zone</a></p>
+        </div>
+        <div class="members__card">
+          <h2>Your details</h2>
+          <dl class="members__facts" id="mFacts"></dl>
+          <div class="members__actions">
+            <button class="btn btn--ghost" type="button" id="mEdit">Edit my profile</button>
+            <button class="btn members__quiet" type="button" id="mSignOut">Sign out</button>
+          </div>
         </div>
         <div class="members__card" id="mAdmin" hidden>
           <h2>For administrators</h2>

@@ -37,6 +37,7 @@ let after = null; // what to tell the visitor once they are signed out: { text, 
 
 function show(id, message = '') {
   for (const p of PANELS) $(p).hidden = p !== id;
+  $('members').classList.toggle('is-home', id === 'mHome'); // the welcome banner takes the place of the page heading
   say(message);
   // A panel that has just appeared starts at its heading, not wherever the last one was scrolled to.
   if (id) window.scrollTo(0, 0);
@@ -197,7 +198,7 @@ function renderFacts() {
   const facts = $('mFacts');
   facts.replaceChildren();
   const rows = [
-    ['Name', profile.name], ['Email', profile.email], ['Country', profile.country], ['Church or ministry', profile.church],
+    ['Name', profile.name], ['Email', profile.email], ['Country', profile.country], ['Church', profile.church],
     ['I am a', profile.role], ['Teams', (profile.teams || []).map((t) => TEAM_LABELS[t] || t).join(', ')], ['Phone', profile.phone],
   ];
   for (const [k, v] of rows) if (v) facts.append(el('dt', k), el('dd', v));
@@ -354,6 +355,9 @@ async function loadPeople() {
 
 async function showHome(user) {
   $('mWelcome').textContent = `Welcome, ${profile.name.split(' ')[0]}`;
+  const words = profile.name.trim().split(/\s+/);
+  $('mInitials').textContent = [words[0], words.length > 1 ? words[words.length - 1] : ''].map((w) => [...w][0] || '').join('').toUpperCase();
+  $('mHeroLine').textContent = [profile.role === 'Other' ? '' : profile.role, profile.church].filter(Boolean).join(' · ');
   renderFacts();
   show('mHome');
   try {

@@ -6,6 +6,7 @@ summary: A running list of what has been added to the site, newest first.
 
 ## 26 December 2026
 
+- **A nicer members' area.** The [members' area](/members/) now opens with a warm welcome banner, puts our group links and prayer times first, and is easier to read and tap on a phone.
 - **A clearer privacy notice.** The [privacy notice](/privacy/) now explains what happens when you use the [church finder](/church-finder/) or sign up for our emails and WhatsApp updates. Nothing about how the site works has changed.
 
 ## 25 December 2026
