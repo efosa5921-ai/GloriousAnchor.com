@@ -204,6 +204,8 @@ trying on a phone. Each run's number is the app's version code, so every build c
   Google's app signing key (Play Console, App signing) and of the upload key (printed by the workflow); until it
   does, the app shows a browser address bar.
 - `android/store-listing.md` holds the draft text for the Play listing.
+- A build signed with the upload key is also put on the `android-release` branch, so it can be fetched without
+  signing in. `android/PLAY-CONSOLE.md` lists what is left to do in the Play Console.
 
 ### The Prayer Room (Zoom) and attendance
 

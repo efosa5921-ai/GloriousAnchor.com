@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # only to put the signed package on the android-release branch
 
 concurrency:
   group: android-app
@@ -75,3 +75,15 @@ jobs:
           name: glorious-anchor-android
           path: out/
           retention-days: 30
+      - name: Put the signed package on the android-release branch
+        # So it can be fetched without signing in to GitHub (the package holds no key; it is what Google Play
+        # hands to every phone). Never done for a package signed with the throwaway key.
+        run: |
+          set -euo pipefail
+          ls out/*-upload.aab >/dev/null 2>&1 || { echo "Not signed with the upload key: nothing published."; exit 0; }
+          cd out
+          git init -q -b android-release
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Signed Android package from run ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-release
+          echo "✓ $(ls *.aab) and $(ls *.apk) are on the android-release branch."
