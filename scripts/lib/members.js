@@ -241,14 +241,15 @@ ${footer(site)}
 }
 
 /** The privacy notice. Built with the members' area, because that is when the site first holds personal details. */
-export function renderPrivacyPage(site, { updated = '25 December 2026' } = {}) {
+export function renderPrivacyPage(site, { updated = '26 December 2026' } = {}) {
   if (!firebaseConfig(site)) return null;
   const network = site.network || site.name;
   const short = (network.match(/\(([^)]+)\)/) || [])[1] || site.name;
   const title = `Privacy notice — ${site.name}`;
   const description = `What ${site.name} and ${short} keep about visitors and members, why, who can see it, and how to have it deleted.`;
   const mail = site.contactEmail ? `<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>` : 'the address on our About page';
-  const counts = site.goatcounter ? '<p>We count page visits without cookies and without identifying anyone, so we know which pages are read. Nothing else is recorded about visitors who do not sign in.</p>' : '<p>Nothing is recorded about visitors who do not sign in.</p>';
+  const counts = site.goatcounter ? '<p>We count page visits without cookies and without identifying anyone, so we know which pages are read. We record nothing else about visitors who do not sign in, unless they choose to use one of the features below.</p>' : '<p>We record nothing about visitors who do not sign in, unless they choose to use one of the features below.</p>';
+  const newsletter = /^https?:\/\/buttondown\.(?:com|email)\//i.test(String(site.newsletter || ''));
   return `${head(site, { title, description, path: 'privacy' })}
 <body class="article-page about-page privacy-page">
 ${masthead(site, '<a href="../members/">Members</a>')}
@@ -263,13 +264,20 @@ ${masthead(site, '<a href="../members/">Members</a>')}
       ${counts}
       <p>Choices you make on the site, such as saved stories, your own feed and light or dark mode, are kept on your own device and are not sent to us.</p>
 
-      <h2>If you sign in as a member</h2>
+      <h2 id="church-finder">If you use the church finder</h2>
+      <p>The <a href="../church-finder/">church finder</a> needs to know where to look. If you press <strong>Use my location</strong> and your device allows it, your position is sent over a secure connection to the map services that find churches near you. If you type a town or address instead, that is what is sent.</p>
+      <p>Those services are <a href="https://www.geoapify.com/privacy-policy/" rel="noopener">Geoapify</a>, <a href="https://osmfoundation.org/wiki/Privacy_Policy" rel="noopener">OpenStreetMap</a> and, when those are busy, other public servers of OpenStreetMap data, including Photon by Komoot. We do not send them your name or your account. Your position is not sent to us and we keep no record of it; recent results are remembered only on your own device. You never have to share your location: typing a place works just as well.</p>
+
+${newsletter ? `      <h2 id="updates">If you sign up for our emails or WhatsApp updates</h2>
+      <p>We keep the email address you give and, if you ask for updates on WhatsApp, your WhatsApp number and your name if you give it. They are kept for us by <a href="https://buttondown.com/legal/privacy" rel="noopener">Buttondown</a>, the service that sends our emails. We use them only to send you our own updates. Every email has a link to unsubscribe, and you can ask us to remove your details by writing to ${mail}.</p>
+
+` : ''}      <h2>If you sign in as a member</h2>
       <p>When you sign in to the members' area we keep:</p>
       <ul>
         <li>your email address, and your name and picture if you sign in with Google, so that we know the account is yours;</li>
         <li>what you enter in your profile: your name, country, church or ministry, your role, the teams you belong to, and a phone number if you choose to give one;</li>
 ${site.membersApproval !== false ? `        <li>if you ask to join a team whose links only approved people see, whether an administrator approved it;</li>
-` : ''}        <li>the dates your account was created and last changed.</li>
+` : ''}        <li>an account number that our sign-in service gives you, and the dates your account was created and last changed.</li>
       </ul>
       <p>We use these to know who our members are, to show you the members' pages, and to contact you about ${esc(short)} prayer and ministry. We do not sell them, we do not use them for advertising, and we do not pass them to anyone outside ${esc(short)}.</p>
 

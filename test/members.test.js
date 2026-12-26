@@ -43,6 +43,9 @@ test('a config value cannot break out of the script element', () => {
 test('the privacy notice says what is kept, who sees it and how to delete it', () => {
   const html = renderPrivacyPage(site);
   assert.match(html, /<h1>Privacy notice<\/h1>/);
+  assert.match(html, /your position is sent over a secure connection to the map services/);
+  assert.ok(!html.includes('id="updates"'), 'no newsletter is set for this site');
+  assert.match(renderPrivacyPage({ ...site, newsletter: 'https://buttondown.com/x' }), /your WhatsApp number/);
   assert.match(html, /Google Firebase/);
   assert.match(html, /deletes your account and your profile/);
   assert.match(html, /mailto:info@example\.org/);
