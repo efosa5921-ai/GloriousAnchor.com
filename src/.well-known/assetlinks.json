@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "com.gloriousanchor.app",
       "sha256_cert_fingerprints": [
-        "BD:13:A6:76:BC:CD:A8:F5:03:C9:07:0F:59:38:07:06:8B:C2:68:4B:EC:3E:03:8D:46:70:ED:4E:B0:9D:43:89"
+        "BD:13:A6:76:BC:CD:A8:F5:03:C9:07:0F:59:38:07:06:8B:C2:68:4B:EC:3E:03:8D:46:70:ED:4E:B0:9D:43:89",
+        "31:0B:2E:CA:51:A2:C4:80:E3:15:D5:66:AA:77:7A:DD:F0:91:05:88:B9:DE:08:21:9D:6F:72:27:E0:6F:FD:B3"
       ]
     }
   }
