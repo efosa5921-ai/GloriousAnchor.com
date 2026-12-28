@@ -7,7 +7,7 @@ compatibility_date = "2025-06-01"
 workers_dev = true
 
 [triggers]
-crons = ["*/10 * * * *", "*/2 * * * *"] # every 10 minutes: upkeep (renew the room's dates, correct the "open now" line); every 2: switch off links whose minutes have passed
+crons = ["*/10 * * * *", "*/2 * * * *", "1-59/2 * * * *"] # every 10 minutes: upkeep (renew the room's dates, correct the "open now" line); every 2: switch off links whose minutes have passed; in between: the altar's reminders
 
 [observability]
 enabled = true

@@ -1,0 +1,124 @@
+/**
+ * The page markup of the prayer altar in the members' area: tabs, the timetable of watches, prayer requests and the
+ * daily guide. Filled in by src/members/altar.js from what the bridge (bridge/altar.js) answers.
+ */
+
+export const altarTabs = () => `        <nav class="altar__tabs" id="mTabs" aria-label="Members' area" hidden>
+          <button type="button" data-tab="home">Home</button>
+          <button type="button" data-tab="altar">Prayer altar</button>
+          <button type="button" data-tab="requests">Requests</button>
+          <button type="button" data-tab="guide">Today</button>
+        </nav>
+`;
+
+/** At the top of the first tab: notices, the member's next watch and, for administrators, a form for a new notice. */
+export const altarHome = () => `          <div id="hNotices"></div>
+          <div class="members__card" id="hNext" hidden></div>
+`;
+
+export const altarNoticeForm = () => `          <form class="members__card" id="hNoticeForm" hidden novalidate>
+            <h2>Put up a notice</h2>
+            <p class="members__small">Only administrators see this form. The notice appears at the top of every member's page.</p>
+            <label for="nTitle">Heading</label>
+            <input id="nTitle" name="title" type="text" maxlength="80" required>
+            <label for="nText">What you want to say</label>
+            <textarea id="nText" name="text" rows="4" maxlength="600" required></textarea>
+            <label for="nDays">Days to keep it up</label>
+            <input id="nDays" name="days" type="number" min="1" max="60" value="7" required>
+            <label class="members__check"><input type="checkbox" name="push"> <span>Also send it to phones that have reminders on</span></label>
+            <button class="btn" type="submit">Put it up</button>
+          </form>
+`;
+
+export const altarSections = () => `        <div id="tAltar" hidden>
+          <div class="members__card">
+            <h2>The prayer altar</h2>
+            <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week.</p>
+            <div id="aGate" hidden></div>
+            <h3>My watches</h3>
+            <div id="aMine"></div>
+            <div id="aRemind" class="altar__remind"></div>
+          </div>
+          <div class="members__card" id="aLead" hidden>
+            <h2>The group you lead</h2>
+            <p class="members__small">These members have chosen your watch. Please keep their names within the group.</p>
+            <div id="aLeads"></div>
+          </div>
+          <div class="members__card" id="aBoard">
+            <h2>Watches this week</h2>
+            <p id="aCover"></p>
+            <div class="altar__cover" aria-hidden="true"><i id="aBar"></i></div>
+            <p class="altar__flag" id="aChanging" role="status" hidden></p>
+            <div class="altar__days" id="aDays" role="group" aria-label="Day of the week"></div>
+            <h3 class="altar__dayname" id="aDayName"></h3>
+            <ul class="altar__slots" id="aSlots"></ul>
+            <p class="members__small">Times are your own local time. Watches are fixed in universal time (GMT), so yours may move by an hour when the clocks change where you live.</p>
+          </div>
+          <div class="members__card" id="aRecord" hidden>
+            <h2>My record</h2>
+            <p id="aRecordText"></p>
+            <p class="members__small">Only you and the administrators can see this.</p>
+          </div>
+          <div class="members__card" id="aSetup" hidden>
+            <h2>Set up the altar</h2>
+            <p class="members__small">Only administrators see this card. To name a leader, press Manage beside a watch above.</p>
+            <div id="aTodo"></div>
+            <form id="aSettings" novalidate>
+              <label for="aLength">How long each watch lasts</label>
+              <select id="aLength" name="hours"><option value="1">1 hour (168 watches a week)</option><option value="2">2 hours (84 watches a week)</option><option value="3">3 hours (56 watches a week)</option><option value="4">4 hours (42 watches a week)</option><option value="6">6 hours (28 watches a week)</option></select>
+              <label for="aUsual">Places in each watch</label>
+              <input id="aUsual" name="places" type="number" min="1" max="100" required>
+              <label for="aMost">Watches one member may hold</label>
+              <input id="aMost" name="most" type="number" min="1" max="14" required>
+              <button class="btn" type="submit">Save</button>
+            </form>
+            <label class="members__check altar__alert"><input type="checkbox" id="aAlert"> <span>Tell me when nobody has come into the Prayer Room ten minutes after a watch began</span></label>
+          </div>
+        </div>
+        <div id="tRequests" hidden>
+          <div class="members__card">
+            <h2>Prayer requests</h2>
+            <div id="rGate" hidden></div>
+            <p>Tell us what you would like prayer for, and pray for others.</p>
+            <form id="rForm" novalidate>
+              <label for="rText">Your request</label>
+              <textarea id="rText" name="text" rows="4" maxlength="600" required></textarea>
+              <p class="members__small">Please do not give another person's full name or private details without their permission.</p>
+              <label for="rWho">Who may see it</label>
+              <select id="rWho" name="who"><option value="members">Every member, once an administrator has read it</option><option value="leaders">Only administrators and watch leaders</option></select>
+              <label class="members__check"><input type="checkbox" name="anon"> <span>Do not show my name to members <span class="members__opt">(administrators, and leaders for a leaders-only request, can still see it)</span></span></label>
+              <button class="btn" type="submit">Ask for prayer</button>
+            </form>
+          </div>
+          <div class="members__card" id="rWaiting" hidden>
+            <h2>Waiting for you to read</h2>
+            <p class="members__small">Only administrators see this card.</p>
+            <ul class="altar__prayers" id="rQueue"></ul>
+          </div>
+          <div class="members__card">
+            <h2>Pray for these</h2>
+            <ul class="altar__prayers" id="rList"></ul>
+            <p class="members__small" id="rNone">There are no requests just now.</p>
+            <p class="members__small">Requests come down after thirty days. If you or someone else is in danger, please call your local emergency number first.</p>
+          </div>
+        </div>
+        <div id="tGuide" hidden>
+          <div class="members__card">
+            <div id="gGate" hidden></div>
+            <div id="gBody"></div>
+          </div>
+        </div>
+`;
+
+/** What the privacy notice says about it. `short` is the network's short name, already escaped. */
+export const altarPrivacy = (short, mail) => `      <h2 id="prayer-altar">If you take a watch on the prayer altar</h2>
+      <p>We keep the watches you choose, any change you are waiting for, and whether you have told us you will miss one. Other members see how many people are on a watch and the name of the pastor who leads it, not who else is on it. The pastor who leads your watch sees your name and country. The administrators of ${short} see every watch.</p>
+
+      <h2 id="prayer-requests">If you ask for prayer</h2>
+      <p>We keep what you write, your name and how many people have prayed. You choose whether every member may see the request or only administrators and watch leaders, and whether your name is shown to members. An administrator reads a request before members see it. A request may say something about health, family or faith, so please write only what you are content for those people to read. You can remove yours at any time, and requests are deleted after thirty days.</p>
+
+      <h2 id="reminders">If you turn on reminders</h2>
+      <p>Your browser gives us an address for sending messages to that device, and we keep it with your time zone. Messages are encrypted and travel through the service of whoever makes your browser (Google, Apple, Mozilla or Microsoft). Turning reminders off removes the address. We send reminders of your watch, changes to it, news of your own request, and notices from ${short}.</p>
+      <p>Deleting your account removes your watches, your requests and your reminders. Questions: ${mail}.</p>
+
+`;

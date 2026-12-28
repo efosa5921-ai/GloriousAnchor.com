@@ -261,6 +261,31 @@ Switching it on:
 Tests: `npm test` covers what the bridge refuses; `npm run test:bridge` runs it whole against the Firebase emulators
 and a stand-in for Zoom, with the members' page in a browser (needs Java, `firebase-tools` and Playwright).
 
+### The prayer altar (watches, requests, reminders)
+
+Prayer day and night, kept by members in weekly watches, each led by a pastor. It lives in the members' area as tabs
+(`scripts/lib/altar.js` for the markup, `src/members/altar.js` for the behaviour) and is run by the same Worker
+(`bridge/altar.js`: `/altar`, `/requests`, `/device`, and a run every two minutes).
+
+- **Each part starts closed.** Administrators see the altar, prayer requests and the daily guide straight away, with a
+  link on each to open it to every member. No deployment is needed, and closing deletes nothing.
+- **Setting up:** choose the length of a watch (1, 2, 3, 4 or 6 hours), the places in each and how many one member may
+  hold; then press Manage beside a watch to name its leader, for one day or the same hour every day. Pastors can also
+  offer to lead, and an administrator accepts.
+- **Changing:** with room, a change happens at once. When the watch is full the member keeps theirs and waits; they
+  are moved, and told, when a place comes free or when somebody wants to change the other way.
+- **Where it is kept:** single JSON documents under `/altar` in Firestore (`book`, `requests`, `notices`, `devices`,
+  `keys`), which only the bridge may read or write. A change is written only if nobody wrote in between, so a last
+  place is never given twice. Watches are fixed in GMT and shown in local time.
+- **Reminders** are Web Push, encrypted for each browser. The signing key is made by the bridge the first time and kept
+  in `altar/keys`; deleting it makes everyone turn reminders on again. Android and computers work at once; an iPhone
+  needs the site added to its Home Screen. Everyone can add their watch to a calendar instead.
+- **The daily guide** is `src/members/guide.json`: one scripture (King James) and three prayer points for each day of the
+  month.
+- **Before it works,** `firestore.rules` must be published in the Firebase console. Until then members notice nothing
+  and administrators see a message saying so. The "Prayer Room bridge" workflow prints whether it is done.
+
+Tests: `npm test` for the rules of switching and encryption, `npm run test:altar` for the whole, in a browser.
 
 ## Search engines (SEO)
 
@@ -419,7 +444,7 @@ scripts/probe.js        diagnostic: fetch a URL or @youtubehandle and show what 
 src/                    static frontend (copied to dist/ as-is); sw.js is the service worker; article.html is the article template
 src/admin/              the admin page (edits the repository through GitHub's API with your token)
 src/members/            the members' area's browser code and Firebase's browser files (see "Members' area")
-bridge/                 the Prayer Room bridge for Cloudflare Workers (see "The Prayer Room")
+bridge/                 the Prayer Room bridge and the prayer altar, for Cloudflare Workers (see "The Prayer Room")
 firestore.rules         who may read and write members' data; published by the "Members area" workflow
 test/                   unit tests and feed fixtures for offline builds
 ```

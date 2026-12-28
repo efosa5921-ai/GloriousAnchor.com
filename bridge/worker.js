@@ -3,6 +3,7 @@
  *
  *   POST /join           a signed-in member asks for their personal link to the Prayer Room
  *   POST /forget         a member who is deleting their account asks us to remove what the room holds about them
+ *   POST /altar, /requests, /device   the prayer altar: see altar.js
  *   POST /zoom/webhook   Zoom tells us who joined and left, and when the room opened and closed
  *   every 10 minutes     upkeep: keep the room's dates renewed, and put right anything a lost message left wrong
  *   every 2 minutes      switch off members' links whose few minutes have passed
@@ -15,6 +16,9 @@
  * Settings come from `env`: see bridge/wrangler.toml for the plain ones; the secrets are ZOOM_ACCOUNT_ID,
  * ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET, ZOOM_WEBHOOK_SECRET and BRIDGE_PASSWORD.
  */
+
+import { Problem, held, cached, getDoc, setDoc, deleteDoc, find, count } from './store.js';
+import { altar, requests, device, forgetAltar, tick } from './altar.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -29,96 +33,6 @@ function same(a, b) {
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
-}
-
-class Problem extends Error {
-  constructor(status, code, message) { super(message); this.status = status; this.code = code; }
-}
-
-// ---- Firestore, over its REST API ---------------------------------------------------------------------------------
-
-const toValue = (v) => (v === null || v === undefined ? { nullValue: null }
-  : typeof v === 'string' ? { stringValue: v }
-    : typeof v === 'boolean' ? { booleanValue: v }
-      : Number.isInteger(v) ? { integerValue: String(v) }
-        : typeof v === 'number' ? { doubleValue: v }
-          : v instanceof Date ? { timestampValue: v.toISOString() }
-            : Array.isArray(v) ? { arrayValue: { values: v.map(toValue) } }
-              : { mapValue: { fields: toFields(v) } });
-const toFields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toValue(v)]));
-const fromValue = (v) => ('stringValue' in v ? v.stringValue
-  : 'integerValue' in v ? Number(v.integerValue)
-    : 'booleanValue' in v ? v.booleanValue
-      : 'doubleValue' in v ? v.doubleValue
-        : 'timestampValue' in v ? v.timestampValue
-          : 'arrayValue' in v ? (v.arrayValue.values || []).map(fromValue)
-            : 'mapValue' in v ? fromFields(v.mapValue.fields || {})
-              : null);
-const fromFields = (f) => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, fromValue(v)]));
-
-const docsUrl = (env) => `${env.FIRESTORE_API || 'https://firestore.googleapis.com/v1'}/projects/${env.FIREBASE_PROJECT}/databases/(default)/documents`;
-const docName = (env, path) => `projects/${env.FIREBASE_PROJECT}/databases/(default)/documents/${path}`;
-
-/** The sign-in tokens we hold, per isolate: they last an hour and are renewed a few minutes early. */
-const held = new Map();
-async function cached(key, make) {
-  const have = held.get(key);
-  if (have && have.until > Date.now()) return have.token;
-  const fresh = await make();
-  held.set(key, fresh);
-  return fresh.token;
-}
-
-/** Sign in as the bridge account. */
-function bridgeToken(env) {
-  return cached(`bridge:${env.FIREBASE_PROJECT}:${env.IDENTITY_API || ''}`, async () => {
-    const res = await fetch(`${env.IDENTITY_API || 'https://identitytoolkit.googleapis.com/v1'}/accounts:signInWithPassword?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Referer: `${String(env.SITE_ORIGINS || '').split(',')[0].trim()}/` },
-      body: JSON.stringify({ email: env.BRIDGE_EMAIL, password: env.BRIDGE_PASSWORD, returnSecureToken: true }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.idToken) throw new Problem(502, 'bridge-sign-in', `The bridge account could not sign in (${res.status} ${data?.error?.message || ''})`);
-    return { token: data.idToken, until: Date.now() + (Number(data.expiresIn || 3600) - 300) * 1000 };
-  });
-}
-
-async function store(env, method, url, body, token) {
-  const res = await fetch(url, { method, headers: { Authorization: `Bearer ${token || await bridgeToken(env)}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  const data = await res.json().catch(() => null);
-  return { status: res.status, ok: res.ok, data };
-}
-const storeFailed = (what, r) => new Problem(502, 'store', `${what} failed (${r.status} ${r.data?.error?.status || r.data?.[0]?.error?.status || ''})`);
-
-/** Read one document as the bridge (or as `token`); null when it does not exist. */
-async function getDoc(env, path, token) {
-  const r = await store(env, 'GET', `${docsUrl(env)}/${path}`, null, token);
-  if (r.status === 404) return null;
-  if (!r.ok) { const p = storeFailed(`Reading ${path.split('/')[0]}`, r); p.storeStatus = r.status; throw p; }
-  return fromFields(r.data.fields);
-}
-/** Set the given fields of one document, leaving its other fields alone. */
-async function setDoc(env, path, data) {
-  const mask = Object.keys(data).map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
-  const r = await store(env, 'PATCH', `${docsUrl(env)}/${path}?${mask}`, { fields: toFields(data) });
-  if (!r.ok) throw storeFailed(`Writing ${path.split('/')[0]}`, r);
-}
-async function deleteDoc(env, path) {
-  const r = await store(env, 'DELETE', `${docsUrl(env)}/${path}`);
-  if (!r.ok && r.status !== 404) throw storeFailed(`Deleting ${path.split('/')[0]}`, r);
-}
-const equals = (field, value) => ({ fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toValue(value) } });
-const where = (collection, filters) => ({ from: [{ collectionId: collection }], where: filters.length === 1 ? filters[0] : { compositeFilter: { op: 'AND', filters } } });
-/** The documents of a collection whose fields equal the given values: [{ id, ...fields }]. */
-async function find(env, collection, match) {
-  const r = await store(env, 'POST', `${docsUrl(env)}:runQuery`, { structuredQuery: where(collection, Object.entries(match).map(([k, v]) => equals(k, v))) });
-  if (!r.ok || !Array.isArray(r.data)) throw storeFailed(`Searching ${collection}`, r);
-  return r.data.filter((x) => x.document).map((x) => ({ id: x.document.name.split('/').pop(), ...fromFields(x.document.fields) }));
-}
-/** How many documents match, without reading them. */
-async function count(env, collection, match) {
-  const r = await store(env, 'POST', `${docsUrl(env)}:runAggregationQuery`, { structuredAggregationQuery: { structuredQuery: where(collection, Object.entries(match).map(([k, v]) => equals(k, v))), aggregations: [{ alias: 'n', count: {} }] } });
-  if (!r.ok || !Array.isArray(r.data)) throw storeFailed(`Counting ${collection}`, r);
-  return Number(r.data[0]?.result?.aggregateFields?.n?.integerValue || 0);
 }
 
 // ---- Zoom ---------------------------------------------------------------------------------------------------------
@@ -170,7 +84,7 @@ async function member(env, request) {
     throw e;
   }
   if (!profile || !profile.email || !profile.name) throw new Problem(403, 'no-profile', 'Please fill in your profile first.');
-  return { uid, profile };
+  return { uid, profile, token };
 }
 
 // ---- the room -----------------------------------------------------------------------------------------------------
@@ -307,6 +221,7 @@ async function forget(env, request) {
   await deleteDoc(env, `roomLinks/${uid}`);
   const mine = await find(env, 'attendance', { uid });
   for (const a of mine) await deleteDoc(env, `attendance/${a.id}`);
+  await forgetAltar(env, uid).catch((e) => { if (e.code !== 'rules') throw e; }); // before the altar's access rules exist there is nothing to remove
   return { ok: true, zoom: zoomCleared, attendance: mine.length };
 }
 
@@ -494,6 +409,13 @@ export default {
       if (request.method === 'GET' && url.pathname === '/') return reply({ ok: true, service: 'GAIN Prayer Room bridge' }, 200, headers);
       if (request.method === 'POST' && url.pathname === '/join') return reply(await join(env, request), 200, headers);
       if (request.method === 'POST' && url.pathname === '/forget') return reply(await forget(env, request), 200, headers);
+      const part = { '/altar': altar, '/requests': requests, '/device': device }[url.pathname];
+      if (request.method === 'POST' && part) {
+        const raw = await request.text();
+        let body = null; try { body = raw.length <= 8000 ? JSON.parse(raw || '{}') : null; } catch { /* not JSON */ }
+        if (!body || typeof body !== 'object') throw new Problem(400, 'unreadable', 'We could not read that. Please reload the page and try again.');
+        return reply(await part(env, await member(env, request), body), 200, headers);
+      }
       if (request.method === 'POST' && url.pathname === '/zoom/webhook') return reply(await webhook(env, request), 200, {});
       return reply({ error: 'not-found' }, 404, headers);
     } catch (e) {
@@ -506,14 +428,16 @@ export default {
       }
       if (e instanceof Problem) {
         if (e.status >= 500) console.error(`${url.pathname}: ${e.code}: ${e.message}`);
-        return reply({ error: e.code, message: e.status < 500 || e.code === 'no-room' ? e.message : 'Something went wrong on our side. Please try again in a minute.' }, e.status, headers);
+        return reply({ error: e.code, message: e.status < 500 || ['no-room', 'rules', 'busy'].includes(e.code) ? e.message : 'Something went wrong on our side. Please try again in a minute.' }, e.status, headers);
       }
       console.error(`${url.pathname}: ${e?.message || e}`);
       return reply({ error: 'failed', message: 'Something went wrong on our side. Please try again in a minute.' }, 500, headers);
     }
   },
   async scheduled(event, env, ctx) {
-    // Every two minutes: switch off links whose minutes have passed. Every ten: the full upkeep as well.
+    // Every two minutes: switch off links whose minutes have passed; in the minute between, the altar's reminders
+    // (a run of their own, because each run may make only fifty outside requests). Every ten: the full upkeep.
+    if (event.cron === '1-59/2 * * * *') { ctx.waitUntil(tick(env).then((did) => { if (did.length) console.log(`altar: ${did.join('; ')}`); }, (e) => { if (e?.code !== 'rules') console.error(`altar failed: ${e?.code || ''} ${e?.message || e}`); })); return; }
     if (event.cron === '*/2 * * * *') ctx.waitUntil(expireLinks(env).then((n) => { if (n) console.log(`switched off ${n} link(s)`); }, (e) => console.error(`expiring links failed: ${e?.code || ''} ${e?.message || e}`)));
     else ctx.waitUntil(upkeep(env).then((did) => console.log(`upkeep: ${did.join('; ')}`), (e) => console.error(`upkeep failed: ${e?.code || ''} ${e?.message || e}`)));
   },

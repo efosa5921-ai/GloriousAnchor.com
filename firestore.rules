@@ -101,6 +101,13 @@ service cloud.firestore {
       allow read, write: if bridge();
     }
 
+    // The prayer altar: the timetable of watches, prayer requests, notices, and the phones that asked for reminders.
+    // Only the bridge reads and writes these; it decides what each member is told (bridge/altar.js). Covers
+    // everything under /altar, now and later.
+    match /altar/{document=**} {
+      allow read, write: if bridge();
+    }
+
     // Who was in the Prayer Room and for how long, written by the bridge from what Zoom reports. A member may
     // read their own records; administrators read them all.
     match /attendance/{id} {

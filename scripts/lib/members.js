@@ -7,6 +7,8 @@
  * That config is not a secret: it only says which project the page talks to.
  */
 
+import { altarTabs, altarHome, altarNoticeForm, altarSections, altarPrivacy } from './altar.js';
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const base = (site) => String(site.url || '').replace(/\/+$/, '');
 
@@ -175,7 +177,8 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
           </div>
           <a class="btn members__herobtn" href="../pray/">Prayer times in your time zone</a>
         </div>
-${room ? `        <div class="members__card members__room" id="mRoom"${preview ? ' hidden' : ''}>
+${room ? `${altarTabs()}        <div id="tHome">
+${altarHome()}        <div class="members__card members__room" id="mRoom"${preview ? ' hidden' : ''}>
           <h2>The Prayer Room</h2>${preview ? `
           <p class="members__small members__preview">Being tried out: only administrators see this card until the room is opened to every member.</p>` : ''}
           <p class="members__roomstate" id="mRoomState" role="status" aria-live="polite"></p>
@@ -227,7 +230,7 @@ ${gated ? `            <label for="mGroupAudience">Who sees this link</label>
             </div>
           </form>
         </div>
-${room ? `        <div class="members__card" id="mAttendance" hidden>
+${room ? `${altarNoticeForm()}        <div class="members__card" id="mAttendance" hidden>
           <h2>Prayer Room attendance</h2>
           <p class="members__small">Only administrators see this. Times are shown in your own time zone; each day runs from midnight to midnight, universal time (UTC).</p>
           <p class="members__attday"><label for="mAttDay">Day</label> <input type="date" id="mAttDay"> <button class="btn btn--ghost" type="button" id="mAttLoad">Show</button></p>
@@ -238,7 +241,7 @@ ${room ? `        <div class="members__card" id="mAttendance" hidden>
           </table></div>
         </div>
 ` : ''}        <p class="members__small members__danger"><button class="members__link" type="button" id="mDelete">Delete my account and everything you hold about me</button></p>
-      </div>
+${room ? `        </div>\n${altarSections()}` : ''}      </div>
     </section>
   </main>
 ${footer(site)}
@@ -250,7 +253,7 @@ ${footer(site)}
 }
 
 /** The privacy notice. Built with the members' area, because that is when the site first holds personal details. */
-export function renderPrivacyPage(site, { updated = '26 December 2026' } = {}) {
+export function renderPrivacyPage(site, { updated = '28 December 2026' } = {}) {
   if (!firebaseConfig(site)) return null;
   const network = site.network || site.name;
   const short = (network.match(/\(([^)]+)\)/) || [])[1] || site.name;
@@ -300,8 +303,8 @@ ${prayerRoomBridge(site) ? `      <h2 id="prayer-room">If you join the Prayer Ro
       <p>Someone who joins without signing in, or by telephone, is recorded only as a guest under the name they give. Telephone numbers are not kept.</p>
       <p>Zoom also keeps its own record of meetings under <a href="https://www.zoom.com/en/trust/privacy/" rel="noopener">Zoom's privacy statement</a>. Deleting your account removes your record with us and your registration with Zoom.</p>
 
-` : ''}      <h2>Where it is kept and who can see it</h2>
-      <p>Member accounts and profiles${prayerRoomBridge(site) ? ', and the Prayer Room record,' : ''} are kept with Google Firebase, a service of Google that stores them for us.${prayerRoomBridge(site) ? ' A small program of ours on Cloudflare passes joining requests to Zoom and Zoom&rsquo;s attendance messages to Firebase; it keeps nothing itself.' : ''} Your profile can be seen by you and by the administrators of ${esc(short)}. Other members cannot see it.</p>
+${altarPrivacy(esc(short), mail)}` : ''}      <h2>Where it is kept and who can see it</h2>
+      <p>Member accounts and profiles${prayerRoomBridge(site) ? ', the Prayer Room record and the prayer altar,' : ''} are kept with Google Firebase, a service of Google that stores them for us.${prayerRoomBridge(site) ? ' A small program of ours on Cloudflare passes joining requests to Zoom and Zoom&rsquo;s attendance messages to Firebase, and runs the prayer altar; it keeps nothing itself.' : ''} Your profile can be seen by you and by the administrators of ${esc(short)}. Other members cannot see it.</p>
       <p>To keep you signed in, your browser stores a sign-in token on your device. Signing out removes it.</p>
 
       <h2>Changing or deleting your details</h2>

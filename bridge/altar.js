@@ -1,0 +1,547 @@
+/**
+ * The prayer altar: prayer day and night, kept by members in weekly watches, each led by one of our pastors.
+ *
+ *   POST /altar      the timetable, and everything done to it: choosing, changing and giving up a watch, naming
+ *                    leaders, notices, and opening each part to every member. Body: { do: '...', ... }
+ *   POST /requests   prayer requests: ask, approve, "I prayed", answered
+ *   POST /device     this phone or browser wants reminders, or no longer does
+ *   every 2 minutes  reminders before a watch, the empty-room alert, and sending whatever is waiting to be sent
+ *
+ * The timetable is ONE document, altar/book, holding a JSON text. Every change reads it, changes it and writes it back
+ * only if nobody else has written in between, so two people can never take the same last place, and a switch between
+ * two members happens for both or for neither. Members never read the document: the bridge tells each person only what
+ * is theirs to know. (As plain text it also costs one read and stays clear of Firestore's limit on indexed fields.)
+ *
+ * A watch is named by its day and hour in universal time: "1-03" is Monday 03:00 GMT. The page shows local time.
+ */
+import { Problem, docsUrl, store, storeFailed, getDoc } from './store.js';
+
+const HOUR = 3600e3;
+const LENGTHS = [1, 2, 3, 4, 6];
+const KEEP_DAYS = 30; // how long a prayer request stays up
+const text = (v, max) => String(v ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/ +/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+const whole = (v, min, max, otherwise) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : otherwise; };
+const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+const bad = (message, code = 'not-possible') => new Problem(409, code, message);
+
+// ---- one JSON document, changed safely ----------------------------------------------------------------------------
+
+async function load(env, name) {
+  const r = await store(env, 'GET', `${docsUrl(env)}/altar/${name}`);
+  if (r.status === 404) return { data: null, version: null };
+  if (r.status === 403) throw new Problem(503, 'rules', 'The new access rules have not been published in Firebase yet.');
+  if (!r.ok) throw storeFailed('Reading altar', r);
+  let data = null;
+  try { data = JSON.parse(r.data.fields.json.stringValue); } catch { throw new Problem(500, 'store', `altar/${name} does not hold readable data`); } // never treated as empty: that would wipe it
+  return { data, version: r.data.updateTime };
+}
+
+/** Change a document with `fn(data)`. Tried again when somebody else wrote first; not written when fn returns false. */
+async function change(env, name, blank, fn) {
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const { data, version } = await load(env, name);
+    const next = { ...structuredClone(blank), ...(data || {}) };
+    const result = await fn(next);
+    if (result === false) return { data: next, result };
+    const url = docsUrl(env);
+    const r = await store(env, 'POST', `${url}:commit`, { writes: [{
+      update: { name: `${url.slice(url.indexOf('projects/'))}/altar/${name}`, fields: { json: { stringValue: JSON.stringify(next) }, updatedAt: { timestampValue: new Date().toISOString() } } },
+      currentDocument: version ? { updateTime: version } : { exists: false },
+    }] });
+    if (r.ok) return { data: next, result };
+    const status = r.data?.error?.status || '';
+    if (r.status === 403) throw new Problem(503, 'rules', 'The new access rules have not been published in Firebase yet.');
+    if (!(r.status === 409 || status === 'FAILED_PRECONDITION' || status === 'ABORTED')) throw storeFailed('Writing altar', r);
+    await new Promise((ok) => setTimeout(ok, 40 * (attempt + 1) + Math.random() * 120));
+  }
+  throw new Problem(503, 'busy', 'Many people are choosing at once. Please try again in a moment.');
+}
+
+// ---- the timetable ------------------------------------------------------------------------------------------------
+
+export const BOOK = {
+  length: 3, places: 20, most: 3, // hours in a watch, places in a watch, watches one member may hold
+  open: false, requestsOpen: false, guideOpen: false, // each part is for administrators only until one of them opens it
+  slots: {}, // by watch: { leader, leaderName, name, places, offers: [{ uid, name }] }
+  people: {}, // by account: { name, country, slots, wants: [{ from, to, at }], away: { watch: start }, news: [] }
+  alert: [], // accounts to tell when the room is empty
+  out: [], // messages waiting to be sent to phones
+  reminded: '', alerted: '', cleaned: '',
+};
+const slotIds = (length) => Array.from({ length: 7 * (24 / length) }, (_, i) => `${Math.floor((i * length) / 24)}-${String((i * length) % 24).padStart(2, '0')}`);
+const isSlot = (book, id) => typeof id === 'string' && /^[0-6]-\d\d$/.test(id) && Number(id.slice(2)) < 24 && Number(id.slice(2)) % book.length === 0;
+
+/** When a watch next starts; given its length, the start of the one going on now counts. (No watch runs past midnight GMT.) */
+export function nextStart(id, now, length = 0) {
+  const d = new Date(now); d.setUTCHours(Number(id.slice(2)), 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + ((Number(id[0]) - d.getUTCDay() + 7) % 7));
+  if (+d + length * HOUR <= +now) d.setUTCDate(d.getUTCDate() + 7);
+  return d;
+}
+/** The watch that starts at this moment. */
+const slotAt = (d) => `${d.getUTCDay()}-${String(d.getUTCHours()).padStart(2, '0')}`;
+
+const taken = (book) => { const n = {}; for (const p of Object.values(book.people)) for (const s of p.slots) n[s] = (n[s] || 0) + 1; return n; };
+const placesIn = (book, id) => book.slots[id]?.places || book.places;
+const person = (book, uid, profile) => {
+  const p = book.people[uid] || (book.people[uid] = { slots: [], wants: [], away: {}, news: [] });
+  if (profile) { p.name = text(profile.name, 80); p.country = text(profile.country, 60); }
+  return p;
+};
+/** Forget people who hold, want and are owed nothing. */
+function tidy(book) {
+  for (const [uid, p] of Object.entries(book.people)) if (!p.slots.length && !p.wants.length && !p.news.length) delete book.people[uid];
+  for (const [id, s] of Object.entries(book.slots)) if (!s.leader && !s.name && !s.places && !s.offers?.length) delete book.slots[id];
+}
+function tell(book, uid, news) {
+  const p = person(book, uid);
+  p.news = [...p.news, news].slice(-5);
+  book.out.push({ to: [uid], ...news, until: new Date(Date.now() + 12 * HOUR).toISOString() });
+}
+const swap = (p, from, to) => { p.slots = [...p.slots.filter((s) => s !== from), to].sort(); if (from) delete p.away[from]; p.wants = p.wants.filter((w) => w.to !== to && !(from && w.from === from)); };
+
+/**
+ * Give places to those waiting, first come first served, until nothing more can move: into a free place, or by
+ * exchanging two members who each want the other's watch. Everyone keeps the watch they have until then.
+ */
+export function settle(book) {
+  const moved = [];
+  for (let again = true; again;) {
+    again = false;
+    const n = taken(book);
+    const waiting = Object.entries(book.people).flatMap(([uid, p]) => p.wants.map((w) => ({ uid, p, ...w }))).sort((a, b) => a.at - b.at);
+    for (const w of waiting) {
+      if ((w.from && !w.p.slots.includes(w.from)) || w.p.slots.includes(w.to) || book.slots[w.to]?.leader === w.uid) { w.p.wants = w.p.wants.filter((x) => x.to !== w.to); again = true; break; } // no longer makes sense
+      if ((n[w.to] || 0) < placesIn(book, w.to)) {
+        if (!w.from && w.p.slots.length >= book.most) continue;
+        swap(w.p, w.from, w.to); moved.push({ uid: w.uid, from: w.from, to: w.to }); again = true; break;
+      }
+      const other = w.from && waiting.find((x) => x.uid !== w.uid && x.from === w.to && x.to === w.from && x.p.slots.includes(x.from) && !w.p.slots.includes(x.from) && !x.p.slots.includes(w.from));
+      if (other) {
+        swap(w.p, w.from, w.to); swap(other.p, other.from, other.to);
+        moved.push({ uid: w.uid, from: w.from, to: w.to }, { uid: other.uid, from: other.from, to: other.to }); again = true; break;
+      }
+    }
+  }
+  return moved;
+}
+
+/** Change how long a watch lasts: everybody goes to the watch that now covers the hour they had. */
+function relength(book, length) {
+  const to = (id) => `${id[0]}-${String(Math.floor(Number(id.slice(2)) / length) * length).padStart(2, '0')}`;
+  const slots = {};
+  for (const [id, s] of Object.entries(book.slots).sort()) { const t = to(id); slots[t] = slots[t] ? { ...s, ...slots[t] } : s; }
+  book.slots = slots; book.length = length;
+  for (const [uid, p] of Object.entries(book.people)) {
+    p.slots = [...new Set(p.slots.map(to))].filter((id) => slots[id]?.leader !== uid); p.away = {};
+    p.wants = p.wants.map((w) => ({ ...w, from: w.from && to(w.from), to: to(w.to) })).filter((w, i, all) => w.from !== w.to && !p.slots.includes(w.to) && all.findIndex((x) => x.to === w.to) === i);
+  }
+}
+
+const isPastor = (profile) => ['Pastor', 'Head of ministry'].includes(profile.role) || (profile.teams || []).includes('pastors');
+async function isAdmin(env, who) {
+  try { return Boolean(await getDoc(env, `admins/${encodeURIComponent(String(who.profile.email).toLowerCase())}`, who.token)); } catch { return false; }
+}
+
+/** What one person may see: the timetable without names, their own watches, and the people in a watch they lead. */
+function view(book, notices, { uid, profile, admin }, now) {
+  const base = { admin, open: book.open, requestsOpen: book.requestsOpen, guideOpen: book.guideOpen, notices: (notices?.list || []).filter((x) => new Date(x.until) > now).map(({ id, title, text: t, at }) => ({ id, title, text: t, at })) };
+  if (!book.open && !admin) return base;
+  const n = taken(book);
+  const waits = {}; for (const p of Object.values(book.people)) for (const w of p.wants) waits[w.to] = (waits[w.to] || 0) + 1;
+  const me = book.people[uid] || { slots: [], wants: [], away: {}, news: [] };
+  const awayFrom = (p, id) => Boolean(p.away[id] && p.away[id] === nextStart(id, now, book.length).toISOString());
+  const inSlot = (id) => Object.entries(book.people).filter(([, p]) => p.slots.includes(id)).map(([who, p]) => ({ ...(admin ? { uid: who } : {}), name: p.name, country: p.country, away: awayFrom(p, id) || undefined })).sort((a, b) => a.name.localeCompare(b.name));
+  const ids = slotIds(book.length);
+  return {
+    ...base, length: book.length, places: book.places, most: book.most, pastor: isPastor(profile),
+    slots: ids.map((id) => {
+      const s = book.slots[id] || {};
+      return { id, n: n[id] || 0, places: placesIn(book, id), waiting: waits[id] || undefined, leader: s.leaderName || undefined, name: s.name || undefined, offered: s.offers?.some((o) => o.uid === uid) || undefined, ...(admin ? { own: s.places, leaderId: s.leader || undefined, offers: s.offers?.length ? s.offers : undefined, people: inSlot(id) } : {}) };
+    }),
+    mine: me.slots.filter((id) => ids.includes(id)).map((id) => ({ id, away: awayFrom(me, id) || undefined })),
+    wants: me.wants.map(({ from, to }) => ({ from: from || undefined, to })), news: me.news,
+    leads: ids.filter((id) => book.slots[id]?.leader === uid).map((id) => ({ id, people: inSlot(id) })),
+    ...(admin ? { alertMe: book.alert.includes(uid) } : {}),
+  };
+}
+
+// What a member may do. Each changes the book and returns nothing, or false when there is nothing to change.
+const MEMBER = {
+  take(book, { uid, profile }, { slot }) {
+    const p = person(book, uid, profile);
+    if (p.slots.includes(slot) || book.slots[slot]?.leader === uid) throw bad('You already have that watch.');
+    if (p.slots.length >= book.most) throw bad(`You can hold ${book.most} ${book.most === 1 ? 'watch' : 'watches'} at a time. Change one you have, or give one up first.`);
+    if ((taken(book)[slot] || 0) >= placesIn(book, slot)) throw bad('That watch has just filled up. Choose another, or wait for a place in it.', 'full');
+    swap(p, null, slot);
+  },
+  leave(book, { uid }, { slot }) {
+    const p = book.people[uid];
+    if (!p?.slots.includes(slot)) return false;
+    p.slots = p.slots.filter((s) => s !== slot); delete p.away[slot];
+    p.wants = p.wants.filter((w) => w.from !== slot);
+  },
+  /** Change one watch for another: at once when there is room, otherwise when a place comes free. */
+  move(book, { uid, profile }, { from, slot }) {
+    const p = person(book, uid, profile);
+    if (!p.slots.includes(from)) throw bad('You no longer have the watch you are changing from.');
+    if (p.slots.includes(slot) || book.slots[slot]?.leader === uid) throw bad('You already have that watch.');
+    p.wants = [...p.wants.filter((w) => w.from !== from && w.to !== slot), { from, to: slot, at: Date.now() }];
+  },
+  /** Wait for a place in a full watch, in addition to what they have. */
+  wait(book, { uid, profile }, { slot }) {
+    const p = person(book, uid, profile);
+    if (p.slots.includes(slot) || book.slots[slot]?.leader === uid) throw bad('You already have that watch.');
+    if (p.slots.length + p.wants.filter((w) => !w.from && w.to !== slot).length >= book.most) throw bad(`You can hold ${book.most} ${book.most === 1 ? 'watch' : 'watches'} at a time. To change one you have, press Change beside it.`);
+    p.wants = [...p.wants.filter((w) => w.to !== slot), { from: null, to: slot, at: Date.now() }];
+  },
+  unwait(book, { uid }, { slot }) {
+    const p = book.people[uid];
+    if (!p) return false;
+    p.wants = p.wants.filter((w) => w.to !== slot);
+  },
+  away(book, { uid }, { slot, on }, now) {
+    const p = book.people[uid];
+    if (!p?.slots.includes(slot)) throw bad('You do not have that watch.');
+    if (on) p.away[slot] = nextStart(slot, now, book.length).toISOString(); else delete p.away[slot];
+  },
+  offer(book, { uid, profile }, { slot, on }) {
+    if (on && !isPastor(profile)) throw bad('Watches are led by our pastors and heads of ministry. If you are one, say so in your profile first.');
+    const s = book.slots[slot] || (book.slots[slot] = {});
+    if (on && s.leader) throw bad('That watch already has a leader.');
+    s.offers = (s.offers || []).filter((o) => o.uid !== uid);
+    if (on) s.offers.push({ uid, name: text(profile.name, 80) });
+  },
+  seen(book, { uid }) { const p = book.people[uid]; if (!p?.news.length) return false; p.news = []; },
+};
+
+const everyDay = (slot, daily) => (daily ? Array.from({ length: 7 }, (_, d) => `${d}-${slot.slice(2)}`) : [slot]);
+const ADMIN = {
+  settings(book, who, { length, places, most }) {
+    const hours = Number(length);
+    if (!LENGTHS.includes(hours)) throw bad('A watch can last 1, 2, 3, 4 or 6 hours.');
+    if (hours !== book.length) relength(book, hours);
+    book.places = whole(places, 1, 100, book.places); book.most = whole(most, 1, 14, book.most);
+  },
+  open(book, who, { part, on }) {
+    const key = { altar: 'open', requests: 'requestsOpen', guide: 'guideOpen' }[part];
+    if (!key) throw bad('There is no such part.');
+    book[key] = on === true;
+  },
+  slot(book, who, { slot, name, places, daily }) {
+    for (const id of everyDay(slot, daily)) {
+      const s = book.slots[id] || (book.slots[id] = {});
+      s.name = text(name, 60).replace(/\n/g, ' ') || undefined;
+      s.places = places === '' || places == null ? undefined : whole(places, 1, 100, undefined);
+    }
+  },
+  leader(book, who, { slot, daily }, now, chosen) {
+    for (const id of everyDay(slot, daily)) {
+      const s = book.slots[id] || (book.slots[id] = {});
+      if (!chosen) { delete s.leader; delete s.leaderName; continue; }
+      if (s.leader === chosen.uid) continue;
+      s.leader = chosen.uid; s.leaderName = text(chosen.name, 80); s.offers = (s.offers || []).filter((o) => o.uid !== chosen.uid);
+      const p = book.people[chosen.uid];
+      if (p) { p.slots = p.slots.filter((x) => x !== id); p.wants = p.wants.filter((w) => w.to !== id && w.from !== id); delete p.away[id]; } // the leader does not use one of the places
+    }
+    if (chosen) tell(book, chosen.uid, { kind: 'leader', slot, daily: daily === true || undefined });
+  },
+  refuse(book, who, { slot, uid }) { const s = book.slots[slot]; if (s) s.offers = (s.offers || []).filter((o) => o.uid !== uid); },
+  drop(book, who, { slot, uid }) {
+    const p = book.people[uid];
+    if (!p?.slots.includes(slot)) return false;
+    MEMBER.leave(book, { uid }, { slot });
+    tell(book, uid, { kind: 'removed', slot });
+  },
+  alert(book, { uid }, { on }) { book.alert = [...book.alert.filter((x) => x !== uid), ...(on ? [uid] : [])]; },
+};
+
+/** POST /altar */
+export async function altar(env, who, body, now = new Date()) {
+  const what = String(body?.do || 'see');
+  who.admin = await isAdmin(env, who);
+  let notices = (await load(env, 'notices')).data;
+  let book;
+  if (what === 'see') book = { ...BOOK, ...((await load(env, 'book')).data || {}) };
+  else if (what === 'notice' || what === 'unnotice') {
+    if (!who.admin) throw new Problem(403, 'admins', 'Only administrators can do that.');
+    const title = text(body.title, 80).replace(/\n/g, ' '); const words = text(body.text, 600);
+    if (what === 'notice' && (!title || !words)) throw bad('A notice needs a heading and some words.');
+    ({ data: notices } = await change(env, 'notices', { list: [] }, (n) => {
+      n.list = n.list.filter((x) => new Date(x.until) > now && !(what === 'unnotice' && x.id === body.id));
+      if (what === 'notice') n.list = [{ id: newId(), title, text: words, at: now.toISOString(), until: new Date(+now + whole(body.days, 1, 60, 7) * 24 * HOUR).toISOString() }, ...n.list].slice(0, 10);
+    }));
+    ({ data: book } = await change(env, 'book', BOOK, (b) => {
+      if (what !== 'notice' || body.push !== true) return false;
+      b.out.push({ to: 'all', kind: 'notice', title, text: words.slice(0, 180), until: new Date(+now + 12 * HOUR).toISOString() });
+    }));
+  } else {
+    const act = Object.hasOwn(MEMBER, what) ? MEMBER[what] : who.admin && Object.hasOwn(ADMIN, what) ? ADMIN[what] : null;
+    if (!act) throw Object.hasOwn(ADMIN, what) ? new Problem(403, 'admins', 'Only administrators can do that.') : new Problem(400, 'unknown', 'That is not something this page can do.');
+    let chosen = null;
+    if (what === 'leader' && body.uid) {
+      if (!/^[A-Za-z0-9]{6,128}$/.test(body.uid)) throw bad('Please choose the leader from the list.');
+      chosen = await getDoc(env, `members/${body.uid}`, who.token); // read as the administrator: the bridge itself may not
+      if (!chosen) throw bad('That member has deleted their profile.');
+      chosen = { uid: body.uid, name: chosen.name };
+    }
+    ({ data: book } = await change(env, 'book', BOOK, (b) => {
+      if (!b.open && !who.admin) throw bad('The prayer altar is not open yet.');
+      for (const key of ['slot', 'from']) if (body[key] !== undefined && !isSlot(b, body[key])) throw bad('The timetable has changed. Please reload the page and choose again.');
+      if (body.slot === undefined && ['take', 'leave', 'move', 'wait', 'unwait', 'away', 'offer', 'slot', 'leader', 'refuse', 'drop'].includes(what)) throw bad('Please choose a watch.');
+      if (act(b, who, body, now, chosen) === false) return false;
+      for (const m of settle(b)) if (!(m.uid === who.uid && (what === 'move' || what === 'wait') && m.to === body.slot)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to });
+      tidy(b);
+      return true;
+    }));
+  }
+  return view(book, notices, who, now);
+}
+
+// ---- prayer requests ----------------------------------------------------------------------------------------------
+
+const PRAYERS = { list: [] };
+const ACTIVE = 150; // in all, so that the one document stays small
+const mark = (uid) => uid.slice(0, 12); // enough to know who has already pressed the button
+
+function requestsView(all, book, { uid, admin }) {
+  const leader = admin || Object.values(book.slots).some((s) => s.leader === uid);
+  const list = all.list.filter((r) => r.uid === uid || (r.who === 'leaders' ? leader : r.state === 'shown') || admin);
+  return {
+    admin, leader, open: book.requestsOpen,
+    list: list.map((r) => {
+      const mine = r.uid === uid;
+      return {
+        id: r.id, text: r.text, at: r.at, who: r.who, state: r.state, prayed: r.by.length, mine: mine || undefined, did: r.by.includes(mark(uid)) || undefined,
+        name: r.anon && !(admin || (leader && r.who === 'leaders')) && !mine ? undefined : r.name, anon: r.anon || undefined,
+        answer: r.answer && (r.answer.ok || mine || admin) ? r.answer : undefined, reported: (admin && r.reports?.length) || undefined,
+      };
+    }),
+  };
+}
+
+/** POST /requests */
+export async function requests(env, who, body, now = new Date()) {
+  const what = String(body?.do || 'see');
+  who.admin = await isAdmin(env, who);
+  const book = { ...BOOK, ...((await load(env, 'book')).data || {}) };
+  if (!book.requestsOpen && !who.admin) throw bad('Prayer requests are not open yet.');
+  const leads = who.admin || Object.values(book.slots).some((s) => s.leader === who.uid);
+  if (what === 'see') return requestsView((await load(env, 'requests')).data || PRAYERS, book, who);
+  let out = null;
+  const { data } = await change(env, 'requests', PRAYERS, (all) => {
+    out = null;
+    const r = all.list.find((x) => x.id === body.id);
+    const visible = r && (r.uid === who.uid || who.admin || (r.who === 'leaders' ? leads : r.state === 'shown'));
+    if (what === 'ask') {
+      const words = text(body.text, 600);
+      if (words.length < 5) throw bad('Please write your request first.');
+      if (all.list.filter((x) => x.uid === who.uid).length >= 3) throw bad('You have three requests with us already. Mark one as answered, or remove it, before adding another.');
+      if (all.list.length >= ACTIVE) throw bad('We have as many requests as we can hold just now. Please try again in a day or two, or bring it to the Prayer Room.');
+      all.list.unshift({ id: newId(), uid: who.uid, name: text(who.profile.name, 80), anon: body.anon === true, text: words, who: body.who === 'leaders' ? 'leaders' : 'members', state: body.who === 'leaders' ? 'shown' : 'waiting', at: now.toISOString(), by: [] });
+      return true;
+    }
+    if (!visible) throw bad('That request is no longer here.');
+    if (what === 'pray') {
+      if (r.uid === who.uid || r.by.includes(mark(who.uid))) return false;
+      r.by.push(mark(who.uid)); return true;
+    }
+    if (what === 'report') { r.reports = [...new Set([...(r.reports || []), mark(who.uid)])]; if (r.who !== 'leaders') r.state = 'waiting'; return true; } // off the page until an administrator has looked
+    if (what === 'remove') { if (r.uid !== who.uid && !who.admin) throw bad('Only the person who asked can remove it.'); all.list = all.list.filter((x) => x !== r); return true; }
+    if (what === 'answered') {
+      if (r.uid !== who.uid) throw bad('Only the person who asked can mark it answered.');
+      r.answer = { text: text(body.text, 600), at: now.toISOString(), ok: r.who === 'leaders' || !text(body.text, 600) }; return true; // words are looked at first, like the request
+    }
+    if (what === 'approve' || what === 'approve-answer') {
+      if (!who.admin) throw new Problem(403, 'admins', 'Only administrators can do that.');
+      if (what === 'approve') { if (r.state !== 'shown') out = r.uid; r.state = 'shown'; r.reports = []; r.shownAt = r.shownAt || now.toISOString(); } else if (r.answer) r.answer.ok = true;
+      return true;
+    }
+    throw new Problem(400, 'unknown', 'That is not something this page can do.');
+  });
+  if (out && out !== who.uid) await change(env, 'book', BOOK, (b) => { b.out.push({ to: [out], kind: 'request', until: new Date(+now + 12 * HOUR).toISOString() }); }).catch(() => {}); // the approval stands even if this message cannot be sent
+  return requestsView(data, book, who);
+}
+
+// ---- reminders on phones (Web Push) -------------------------------------------------------------------------------
+
+const enc = new TextEncoder();
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const join = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+const CURVE = { name: 'ECDH', namedCurve: 'P-256' };
+/** The browser makers' own delivery services. The address comes from the visitor's browser, so nothing else is ever called. */
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+const pushable = (env, endpoint) => { try { const u = new URL(endpoint); return (u.protocol === 'https:' && !u.port && PUSH_HOSTS.test(u.hostname)) || (env.PUSH_TEST_ORIGIN && u.origin === env.PUSH_TEST_ORIGIN); } catch { return false; } };
+
+/** The key the push services know us by: made once, by us, and kept where only the bridge can read it. */
+async function pushKeys(env) {
+  const have = (await load(env, 'keys')).data;
+  if (have?.jwk) return have;
+  return (await change(env, 'keys', {}, async (k) => {
+    if (k.jwk) return false;
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    k.jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+    k.pub = b64(await crypto.subtle.exportKey('raw', pair.publicKey));
+  })).data;
+}
+
+async function hkdf(salt, secret, info, bytes) {
+  const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, bytes * 8));
+}
+/** Encrypt a message for one browser (RFC 8291): the delivery service in between cannot read it. */
+export async function seal(device, message) {
+  const theirs = unb64(device.p256dh); const auth = unb64(device.auth);
+  const pair = await crypto.subtle.generateKey(CURVE, true, ['deriveBits']);
+  const ours = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, CURVE, false, []) }, pair.privateKey, 256));
+  const secret = await hkdf(auth, shared, join(enc.encode('WebPush: info\0'), theirs, ours), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', await hkdf(salt, secret, enc.encode('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt']);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: await hkdf(salt, secret, enc.encode('Content-Encoding: nonce\0'), 12) }, key, join(enc.encode(message), new Uint8Array([2]))));
+  return join(salt, new Uint8Array([0, 0, 16, 0, ours.length]), ours, sealed);
+}
+
+/** Send one message to one browser. Resolves to 'sent', 'gone' (it no longer wants them) or 'failed'. */
+async function push(env, keys, device, message, passes) {
+  const { origin } = new URL(device.endpoint);
+  passes[origin] = passes[origin] || (async () => {
+    const part = (o) => b64(enc.encode(JSON.stringify(o)));
+    const body = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud: origin, exp: Math.floor(Date.now() / 1000) + 6 * 3600, sub: String(env.SITE_ORIGINS || '').split(',')[0].trim() })}`;
+    const key = await crypto.subtle.importKey('jwk', keys.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    return `${body}.${b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(body)))}`;
+  })();
+  try {
+    const res = await fetch(device.endpoint, { method: 'POST', redirect: 'manual', headers: { Authorization: `vapid t=${await passes[origin]}, k=${keys.pub}`, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '3600', Urgency: 'high' }, body: await seal(device, JSON.stringify(message)) });
+    await res.body?.cancel?.().catch(() => {});
+    return res.ok ? 'sent' : res.status === 404 || res.status === 410 ? 'gone' : 'failed';
+  } catch { return 'failed'; }
+}
+
+const at = (d, tz, long) => { const o = { hour: 'numeric', minute: '2-digit', ...(long ? { weekday: 'long' } : {}) }; try { return new Date(d).toLocaleString('en-US', { ...o, timeZone: tz || 'UTC' }); } catch { return `${new Date(d).toLocaleString('en-US', { ...o, timeZone: 'UTC' })} GMT`; } };
+/** A waiting message in plain words, with times in the time zone of the phone it is going to. */
+function words(item, tz, now) {
+  const page = '/members/#altar';
+  const when = item.slot && at(nextStart(item.slot, now), tz, true);
+  if (item.kind === 'watch') return { title: 'Your prayer watch is about to begin', body: `It starts at ${at(item.at, tz)}. Open the members' area to join the Prayer Room.`, url: '/members/', tag: 'watch' };
+  if (item.kind === 'empty') return { title: 'The Prayer Room is empty', body: `Nobody has come in for the watch that began at ${at(item.at, tz)}.`, url: '/members/', tag: 'empty' };
+  if (item.kind === 'moved') return { title: 'You have your new prayer watch', body: `A place came free: ${when}, every week.`, url: page, tag: 'moved' };
+  if (item.kind === 'leader') return { title: 'You are leading a prayer watch', body: `${when}, ${item.daily ? 'and the same hour every day' : 'every week'}. See who is in your group.`, url: page, tag: 'leader' };
+  if (item.kind === 'removed') return { title: 'Your prayer watch has changed', body: `You are no longer in the watch on ${when}. Please choose another.`, url: page, tag: 'removed' };
+  if (item.kind === 'request') return { title: 'Your prayer request is up', body: 'Members can now see it and pray with you.', url: '/members/#requests', tag: 'request' };
+  return { title: item.title, body: item.text, url: '/members/', tag: 'notice' };
+}
+
+/** POST /device */
+export async function device(env, who, body) {
+  const what = String(body?.do || 'key');
+  if (what === 'key') return { key: (await pushKeys(env)).pub };
+  const endpoint = String(body.endpoint || '');
+  if (what === 'off') { await change(env, 'devices', { all: {} }, (d) => { const n = Object.keys(d.all).length; for (const [id, x] of Object.entries(d.all)) if (x.uid === who.uid && x.endpoint === endpoint) delete d.all[id]; return Object.keys(d.all).length !== n; }); return { ok: true }; }
+  if (what !== 'on') throw new Problem(400, 'unknown', 'That is not something this page can do.');
+  if (endpoint.length > 1000 || !pushable(env, endpoint)) throw bad('This browser\'s reminder service is not one we can use.');
+  let fits = false; try { fits = unb64(body.p256dh).length === 65 && unb64(body.auth).length === 16; } catch { /* not base64 */ }
+  if (!fits) throw bad('This browser did not give us what we need to send reminders.');
+  const made = { uid: who.uid, endpoint, p256dh: String(body.p256dh), auth: String(body.auth), tz: text(body.tz, 60), at: new Date().toISOString() };
+  await change(env, 'devices', { all: {} }, (d) => {
+    for (const [id, x] of Object.entries(d.all)) if (x.endpoint === endpoint) delete d.all[id]; // the same browser again, perhaps signed in as somebody else
+    const mine = Object.entries(d.all).filter(([, x]) => x.uid === who.uid).sort((a, b) => a[1].at.localeCompare(b[1].at));
+    for (const [id] of mine.slice(0, Math.max(0, mine.length - 5))) delete d.all[id];
+    d.all[newId()] = made;
+  });
+  const sent = await push(env, await pushKeys(env), made, { title: 'Reminders are on', body: 'We will tell you here half an hour before your prayer watch.', url: '/members/#altar', tag: 'on' }, {});
+  return { ok: true, sent: sent === 'sent' };
+}
+
+const BATCH = 35; // Cloudflare's free plan allows fifty outside requests for each run
+
+/** Send what is waiting. A message leaves the queue before it is sent, so a fault can lose one but never repeat one. */
+async function send(env, now) {
+  const devices = (await load(env, 'devices')).data?.all || {};
+  const ids = Object.keys(devices).sort();
+  let batch = [];
+  await change(env, 'book', BOOK, (b) => {
+    batch = [];
+    const left = [];
+    for (const item of b.out) {
+      if (new Date(item.until) <= now) continue;
+      const todo = ids.filter((id) => id > (item.after || '') && (item.to === 'all' || item.to.includes(devices[id].uid)));
+      const some = todo.slice(0, BATCH - batch.length);
+      batch.push(...some.map((id) => [id, item]));
+      if (some.length < todo.length) left.push({ ...item, after: some.length ? some[some.length - 1] : item.after });
+    }
+    b.out = left;
+  });
+  if (!batch.length) return 0;
+  const keys = await pushKeys(env); const passes = {};
+  const results = await Promise.all(batch.map(([id, item]) => push(env, keys, devices[id], words(item, devices[id].tz, now), passes)));
+  const gone = batch.filter((_, i) => results[i] === 'gone').map(([id]) => id);
+  if (gone.length) await change(env, 'devices', { all: {} }, (d) => { for (const id of gone) delete d.all[id]; });
+  return results.filter((r) => r === 'sent').length;
+}
+
+/** Every two minutes. */
+export async function tick(env, now = new Date()) {
+  const did = [];
+  const first = (await load(env, 'book')).data;
+  if (!first) return ['no altar yet'];
+  let book = { ...BOOK, ...first };
+  if (book.open) {
+    const len = book.length * HOUR; const start = new Date(Math.floor(+now / len) * len); const next = new Date(+start + len);
+    if (next - now <= 30 * 60e3 && book.reminded !== next.toISOString()) {
+      const id = slotAt(next); const key = next.toISOString();
+      ({ data: book } = await change(env, 'book', BOOK, (b) => {
+        if (b.reminded === key) return false;
+        b.reminded = key;
+        for (const p of Object.values(b.people)) for (const [s, when] of Object.entries(p.away)) if (new Date(when) < now - len) delete p.away[s];
+        const to = Object.entries(b.people).filter(([, p]) => p.slots.includes(id) && p.away[id] !== key).map(([uid]) => uid);
+        if (b.slots[id]?.leader) to.push(b.slots[id].leader);
+        if (to.length) b.out.push({ to, kind: 'watch', at: key, until: new Date(+next + 10 * 60e3).toISOString() });
+        did.push(`reminders for ${to.length}`);
+      }));
+    }
+    if (now - start >= 10 * 60e3 && book.alerted !== start.toISOString() && (book.alert.length || book.slots[slotAt(start)]?.leader)) {
+      const state = await getDoc(env, 'room/state');
+      if (!state?.count) {
+        const key = start.toISOString();
+        ({ data: book } = await change(env, 'book', BOOK, (b) => {
+          if (b.alerted === key) return false;
+          b.alerted = key;
+          const to = [...new Set([...b.alert, b.slots[slotAt(start)]?.leader].filter(Boolean))];
+          b.out.push({ to, kind: 'empty', at: key, until: new Date(+now + HOUR).toISOString() });
+          did.push('the room is empty: told the leaders');
+        }));
+      }
+    }
+  }
+  if (book.cleaned !== now.toISOString().slice(0, 10)) {
+    const old = now - KEEP_DAYS * 24 * HOUR;
+    const { result } = await change(env, 'requests', PRAYERS, (all) => { const n = all.list.length; all.list = all.list.filter((r) => new Date(r.answer?.at || r.shownAt || r.at) > old); return all.list.length !== n; });
+    if (result) did.push('took down old prayer requests');
+    ({ data: book } = await change(env, 'book', BOOK, (b) => { b.cleaned = now.toISOString().slice(0, 10); }));
+  }
+  if (book.out.length) did.push(`sent ${await send(env, now)} message(s)`);
+  return did;
+}
+
+/** Everything the altar holds about somebody who is deleting their account. */
+export async function forgetAltar(env, uid) {
+  await change(env, 'book', BOOK, (b) => {
+    const before = JSON.stringify(b);
+    delete b.people[uid];
+    for (const s of Object.values(b.slots)) { if (s.leader === uid) { delete s.leader; delete s.leaderName; } if (s.offers) s.offers = s.offers.filter((o) => o.uid !== uid); }
+    b.alert = b.alert.filter((x) => x !== uid);
+    b.out = b.out.filter((o) => o.to === 'all' || (o.to = o.to.filter((x) => x !== uid)).length);
+    for (const m of settle(b)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to });
+    tidy(b);
+    return JSON.stringify(b) !== before;
+  });
+  await change(env, 'devices', { all: {} }, (d) => { let any = false; for (const [id, x] of Object.entries(d.all)) if (x.uid === uid) { delete d.all[id]; any = true; } return any; });
+  await change(env, 'requests', PRAYERS, (all) => {
+    const before = JSON.stringify(all.list);
+    all.list = all.list.filter((r) => r.uid !== uid);
+    for (const r of all.list) { r.by = r.by.filter((x) => x !== mark(uid)); if (r.reports) r.reports = r.reports.filter((x) => x !== mark(uid)); }
+    return JSON.stringify(all.list) !== before;
+  });
+}

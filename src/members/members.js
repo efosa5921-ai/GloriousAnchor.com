@@ -9,6 +9,8 @@ import {
   getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp,
 } from './vendor/firebase-firestore-lite.js';
 
+import { startAltar } from './altar.js';
+
 const M = window.MEMBERS || {};
 const $ = (id) => document.getElementById(id);
 const EMAIL_KEY = 'ga-signin-email';
@@ -378,7 +380,11 @@ async function showHome(user) {
     $('mAttendance').hidden = !isAdmin;
     if (isAdmin) window.dispatchEvent(new Event('ga-room-admin'));
     if (ROOM.preview) $('mRoom').hidden = !isAdmin; // being tried out: administrators only
-    if (!ROOM.preview || isAdmin) await loadRoom(user);
+    seen = null;
+    await Promise.all([
+      !ROOM.preview || isAdmin ? loadRoom(user) : null,
+      startAltar({ ask: askBridge, say, user, admin: isAdmin, people: () => people, record: () => record(user) }).catch((err) => console.error('The prayer altar could not be shown', err)), // never in the way of the rest
+    ]);
   }
 }
 
@@ -400,12 +406,21 @@ const rows = (snap) => snap.docs.map((d) => {
   return { ...a, joinAt: a.joinAt?.toDate?.().toISOString() || '', leaveAt: a.leaveAt?.toDate?.().toISOString() || '' };
 }).filter((a) => a.joinAt);
 
-async function askBridge(path) {
+async function askBridge(path, body) {
   const token = await auth.currentUser.getIdToken();
-  const res = await fetch(`${ROOM.bridge}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  const res = await fetch(`${ROOM.bridge}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.message || 'The Prayer Room did not answer. Please try again in a minute.'), { code: data.error });
   return data;
+}
+
+let seen = null;
+/** This member's own visits to the Prayer Room in the last thirty days, asked for once. */
+function record(user) {
+  // "One of these thirty days" is the most one question may hold, and it needs no index of our own.
+  const days = Array.from({ length: 30 }, (_, i) => utcDay(new Date(Date.now() - i * 864e5)));
+  seen = seen || getDocs(query(collection(db, 'attendance'), where('uid', '==', user.uid), where('day', 'in', days))).then(rows);
+  return seen;
 }
 
 async function loadRoom(user) {
@@ -417,10 +432,8 @@ async function loadRoom(user) {
     $('mRoomState').classList.toggle('is-open', Boolean(s.open && n > 0));
   } catch { $('mRoomState').textContent = ''; }
   try {
-    // One small question per day keeps to the database's built-in indexes.
     const days = Array.from({ length: 7 }, (_, i) => utcDay(new Date(Date.now() - i * 864e5)));
-    const found = await Promise.all(days.map((day) => getDocs(query(collection(db, 'attendance'), where('uid', '==', user.uid), where('day', '==', day)))));
-    const mine = found.flatMap(rows);
+    const mine = (await record(user)).filter((a) => days.includes(a.day));
     if (!mine.length) return;
     const total = mine.reduce((sum, a) => sum + stayed(a), 0);
     const today = mine.filter((a) => a.day === days[0]).reduce((sum, a) => sum + stayed(a), 0);

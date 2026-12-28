@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 28 December 2026
+
+- **Privacy notice, ahead of the prayer altar.** The [privacy notice](/privacy/) now explains what we will keep when members take a prayer watch, ask for prayer or turn on reminders. These open to members soon.
+
 ## 26 December 2026
 
 - **A nicer members' area.** The [members' area](/members/) now opens with a warm welcome banner, puts our group links and prayer times first, and is easier to read and tap on a phone.

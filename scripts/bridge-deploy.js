@@ -46,6 +46,15 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
   else if (res.status === 403) console.log('✗ The access rules are NOT published yet: Firebase refuses the bridge its own records.');
   else console.log(`? Firebase answered ${res.status} when the bridge asked for its records.`);
 
+  const altar = await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/altar/book`, { headers: { Authorization: `Bearer ${account.data.idToken}` } });
+  if (altar.status === 403) console.log('✗ The prayer altar\'s access rules are NOT published yet (firestore.rules, Firebase console, Firestore, Rules).');
+  else if (altar.status === 404) console.log('✓ The prayer altar\'s access rules are published. Nobody has used it yet.');
+  else if (altar.ok) {
+    let b = {}; try { b = JSON.parse((await altar.json()).fields.json.stringValue); } catch { console.log('✗ The altar\'s timetable could not be read.'); }
+    const led = Object.values(b.slots || {}).filter((s) => s.leader).length; const people = Object.values(b.people || {});
+    console.log(`✓ Prayer altar: ${b.open ? 'open to members' : 'administrators only'}; watches of ${b.length} hour(s), ${led} of ${168 / b.length} with a leader; ${people.filter((p) => p.slots.length).length} member(s) on a watch; ${(b.out || []).length} message(s) waiting to be sent.`);
+  } else console.log(`? Firebase answered ${altar.status} when the bridge asked for the prayer altar.`);
+
   // What the room has recorded so far today: numbers only, never names (this log is public).
   if (res.ok) {
     const docs = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;

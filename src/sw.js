@@ -52,3 +52,20 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+
+// Reminders for members (sent by bridge/altar.js, encrypted for this browser).
+self.addEventListener('push', (event) => {
+  let m = {};
+  try { m = event.data.json(); } catch { /* an empty or unreadable message still has to show something */ }
+  event.waitUntil(self.registration.showNotification(String(m.title || 'Glorious Anchor'), {
+    body: String(m.body || 'Open the members\' area for news of your prayer watch.'), tag: String(m.tag || 'news'),
+    icon: new URL('assets/icon-192.png', self.registration.scope).href, badge: new URL('assets/icon-192.png', self.registration.scope).href,
+    data: { url: String(m.url || '/members/') },
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  let to = new URL('/members/', self.location.origin);
+  try { const u = new URL(event.notification.data.url, self.location.origin); if (u.origin === self.location.origin) to = u; } catch { /* the members' area */ }
+  event.waitUntil(self.clients.openWindow(to.href));
+});

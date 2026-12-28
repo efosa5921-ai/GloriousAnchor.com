@@ -641,6 +641,59 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .about__name a { color: var(--text); }
 @media (max-width: 560px) { .writer__head { flex-direction: column; align-items: flex-start; } .writer__photo { width: 104px; height: 104px; } }
 
+/* The prayer altar, inside the members' area */
+#tHome .members__link, #tAltar .members__link, #tRequests .members__link { text-align: left; }
+.altar__tabs { display: flex; gap: 6px; margin: 0 0 18px; padding: 8px 0; overflow-x: auto; background: var(--bg); scrollbar-width: none; scroll-margin-top: 70px; }
+.altar__tabs button { flex: 1 0 auto; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 600; font-size: .95rem; white-space: nowrap; cursor: pointer; }
+.altar__tabs button.is-on { background: #0b1f3a; border-color: #0b1f3a; color: #fff; }
+:root[data-theme="dark"] .altar__tabs button.is-on { background: var(--gold); border-color: var(--gold); color: #1a1405; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .altar__tabs button.is-on { background: var(--gold); border-color: var(--gold); color: #1a1405; } }
+/* What just happened stays in sight wherever on the page the button was. */
+.members.is-home .members__status { position: sticky; top: 72px; z-index: 15; box-shadow: var(--shadow); border: 1px solid var(--gold); }
+.members__card .altar__dayname { margin: 0 0 8px; padding: 0; border: 0; }
+.altar__cover { height: 10px; margin: 0 0 16px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.altar__cover i { display: block; height: 100%; width: 0; border-radius: inherit; background: #2e9e5b; transition: width .4s; }
+.altar__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 0 0 14px; }
+.altar__day { display: grid; gap: 1px; justify-items: center; min-height: 52px; padding: 7px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; }
+.altar__day small { color: var(--muted); font-size: .74rem; font-weight: 400; }
+.altar__day.is-on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: var(--surface-2); }
+.altar__slots, .altar__mine, .altar__prayers { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.altar__slot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.altar__slot.is-mine { border-color: var(--gold); }
+.altar__slot em { font-style: normal; color: #2e9e5b; font-size: .86rem; }
+.altar__what, .altar__mine li { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.altar__do { max-width: 9.5em; text-align: right; }
+.members__card .altar__btn { margin-top: 0; padding: 9px 16px; }
+.altar__badge { display: inline-block; padding: 6px 12px; border-radius: 999px; background: var(--gold-soft); color: var(--text); font-size: .85rem; font-weight: 700; }
+.altar__badge--wait { background: var(--surface-2); }
+.altar__mine li { padding: 13px 14px; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; background: var(--bg); }
+.altar__mine li.is-changing { box-shadow: inset 0 0 0 1px var(--gold); }
+.altar__mine .members__tools, .altar__slot .members__tools, .altar__prayer .members__tools, #tGuide .members__tools { flex-wrap: wrap; gap: 4px 20px; margin-top: 4px; }
+.altar__mine .members__link, .altar__slot .members__link, .altar__prayer .members__link, #tGuide .members__link { padding: 7px 0; font-size: .92rem; font-weight: 600; color: var(--text); }
+.altar__flag, .altar__news { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: .92rem; line-height: 1.45; }
+.altar__mine .altar__flag { margin: 4px 0; }
+.altar__news { border-left: 4px solid #2e9e5b; }
+.altar__news p { margin: 0 0 6px; }
+.altar__remind { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.altar__remind:empty { display: none; }
+.altar__manage { grid-column: 1 / -1; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
+.members__card .altar__manage .altar__btn { margin-top: 12px; }
+.altar__sub { margin: 18px 0 4px !important; }
+.altar__alert { margin-top: 20px !important; }
+.altar__notice { border-left: 4px solid var(--gold); }
+.altar__prayer { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); overflow-wrap: anywhere; }
+.altar__prayer p { margin: 0 0 8px; }
+.altar__prayer.is-answered { border-color: #2e9e5b; }
+.altar__answer { padding: 10px 12px; border-radius: 8px; background: var(--surface-2); }
+.altar__pray { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.altar__pray:empty { display: none; }
+.altar__verse { margin: 0 0 18px; padding: 2px 0 2px 16px; border-left: 4px solid var(--gold); font-family: var(--serif); font-size: 1.12rem; }
+.altar__verse cite { font-family: var(--font); font-size: .88rem; font-style: normal; color: var(--muted); }
+.altar__points { margin: 0 0 14px; padding-left: 1.3em; line-height: 1.55; }
+.altar__points li { margin: 0 0 8px; }
+.is-busy .altar__slot .btn, .is-busy .altar__pray .btn { opacity: .6; }
+@media (max-width: 420px) { .altar__tabs { gap: 5px; } .altar__tabs button { padding: 8px 9px; font-size: .86rem; } .altar__day { font-size: .78rem; } }
+
 /* Members' area (/members/) */
 .members [hidden] { display: none !important; }
 .members__h1 { font-family: var(--serif); font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.1; margin: 4px 0 14px; }
@@ -664,9 +717,9 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .members__card h2 { font-family: var(--serif); font-size: 1.35rem; margin: 0 0 10px; }
 .members__card p { margin: 0 0 12px; line-height: 1.55; }
 .members__card label, .members__teams legend { display: block; font-weight: 600; font-size: .92rem; margin: 14px 0 6px; }
-.members__card input[type="text"], .members__card input[type="email"], .members__card input[type="tel"], .members__card input[type="url"], .members__card input[type="number"], .members__card input[type="date"], .members__card select {
+.members__card input[type="text"], .members__card input[type="email"], .members__card input[type="tel"], .members__card input[type="url"], .members__card input[type="number"], .members__card input[type="date"], .members__card select, .members__card textarea {
   width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px; }
-.members__card input:focus-visible, .members__card select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.members__card input:focus-visible, .members__card select:focus-visible, .members__card textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .members__card .btn { cursor: pointer; font: inherit; font-weight: 600; min-height: 44px; margin-top: 14px; text-decoration: none; display: inline-block; }
 .members__card .btn[disabled] { opacity: .6; cursor: default; }
 .members__signin .btn { width: 100%; }
