@@ -3,6 +3,12 @@
 Static site built by `scripts/build.js` from `feeds.json`, `picks.json`, `churches.json` and `articles/*.md`; deployed by
 GitHub Actions to GitHub Pages at gloriousanchor.com. Read `README.md` for the architecture.
 
+## One chat, one job list
+
+The owner wants a single chat working on this project. Before building anything, pull the latest `main` and read
+`HANDOVER.md`: it lists what exists, what is next and what has been decided. Never build something it lists as built.
+Update it whenever any of that changes. Do not send the owner to another chat for part of the work without asking first.
+
 ## Routine for every user-facing change
 
 1. Add a dated entry at the top of `CHANGELOG.md` (one line per feature, plain language for readers, newest first). The

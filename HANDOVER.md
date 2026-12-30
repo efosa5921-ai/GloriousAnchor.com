@@ -1,0 +1,48 @@
+# Where the work stands
+
+One chat works on this project at a time. This file is how it knows what exists, so nothing is built twice. Read it
+first, with `CLAUDE.md` (rules) and `README.md` (how everything works), and keep it up to date when something changes.
+The owner's own tasks are in GitHub issue #2. This repository is public: no names of members, addresses, keys, meeting
+numbers or private plans in this file.
+
+_Last updated 30 December 2026._
+
+## Already built. Do not build these again
+
+| Part | State | Where |
+|---|---|---|
+| News site, articles, church finder, quizzes, digest | Live, refreshed every hour | `scripts/build.js`, `src/` |
+| Members' sign-in, profiles, group links | Live, open to all | `src/members/members.js`, `scripts/lib/members.js` |
+| **Prayer altar**: members choose, change and swap weekly prayer times; pastors lead each one; waiting lists; "I will miss the next one" | Deployed, administrators only | `bridge/altar.js`, `src/members/altar.js` |
+| Prayer requests, notices, 31-day prayer guide, phone reminders, empty-room alert, own prayer record | Deployed, administrators only (notices appear as soon as one is put up) | the same files |
+| Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Deployed, administrators only (`prayerRoom.preview` in `feeds.json`) | `bridge/worker.js` |
+| Android app | Internal test live; closed test in Google Play | `android/`, `.github/workflows/android.yml` |
+| iPhone app | Not started | |
+
+## Next, in order
+
+1. **Publish `firestore.rules`** in the Firebase console (Firestore, Rules). The altar cannot run until this is done.
+   Check: run the "Prayer Room bridge" workflow; its log says whether the altar's rules are published.
+2. **Try the altar live** as an administrator: length of a watch, places, leaders. Try reminders on a real phone.
+3. **Prayer Room test** by the owner: join from the members' page on a device where Zoom is not signed in as the host,
+   stay three minutes (put out or not?), leave, reopen the same Zoom link without pressing Join (refused or not?). Then
+   run the "Prayer Room bridge" workflow and read the log. If switching a link off puts people out, set `LINK_OFF` to
+   `"on-leave"` in `bridge/wrangler.toml`.
+4. **Data safety form** in Google Play: add watches, prayer requests, reminder addresses and Prayer Room attendance
+   before members can use them. The owner makes the declaration.
+5. **Open to members**, only when the owner says so: the altar's parts with the link on each, and the Prayer Room by
+   removing `"preview": true`, on the same day. Then add the CHANGELOG entry and update the welcome article.
+6. **Android closed test**: 12 testers for 14 days, then apply for production.
+7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.
+
+## Decisions already made by the owner
+
+- Prayer never stops: the aim is 24 hours a day, seven days a week, led by pastors.
+- First name and last name are both required. Every group link is for every member (`membersApproval: false`).
+- Members get their Zoom link only from the Join button. 100 people in the room is enough for now.
+- The Prayer Room is to get its own Zoom login later.
+- Prayer times are shown in each visitor's own time zone, and kept in GMT.
+- Header icons stay as icons. Articles are about the event, not about what somebody else's post got wrong.
+- Never publish a writer's date of birth or home address. The site is not presented as belonging to one country.
+- No Russian map services. Never get around a site's checks for robots.
+- The owner reads every new article before it is published, and says when paid or public posts go out.
