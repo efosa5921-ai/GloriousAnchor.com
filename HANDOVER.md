@@ -19,6 +19,21 @@ _Last updated 30 December 2026._
 | Android app | Internal test live; closed test in Google Play | `android/`, `.github/workflows/android.yml` |
 | iPhone app | Not started | |
 
+## Articles, films and posts
+
+- **Articles**: `articles/*.md`, 39 on 30 December 2026, pictures in `articles/images/`. 37 are published. Two are drafts
+  waiting for the owner to say "publish": Operation GAIN, and the Europe unrest article (Matthew 24:21).
+- **Writers' pages**: `writers.json`. **What's new**: `CHANGELOG.md`. **Bible quizzes**: `quizzes.json`.
+- **Films**: `videos/articles/` has "FESTAC 77 at fifty" and "Nigeria: The Lease" with their posters and YouTube text;
+  `video-scripts/` has the scripts and shot list. The Facebook cut and the vertical teaser of "The Lease" (24 December)
+  are too large for here and were sent to the owner, who keeps them.
+- **Threads for X**: `threads/`. **Cover art made by the workflow**: the `cover-art` branch.
+- **Dates to keep**: 15 January 2027, republish the FESTAC 77 article with an update, then a countdown each day to
+  12 February 2027. No automatic reminder is set for these.
+- **Automatic**: the site rebuilds every hour; new articles are announced once to Telegram and X; posts X refuses wait in a
+  queue. Nothing on the site depends on a chat staying open.
+- **Looking at the live site from a place that cannot reach it**: run the "Probe a feed" workflow with the address.
+
 ## Next, in order
 
 1. **Publish `firestore.rules`** in the Firebase console (Firestore, Rules). The altar cannot run until this is done.
