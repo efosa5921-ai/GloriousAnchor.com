@@ -16,7 +16,7 @@ _Last updated 30 December 2026._
 | **Prayer altar**: members choose, change and swap weekly prayer times; pastors lead each one; waiting lists; "I will miss the next one" | Deployed, administrators only | `bridge/altar.js`, `src/members/altar.js` |
 | Prayer requests, notices, 31-day prayer guide, phone reminders, empty-room alert, own prayer record | Deployed, administrators only (notices appear as soon as one is put up) | the same files |
 | Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Deployed, administrators only (`prayerRoom.preview` in `feeds.json`) | `bridge/worker.js` |
-| Android app | Internal test live; closed test in Google Play | `android/`, `.github/workflows/android.yml` |
+| Android app | Internal test live; closed test approved and live since 28 December; change of tester group sent for review 30 December | `android/`, `.github/workflows/android.yml` |
 | iPhone app | Not started | |
 
 ## Articles, films and posts
@@ -29,7 +29,7 @@ _Last updated 30 December 2026._
   are too large for here and were sent to the owner, who keeps them.
 - **Threads for X**: `threads/`. **Cover art made by the workflow**: the `cover-art` branch.
 - **Dates to keep**: 15 January 2027, republish the FESTAC 77 article with an update, then a countdown each day to
-  12 February 2027. No automatic reminder is set for these.
+  12 February 2027. A reminder for 15 January, 9am New York time, is in the owner's Google Calendar.
 - **Automatic**: the site rebuilds every hour; new articles are announced once to Telegram and X; posts X refuses wait in a
   queue. Nothing on the site depends on a chat staying open.
 - **Looking at the live site from a place that cannot reach it**: run the "Probe a feed" workflow with the address.
@@ -47,7 +47,8 @@ _Last updated 30 December 2026._
    before members can use them. The owner makes the declaration.
 5. **Open to members**, only when the owner says so: the altar's parts with the link on each, and the Prayer Room by
    removing `"preview": true`, on the same day. Then add the CHANGELOG entry and update the welcome article.
-6. **Android closed test**: 12 testers for 14 days, then apply for production.
+6. **Android closed test**: once Google approves the tester group, send testers the join link. 12 testers must join and stay
+   for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.
 
 ## Decisions already made by the owner
