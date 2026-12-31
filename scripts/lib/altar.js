@@ -139,6 +139,8 @@ export const altarSections = () => `        <div id="tAltar" hidden>
             <form id="aSettings" novalidate>
               <label for="aLength">How long each watch lasts</label>
               <select id="aLength" name="hours"><option value="1">1 hour (168 watches a week)</option><option value="2">2 hours (84 watches a week)</option><option value="3">3 hours (56 watches a week)</option><option value="4">4 hours (42 watches a week)</option><option value="6">6 hours (28 watches a week)</option></select>
+              <label for="aFirst">Watches start at <span class="members__opt">(your own time today)</span></label>
+              <select id="aFirst" name="first"></select>
               <label for="aUsual">Places in each watch</label>
               <input id="aUsual" name="places" type="number" min="1" max="100" required>
               <label for="aMost">Watches one member may hold <span class="members__opt">(5 for a weekday team, 7 for every day)</span></label>

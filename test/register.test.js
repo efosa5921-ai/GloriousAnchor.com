@@ -53,6 +53,17 @@ test('the rules can change, an administrator can put one entry right, and a whol
   await assert.rejects(see({ do: 'fix', at: iso('09:00'), uid: P.yaw.uid, as: 'late' }), /no longer there/);
 });
 
+test('a watch that runs past midnight is kept as one, with those who came in after midnight', async () => {
+  await fresh(); await altar(s.env, P.boss, { do: 'settings', length: 3, first: 2, places: 20, most: 5 }, T('00:00', '02'));
+  for (const n of ['ama', 'kofi', 'yaw']) await altar(s.env, P[n], { do: 'take', slot: '1-23' }, T('00:10', '02'));
+  await altar(s.env, P.boss, { do: 'leader', slot: '1-23', uid: P.boss.uid }, T('00:10', '02'));
+  s.visit('b', P.boss.uid, iso('22:58'), iso('02:00', '05')); s.visit('a', P.ama.uid, iso('23:00'), iso('01:30', '05')); s.visit('k', P.kofi.uid, iso('00:10', '05'), iso('02:00', '05'));
+  await run(T('22:31'), T('02:15', '05'));
+  const r = await see(); const last = (n) => r.people.find((p) => p.name === n).turns.find((t) => t.at === iso('23:00'));
+  assert.deepEqual(['Boss', 'ama', 'kofi', 'yaw'].map((n) => last(n).state), ['present', 'present', 'late', 'absent']);
+  assert.deepEqual([last('kofi').in, last('kofi').mins, last('Boss').lead], [70, 110, true]); assert.deepEqual(s.book().closing, []);
+});
+
 test('only administrators see it; a deleted account leaves no name; an outage marks nobody', async () => {
   await fresh();
   for (const body of [{}, { do: 'mark', uid: P.ama.uid, on: false }]) await assert.rejects(register(s.env, P.ama, body), (e) => e.status === 403);

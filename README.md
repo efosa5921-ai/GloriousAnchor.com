@@ -274,9 +274,10 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
 - **Choosing takes two steps:** which days (weekdays, weekend, or single days), then which time. A team is the same hour
   on several days (`TEAMS` in both `altar.js` files) and is taken, changed or given up as a whole. "Weekdays" are Monday
   to Friday in GMT; the page shows the days as they fall for the visitor (Sunday to Thursday evenings in New York for
-  the watch at 00:00 GMT).
+  a watch between 00:00 and 05:00 GMT).
 - **"Your prayer times"** stands above the tabs, so a member sees their days, times and next watch on every tab.
-- **Setting up:** choose the length of a watch (1, 2, 3, 4 or 6 hours), the places in each and how many one member may
+- **Setting up:** choose the length of a watch (1, 2, 3, 4 or 6 hours), the hours at which watches start (`first`, the hour in
+  GMT of the first watch of a day, so the last one may run past midnight GMT; moving it moves everyone's watch with it), the places in each and how many one member may
   hold; then press Manage beside a time to name its leader, for one day, the weekday team, the weekend team or every day. A
   weekday team needs a limit of at least 5. Pastors can also offer to lead, and an administrator accepts.
 - **The register** (`bridge/register.js`, `POST /register`, administrators only): for the people an administrator puts

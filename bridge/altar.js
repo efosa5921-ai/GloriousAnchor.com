@@ -29,7 +29,7 @@ const bad = (message, code = 'not-possible') => new Problem(409, code, message);
 // ---- the timetable ------------------------------------------------------------------------------------------------
 
 export const BOOK = {
-  length: 3, places: 20, most: 5, // hours in a watch, places in a watch, watches one member may hold
+  length: 3, first: 0, places: 20, most: 5, // hours in a watch, the hour (GMT) at which the first watch of a day starts, places in a watch, watches one member may hold
   open: false, requestsOpen: false, guideOpen: false, // each part is for administrators only until one of them opens it
   leadersOpen: false, // pastors may see the timetable and offer to lead, before it is open to every member
   slots: {}, // by watch: { leader, leaderName, name, places, offers: [{ uid, name, days }] }
@@ -39,14 +39,14 @@ export const BOOK = {
   reminded: '', alerted: '', cleaned: '',
   marked: {}, rules: RULES, frozen: '', closing: [], // the register (register.js): who is on it and since when, its rules, the last watch begun, and those not yet written up
 };
-const slotIds = (length) => Array.from({ length: 7 * (24 / length) }, (_, i) => `${Math.floor((i * length) / 24)}-${String((i * length) % 24).padStart(2, '0')}`);
-const isSlot = (book, id) => typeof id === 'string' && /^[0-6]-\d\d$/.test(id) && Number(id.slice(2)) < 24 && Number(id.slice(2)) % book.length === 0;
+const slotIds = ({ length, first }) => Array.from({ length: 7 * (24 / length) }, (_, i) => `${Math.floor((i * length) / 24)}-${String(((i * length) % 24) + first).padStart(2, '0')}`);
+const isSlot = (book, id) => typeof id === 'string' && /^[0-6]-\d\d$/.test(id) && Number(id.slice(2)) < 24 && Number(id.slice(2)) % book.length === book.first;
 
-/** When a watch next starts; given its length, the start of the one going on now counts. (No watch runs past midnight GMT.) */
+/** When a watch next starts; given its length, the start of the one going on now counts, also when it began before midnight. */
 export function nextStart(id, now, length = 0) {
   const d = new Date(now); d.setUTCHours(Number(id.slice(2)), 0, 0, 0);
-  d.setUTCDate(d.getUTCDate() + ((Number(id[0]) - d.getUTCDay() + 7) % 7));
-  if (+d + length * HOUR <= +now) d.setUTCDate(d.getUTCDate() + 7);
+  d.setUTCDate(d.getUTCDate() + ((Number(id[0]) - d.getUTCDay() + 7) % 7) - 7);
+  while (+d + length * HOUR <= +now) d.setUTCDate(d.getUTCDate() + 7);
   return d;
 }
 /** The watch that starts at this moment. */
@@ -105,12 +105,16 @@ export function settle(book) {
   return moved;
 }
 
-/** Change how long a watch lasts: everybody goes to the watch that now covers the hour they had. */
-function relength(book, length) {
-  const to = (id) => `${id[0]}-${String(Math.floor(Number(id.slice(2)) / length) * length).padStart(2, '0')}`;
+/**
+ * Change how long a watch lasts, or the hour the first one starts. A longer or shorter watch takes in the people of the
+ * hours it covers; when only the start moves, every watch moves with its people, and stays on its day (in GMT).
+ */
+function relength(book, length, first) {
+  const old = book.first;
+  const to = (id) => `${id[0]}-${String(Math.floor((Number(id.slice(2)) - old) / length) * length + first).padStart(2, '0')}`;
   const slots = {};
   for (const [id, s] of Object.entries(book.slots).sort()) { const t = to(id); slots[t] = slots[t] ? { ...s, ...slots[t] } : s; }
-  book.slots = slots; book.length = length;
+  book.slots = slots; book.length = length; book.first = first;
   for (const [uid, p] of Object.entries(book.people)) {
     p.slots = [...new Set(p.slots.map(to))].filter((id) => slots[id]?.leader !== uid); p.away = {};
     p.wants = p.wants.map((w) => ({ ...w, from: w.from && to(w.from), to: to(w.to) })).filter((w, i, all) => w.from !== w.to && !p.slots.includes(w.to) && all.findIndex((x) => x.to === w.to) === i);
@@ -134,9 +138,9 @@ function view(book, notices, { uid, profile, admin }, now) {
   const me = book.people[uid] || { slots: [], wants: [], away: {}, news: [] };
   const awayFrom = (p, id) => Boolean(p.away[id] && p.away[id] === nextStart(id, now, book.length).toISOString());
   const inSlot = (id) => Object.entries(book.people).filter(([, p]) => p.slots.includes(id)).map(([who, p]) => ({ ...(admin ? { uid: who } : {}), name: p.name, country: p.country, away: awayFrom(p, id) || undefined })).sort((a, b) => a.name.localeCompare(b.name));
-  const ids = slotIds(book.length);
+  const ids = slotIds(book);
   return {
-    ...base, length: book.length, places: book.places, most: book.most, pastor: isPastor(profile), joining: book.open || admin,
+    ...base, length: book.length, first: book.first, places: book.places, most: book.most, pastor: isPastor(profile), joining: book.open || admin,
     slots: ids.map((id) => {
       const s = book.slots[id] || {};
       return { id, n: n[id] || 0, places: placesIn(book, id), waiting: waits[id] || undefined, leader: s.leaderName || undefined, name: s.name || undefined, offered: s.offers?.some((o) => o.uid === uid) || undefined, ...(admin ? { own: s.places, leaderId: s.leader || undefined, offers: s.offers?.length ? s.offers : undefined, people: inSlot(id) } : {}) };
@@ -218,12 +222,14 @@ const MEMBER = {
 };
 
 const ADMIN = {
-  settings(book, who, { length, places, most }, now) {
+  settings(book, who, { length, first, places, most }, now) {
     const hours = Number(length);
     if (!LENGTHS.includes(hours)) throw bad('A watch can last 1, 2, 3, 4 or 6 hours.');
-    if (hours !== book.length) {
-      relength(book, hours);
-      book.closing = book.closing.filter((c) => +new Date(c.at) + c.len * HOUR <= +now); book.frozen = begun(hours, now).toISOString(); // the watch going on now is left out of the register
+    const start = first === undefined ? book.first % hours : Number(first);
+    if (!Number.isInteger(start) || start < 0 || start >= hours) throw bad('Please choose when the watches start from the list.');
+    if (hours !== book.length || start !== book.first) {
+      relength(book, hours, start);
+      book.closing = book.closing.filter((c) => +new Date(c.at) + c.len * HOUR <= +now); book.frozen = begun(book, now).toISOString(); // the watch going on now is left out of the register
     }
     book.places = whole(places, 1, 100, book.places); book.most = whole(most, 1, 14, book.most);
   },
@@ -515,7 +521,7 @@ export async function tick(env, now = new Date()) {
   if (!first) return ['no altar yet'];
   let book = { ...BOOK, ...first };
   if (book.open || book.leadersOpen) {
-    const len = book.length * HOUR; const start = new Date(Math.floor(+now / len) * len); const next = new Date(+start + len);
+    const len = book.length * HOUR; const start = begun(book, now); const next = new Date(+start + len);
     if (next - now <= 30 * 60e3 && book.reminded !== next.toISOString()) {
       const id = slotAt(next); const key = next.toISOString();
       ({ data: book } = await change(env, 'book', BOOK, (b) => {

@@ -19,7 +19,8 @@ export const RULES = { late: 5, stay: 50, notice: 24 }; // minutes allowed; per 
 const STATES = ['present', 'late', 'absent', 'excused'];
 const dayOf = (iso) => `register-${iso.slice(0, 10)}`;
 const slotAt = (d) => `${d.getUTCDay()}-${String(d.getUTCHours()).padStart(2, '0')}`;
-export const begun = (length, now) => new Date(Math.floor(+now / (length * HOUR)) * length * HOUR);
+/** When the watch going on now began. */
+export const begun = ({ length, first }, now) => new Date(Math.floor((+now - first * HOUR) / (length * HOUR)) * length * HOUR + first * HOUR);
 
 /** Present, late, absent or excused, from the facts of one watch. Someone who came is never "excused". */
 export function judge(p, len, rules) {
@@ -52,10 +53,10 @@ function expected(book, start) {
 /** Part of the run every two minutes. `BOOK` is the empty timetable. */
 export async function keepRegister(env, book, BOOK, now) {
   const did = [];
-  const start = begun(book.length, now); const key = start.toISOString();
+  const start = begun(book, now); const key = start.toISOString();
   if (book.frozen !== key && Object.keys(book.marked).length) {
     ({ data: book } = await change(env, 'book', BOOK, (b) => {
-      if (b.frozen === key || b.length !== book.length) return false;
+      if (b.frozen === key || b.length !== book.length || b.first !== book.first) return false;
       b.frozen = key;
       const who = now - start <= HOUR / 2 ? expected(b, start) : {}; // if we were away for longer than that, better nothing than something unfair
       if (Object.keys(who).length) { b.closing.push({ at: key, len: b.length, who }); did.push(`register: ${Object.keys(who).length} expected`); }
@@ -64,8 +65,8 @@ export async function keepRegister(env, book, BOOK, now) {
   const item = book.closing.find((c) => +new Date(c.at) + c.len * HOUR + WAIT <= +now);
   if (!item) return did;
   const from = new Date(item.at); const end = new Date(+from + item.len * HOUR);
-  // A visit is filed under the day it began, and a watch never runs past midnight: today's and yesterday's are enough.
-  const visits = (await Promise.all([from, new Date(+from - 24 * HOUR)].map((d) => find(env, 'attendance', { day: d.toISOString().slice(0, 10) })))).flat();
+  // A visit is filed under the day it began: the day before, the day of the watch and, when it runs past midnight, the day after.
+  const visits = (await Promise.all([...new Set([+from - 24 * HOUR, +from, +end - 1].map((d) => new Date(d).toISOString().slice(0, 10)))].map((day) => find(env, 'attendance', { day })))).flat();
   const people = {};
   for (const [uid, { name, country, ...p }] of Object.entries(item.who)) people[uid] = { ...p, ...presence(visits.filter((v) => v.uid === uid), from, end, now) };
   await change(env, dayOf(item.at), { turns: {} }, (d) => { if (d.turns[item.at]) return false; d.turns[item.at] = { len: item.len, people }; });

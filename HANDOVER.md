@@ -43,7 +43,8 @@ _Last updated 30 December 2026._
 1. **Done 30 December:** `firestore.rules` published in Firebase with the altar's section, and the "Prayer Room bridge"
    log confirms it. Publish again whenever that file changes, then run the workflow and read its log.
 2. **Try the altar live** as an administrator. Settings saved 31 December: 3-hour watches (56 a week), 20 places, 5
-   watches a member (a weekday team needs 5). The owner wants one set of people for Monday to Friday and another for
+   watches a member (a weekday team needs 5). By the owner's choice they start at 02:00, 05:00, 08:00 ... GMT, which is
+   12, 3, 6 and 9 in New York (in winter) and in Nigeria. The owner wants one set of people for Monday to Friday and another for
    Saturday and Sunday. Still to do: name the leaders with the owner (or press "Open to pastors first", when they say so), and try reminders on a real phone.
 3. **Prayer Room test** by the owner: join from the members' page on a device where Zoom is not signed in as the host,
    stay three minutes (put out or not?), leave, reopen the same Zoom link without pressing Join (refused or not?). Then

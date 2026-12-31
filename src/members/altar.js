@@ -32,8 +32,8 @@ const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 /** The start of this week's (or the running) turn of a watch. */
 function startOf(id, now = Date.now()) {
   const d = new Date(now); d.setUTCHours(Number(id.slice(2)), 0, 0, 0);
-  d.setUTCDate(d.getUTCDate() + ((Number(id[0]) - d.getUTCDay() + 7) % 7));
-  if (+d + V.length * HOUR <= now) d.setUTCDate(d.getUTCDate() + 7);
+  d.setUTCDate(d.getUTCDate() + ((Number(id[0]) - d.getUTCDay() + 7) % 7) - 7); // last week's may still be going on, past midnight
+  while (+d + V.length * HOUR <= now) d.setUTCDate(d.getUTCDate() + 7);
   return d;
 }
 const clock = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -341,11 +341,21 @@ function drawTimes() {
   soon && room ? button('Join the Prayer Room', () => { open('home'); join.click(); }) : go('See or change', true));
 }
 
+/** The hours at which the watches can start, in the administrator's own time: "12 AM, 3 AM, 6 AM ...". */
+function drawStarts(length, chosen) {
+  const box = $('aSettings').elements.first; const hour = (h) => { const d = new Date(); d.setUTCHours(h, 0, 0, 0); return d; };
+  box.replaceChildren(...Array.from({ length }, (_, first) => {
+    const starts = Array.from({ length: 24 / length }, (_x, i) => hour(first + i * length)).sort((a, b) => a.getHours() - b.getHours() || a.getMinutes() - b.getMinutes());
+    return h('option', { value: String(first) }, length === 1 ? 'Every hour' : starts.map((d) => clock(d).replace(/:00/, '')).join(', '));
+  }));
+  box.value = String(chosen % length);
+}
+
 function drawAdmin() {
   $('aSetup').hidden = !V.admin; $('aRegister').hidden = $('aAllow').hidden = !V.admin; $('hNoticeForm').hidden = !V.admin;
   if (!V.admin) return;
   const f = $('aSettings');
-  if (!f.contains(document.activeElement)) { f.elements.hours.value = String(V.length); f.elements.places.value = V.places; f.elements.most.value = V.most; }
+  if (!f.contains(document.activeElement)) { f.elements.hours.value = String(V.length); f.elements.places.value = V.places; f.elements.most.value = V.most; drawStarts(V.length, V.first || 0); }
   const bare = V.slots.filter((s) => !s.leader).length;
   const offers = new Map(); // by person and time, so that an offer for five days is one line
   for (const s of V.slots) for (const o of s.offers || []) { const k = `${o.uid}|${s.id.slice(2)}`; (offers.get(k) || offers.set(k, { ...o, ids: [] }).get(k)).ids.push(s.id); }
@@ -597,11 +607,13 @@ function wire() {
   setInterval(() => { if (V && !document.hidden && !busy) drawTimes(); }, 30e3); // "in 25 minutes" keeps counting
   document.addEventListener('visibilitychange', () => { if (V && !document.hidden && !busy) drawTimes(); });
   $('aSettings').addEventListener('submit', (e) => {
-    e.preventDefault(); const f = e.target.elements; const length = Number(f.hours.value);
+    e.preventDefault(); const f = e.target.elements; const length = Number(f.hours.value); const first = Number(f.first.value);
     if (length !== V.length && !confirm(`Change every watch to ${many(length, 'hour')}? Members keep the watch that covers the hour they have now.`)) return;
+    if (length === V.length && first !== (V.first || 0) && !confirm('Move every watch to these times? Anyone who has a watch, or leads one, moves with it. They are not sent a message.')) return;
     changing = null; managing = '';
-    altar({ do: 'settings', length, places: f.places.value, most: f.most.value }, 'Saved.');
+    altar({ do: 'settings', length, first, places: f.places.value, most: f.most.value }, 'Saved.');
   });
+  $('aLength').addEventListener('change', () => drawStarts(Number($('aLength').value), V.first || 0));
   $('gMonth').addEventListener('change', () => { month = $('gMonth').value; opened = ''; register(); allowances(); });
   $('gCsv').addEventListener('click', csv);
   $('gWho').parentElement.addEventListener('toggle', () => { if (G) drawRegister(); }); // the list of members may have arrived since

@@ -1,6 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { altar, watches } from '../bridge/altar.js';
+import { altar, nextStart, watches } from '../bridge/altar.js';
 import { held } from '../bridge/store.js';
 import { fakeStore } from './fake-store.js';
 
@@ -84,4 +84,22 @@ test('anyone named to lead sees their own times and group, even before the altar
   const v = await act(ama, { do: 'see' });
   assert.deepEqual(v.leads.map((l) => l.id).sort(), ['0-18', '6-18']); assert.deepEqual(v.news, [{ kind: 'leader', slot: '6-18', days: 'weekend' }]); assert.equal(v.joining, false);
   assert.equal((await act(ama, { do: 'seen' })).news.length, 0);
+});
+
+test('the watches can start at another hour: each moves with its people, and the last runs past midnight', async () => {
+  await fresh(); await open();
+  await act(ama, { do: 'join', slot: '1-12', days: 'weekdays' }); await act(boss, { do: 'leader', slot: '1-21', days: 'weekdays', uid: john.uid });
+  await no(act(boss, { do: 'settings', length: 3, first: 3, places: 2, most: 5 }), /from the list/);
+  const v = await act(boss, { do: 'settings', length: 3, first: 2, places: 2, most: 5 });
+  assert.equal(v.slots.length, 56); assert.equal(v.first, 2); assert.deepEqual([...new Set(v.slots.map((x) => x.id.slice(2)))], ['02', '05', '08', '11', '14', '17', '20', '23']);
+  assert.deepEqual(mine(await act(ama, { do: 'see' })), ['1-14', '2-14', '3-14', '4-14', '5-14']);
+  assert.deepEqual((await act(john, { do: 'see' })).leads.map((l) => l.id), ['1-23', '2-23', '3-23', '4-23', '5-23']);
+  await no(act(ama, { do: 'take', slot: '1-12' }), /timetable has changed/);
+  assert.equal((await act(boss, { do: 'settings', length: 3, places: 4, most: 5 })).first, 2, 'a page from before the change leaves it alone');
+  // Tuesday 01:00 GMT is still Monday's last watch.
+  const now = new Date('2027-01-05T01:00:00Z');
+  assert.equal(nextStart('1-23', now, 3).toISOString(), '2027-01-04T23:00:00.000Z'); assert.equal(nextStart('1-23', now).toISOString(), '2027-01-11T23:00:00.000Z');
+  assert.equal(nextStart('2-02', now, 3).toISOString(), '2027-01-05T02:00:00.000Z');
+  assert.deepEqual(mine(await act(boss, { do: 'settings', length: 6, first: 2, places: 2, most: 5 })), []);
+  assert.deepEqual(mine(await act(ama, { do: 'see' })), ['1-14', '2-14', '3-14', '4-14', '5-14']);
 });
