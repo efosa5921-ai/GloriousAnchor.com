@@ -751,7 +751,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .members__card h2 { font-family: var(--serif); font-size: 1.35rem; margin: 0 0 10px; }
 .members__card p { margin: 0 0 12px; line-height: 1.55; }
 .members__card label, .members__teams legend { display: block; font-weight: 600; font-size: .92rem; margin: 14px 0 6px; }
-.members__card input[type="text"], .members__card input[type="email"], .members__card input[type="tel"], .members__card input[type="url"], .members__card input[type="number"], .members__card input[type="date"], .members__card select, .members__card textarea {
+.members__card input[type="text"], .members__card input[type="password"], .members__card input[type="email"], .members__card input[type="tel"], .members__card input[type="url"], .members__card input[type="number"], .members__card input[type="date"], .members__card select, .members__card textarea {
   width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px; }
 .members__card input:focus-visible, .members__card select:focus-visible, .members__card textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .members__card .btn { cursor: pointer; font: inherit; font-weight: 600; min-height: 44px; margin-top: 14px; text-decoration: none; display: inline-block; }

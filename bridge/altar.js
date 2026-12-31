@@ -3,6 +3,7 @@
  *
  *   POST /altar      the timetable, and everything done to it: choosing, changing and giving up a watch, naming
  *                    leaders, notices, and opening each part to every member. Body: { do: '...', ... }
+ *   POST /host-key   the room's host key in Zoom: entered by an administrator, shown to the leader on duty
  *   POST /requests   prayer requests: ask, approve, "I prayed", answered
  *   POST /device     this phone or browser wants reminders, or no longer does
  *   every 2 minutes  reminders before a watch, the empty-room alert, and sending whatever is waiting to be sent
@@ -300,6 +301,28 @@ const HANDOVER = 10 * 60e3;
 export async function onDuty(env, uid, now = new Date()) {
   const book = { ...BOOK, ...((await load(env, 'book')).data || {}) };
   return slotIds(book).some((id) => book.slots[id]?.leader === uid && +nextStart(id, now, book.length) - HANDOVER <= +now);
+}
+
+/**
+ * POST /host-key: with the host key somebody in the meeting becomes its host in Zoom and can mute people. Zoom no longer
+ * tells programs the key, so an administrator types it in once. It is kept in altar/hostkey, which only the bridge can
+ * read; it is given to the leader on duty and to nobody else, and never put in an error or a log.
+ */
+export async function hostKey(env, who, body, now = new Date()) {
+  const what = String(body?.do || 'show');
+  if (what === 'show') {
+    if (!(await onDuty(env, who.uid, now))) throw new Problem(403, 'not-on-duty', 'The host key is shown only to the leader of a prayer watch, from ten minutes before it starts until it ends.');
+    const key = (await load(env, 'hostkey')).data?.key;
+    if (!key) throw bad('The host key has not been entered yet. Please ask an administrator.', 'no-key');
+    return { key };
+  }
+  if (!(await isAdmin(env, who))) throw new Problem(403, 'admins', 'Only administrators can do that.');
+  if (what === 'state') { const d = (await load(env, 'hostkey')).data; return { saved: Boolean(d?.key), at: d?.key ? d.at : undefined }; }
+  if (what !== 'save' && what !== 'remove') throw new Problem(400, 'unknown', 'That is not something this page can do.');
+  const key = what === 'save' ? String(body.key || '').replace(/\s+/g, '') : '';
+  if (what === 'save' && !/^\d{6,10}$/.test(key)) throw bad('A host key is six to ten digits. You will find it on your Zoom profile page.');
+  await change(env, 'hostkey', {}, (d) => { d.key = key; d.at = now.toISOString(); });
+  return { saved: Boolean(key), at: key ? now.toISOString() : undefined };
 }
 
 /** POST /claims */

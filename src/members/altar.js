@@ -345,6 +345,15 @@ async function showKey() {
   b.disabled = false;
 }
 
+/** For administrators: whether a host key has been entered. The key itself is never sent back to this card. */
+async function keyState(body = { do: 'state' }, done = '') {
+  try {
+    const k = await kit.ask('/host-key', body);
+    $('kState').textContent = k.saved ? `Entered on ${new Date(k.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}. Leaders on duty can use it.` : 'Not entered yet, so leaders cannot use it.';
+    $('kRemove').hidden = !k.saved; if (done) { $('kForm').reset(); kit.say(done); }
+  } catch (err) { if (done) kit.say(err.message, true); }
+}
+
 function drawTimes() {
   drawKey();
   const box = $('mTimes'); const ids = V.slots ? [...new Set([...V.mine.map((m) => m.id), ...V.leads.map((l) => l.id)])] : [];
@@ -642,6 +651,8 @@ function wire() {
   window.addEventListener('hashchange', () => { if (V && TABS[location.hash.slice(1)]) open(location.hash.slice(1)); });
   for (const b of $('aModes').children) b.addEventListener('click', () => { mode = b.dataset.mode; managing = ''; draw(); });
   $('mKeyShow')?.addEventListener('click', showKey);
+  $('kForm').addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); keyState({ do: 'save', key: $('kKey').value }, 'The host key is saved.'); });
+  $('kRemove').addEventListener('click', () => { if (confirm('Remove the host key? Leaders will not be able to use it until you enter it again.')) keyState({ do: 'remove' }, 'The host key is removed.'); });
   setInterval(() => { if (V && !document.hidden && !busy) drawTimes(); }, 30e3); // "in 25 minutes" keeps counting
   document.addEventListener('visibilitychange', () => { if (V && !document.hidden && !busy) drawTimes(); });
   $('aSettings').addEventListener('submit', (e) => {
@@ -689,6 +700,7 @@ export async function startAltar(lent) {
   const wanted = TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
   draw();
   if (wanted !== 'home') open(wanted);
+  if (kit.admin) keyState();
   if (V.slots) { drawReminders(); drawRecord().catch(() => {}); }
   return { serving: Boolean(V.mine?.length || V.leads?.length) };
 }
