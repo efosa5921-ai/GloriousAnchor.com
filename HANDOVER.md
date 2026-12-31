@@ -53,7 +53,8 @@ _Last updated 30 December 2026._
    run the "Prayer Room bridge" workflow and read the log. If switching a link off puts people out, set `LINK_OFF` to
    `"on-leave"` in `bridge/wrangler.toml`.
    The leader on duty can show the room's Zoom host key on the members' page during their own watch, claim host and mute
-   people (the owner's choice; the room is on the ministry's Zoom account). Still to try with a real leader: claiming
+   people (the owner's choice; the room is on the ministry's Zoom account). "Request permission to unmute" is on "for now" (owner,
+   31 Dec 2026), so hosts can unmute those who agreed. Still to try with a real leader: claiming
    host, and handing over from one leader to the next.
 4. **Data safety form** in Google Play: add watches, prayer requests, reminder addresses and Prayer Room attendance
    before members can use them. The owner makes the declaration.

@@ -62,7 +62,8 @@ function roomSettings(env, from = new Date()) {
       approval_type: 1, registration_type: 1, // nobody gets in until we approve them: a stranger who finds Zoom's sign-up page stays waiting for ever
       registrants_confirmation_email: false, registrants_email_notification: false, email_notification: false, // members get their link from the members' page, never by email
       join_before_host: true, jbh_time: 0, waiting_room: false, meeting_authentication: false, // the room opens for whoever arrives first
-      mute_upon_entry: true, host_video: false, participant_video: false, auto_recording: 'none', audio: 'both',
+      mute_upon_entry: true, request_permission_to_unmute_participants: true, // the leader may unmute those who agreed when Zoom asked them
+      host_video: false, participant_video: false, auto_recording: 'none', audio: 'both',
     },
   };
 }
@@ -347,6 +348,11 @@ export async function upkeep(env, now = new Date()) {
   if (m.data.settings && m.data.settings.approval_type !== 1) {
     const r = await zoom(env, 'PATCH', `/meetings/${room.meetingId}`, { settings: { approval_type: 1 } });
     did.push(r.ok ? 'set the room so that nobody gets in until approved' : `Zoom would NOT set the room to "nobody in until approved" (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`); // not fatal: the rest of upkeep still matters
+  }
+  // Zoom keeps this only while "Request permission to unmute" is on in the account, so it is set again if it was lost.
+  if (m.data.settings && m.data.settings.request_permission_to_unmute_participants === false) {
+    const r = await zoom(env, 'PATCH', `/meetings/${room.meetingId}`, { settings: { request_permission_to_unmute_participants: true } });
+    did.push(r.ok ? 'asked Zoom to let people agree to be unmuted' : `Zoom would NOT let people agree to be unmuted (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
   }
   // Anyone Zoom lists as approved must be a member whose minutes are running. Everyone else is switched off:
   // links whose time has passed, and anybody who registered themselves on Zoom's own page.

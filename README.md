@@ -234,6 +234,8 @@ Worker (free plan) that sits between the page, Zoom and Firestore:
   tells programs the key, so an administrator types it in on the altar ("Set up the altar"); it is kept in `altar/hostkey`,
   which only the bridge can read. It opens every meeting of that Zoom login: when a leader steps down, change it in Zoom
   and then on the altar.
+- **Unmuting:** the room asks people once whether hosts may unmute them (`request_permission_to_unmute_participants`; it
+  needs "Request permission to unmute" on in the Zoom account). Those who refuse are asked each time.
 - A device signed in to Zoom as the room's host always comes in as the host, whatever link was used. Such a visit is
   recorded under the host's own member account (`hostUid` in `bridge/room`, learned when the host presses Join).
 - `POST /zoom/webhook`: Zoom reports who came in and left. Each stay becomes one `attendance/{id}` document (member's
