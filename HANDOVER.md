@@ -75,7 +75,7 @@ real people: the invitation link, claiming host and handing over, and reminders 
 
 - Prayer never stops: the aim is 24 hours a day, seven days a week, led by pastors.
 - A member keeps weekday watches or weekend watches, never both. Anybody may still come in to pray at any time.
-- There is one founder, one international president and one leader of the pastors in the whole organization. A role can be marked so ("Only one person in the whole organization"); the president's is not on the invitation's list.
+- There is one founder, one international president, one leader of the pastors, one treasurer, one evangelism leader and one media leader in the whole organization. A role can be marked so ("Only one person in the whole organization"); the president's is not on the invitation's list.
 - Everyone who receives an allowance belongs to one prayer watch, and to one only; they cannot take another. Those who only come to pray are free.
 - First name and last name are both required. Every group link is for every member (`membersApproval: false`).
 - Members get their Zoom link only from the Join button. 100 people in the room is enough for now.
