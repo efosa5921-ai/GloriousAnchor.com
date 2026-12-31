@@ -26,7 +26,9 @@ _Last updated 30 December 2026._
 - **Writers' pages**: `writers.json`. **What's new**: `CHANGELOG.md`. **Bible quizzes**: `quizzes.json`.
 - **Films**: `videos/articles/` has "FESTAC 77 at fifty" and "Nigeria: The Lease" with their posters and YouTube text;
   `video-scripts/` has the scripts and shot list. The Facebook cut and the vertical teaser of "The Lease" (24 December)
-  are too large for here and were sent to the owner, who keeps them.
+  are too large for here. They are on the owner's MacBook Air, in `Documents/gloriousanchor/Videos/` (outside this
+  repository): `nigeria-the-lease-facebook_2.mp4` (7 min 36 s, wide) and `nigeria-the-lease-teaser-vertical_2.mp4`
+  (43 s, upright). Do not make them again.
 - **Threads for X**: `threads/`. **Cover art made by the workflow**: the `cover-art` branch.
 - **Dates to keep**: 15 January 2027, republish the FESTAC 77 article with an update, then a countdown each day to
   12 February 2027. A reminder for 15 January, 9am New York time, is in the owner's Google Calendar.
