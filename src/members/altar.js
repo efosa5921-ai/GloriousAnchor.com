@@ -7,9 +7,10 @@ const HOUR = 3600e3;
 let kit = null; // what members.js lends us: { ask, say, explain, user, admin, people, record }
 let V = null; // the last answer from the bridge
 let R = null; // the last list of prayer requests
-let changing = ''; // the watch being changed for another
+let changing = null; // the time being changed for another: { slot, days }
+let mode = 'weekdays'; // what the timetable offers: a weekday team, a weekend team, or 'one' day at a time
 let day = ''; // the weekday shown in the timetable
-let managing = ''; // the watch an administrator has opened
+let managing = ''; // the watch an administrator has opened: its id, after the name of the team if it is one
 let busy = false;
 
 /** Make an element: h('p', { class: 'x' }, 'text', child, …). Text is always set as text, never as HTML. */
@@ -49,6 +50,40 @@ function until(d) {
 }
 const slot = (id) => V.slots.find((s) => s.id === id);
 
+// ---- teams: the same hour on several days, as in bridge/altar.js -------------------------------------------------
+
+const TEAMS = { weekdays: [1, 2, 3, 4, 5], weekend: [6, 0], daily: [1, 2, 3, 4, 5, 6, 0] };
+const watches = (id, days) => (TEAMS[days] ? TEAMS[days].map((d) => `${d}-${id.slice(2)}`) : [id]);
+const soonest = (ids) => [...ids].sort((a, b) => startOf(a) - startOf(b))[0];
+/** The days in the visitor's own time: a watch at 00:00 GMT on Monday is on Sunday evening in New York. */
+function dayNames(id, days, style = 'long') {
+  if (days === 'daily') return 'Every day';
+  const ids = watches(id, days); const first = weekday(startOf(ids[0]), style);
+  return ids.length === 1 ? first : `${first} ${days === 'weekend' ? 'and' : 'to'} ${weekday(startOf(ids[ids.length - 1]), style)}`;
+}
+const said = ({ slot: id, days }) => `${dayNames(id, days)}, ${range(id)}`;
+/** Put watches together again as teams, so that five days read as one line: [{ slot, days, ids }], the soonest first. */
+function grouped(ids) {
+  const out = [];
+  for (const hour of new Set(ids.map((id) => id.slice(2)))) {
+    let left = ids.filter((id) => id.slice(2) === hour);
+    for (const days of ['daily', 'weekdays', 'weekend']) {
+      const team = watches(`1-${hour}`, days);
+      if (team.every((id) => left.includes(id))) { out.push({ slot: team[0], days, ids: team }); left = left.filter((id) => !team.includes(id)); }
+    }
+    for (const id of left) out.push({ slot: id, days: undefined, ids: [id] });
+  }
+  return out.sort((a, b) => startOf(soonest(a.ids)) - startOf(soonest(b.ids)));
+}
+const key = (g) => `${g.days || 'one'}:${g.slot}`;
+const joined = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+/** Who leads these watches, in a few words. */
+function ledBy(ids) {
+  const names = [...new Set(ids.map((id) => slot(id)?.leader).filter(Boolean))];
+  if (!names.length) return '';
+  return `${joined(names)}${ids.every((id) => slot(id)?.leader) ? '' : ' on some days'}`;
+}
+
 // ---- asking the bridge --------------------------------------------------------------------------------------------
 
 async function act(path, body, done = '') {
@@ -77,7 +112,7 @@ const requests = (body, done) => act('/requests', body, done);
 // ---- tabs ---------------------------------------------------------------------------------------------------------
 
 const TABS = { home: 'tHome', altar: 'tAltar', requests: 'tRequests', guide: 'tGuide' };
-const allowed = (tab) => tab === 'home' || kit.admin || V?.[{ altar: 'open', requests: 'requestsOpen', guide: 'guideOpen' }[tab]];
+const allowed = (tab) => tab === 'home' || kit.admin || (tab === 'altar' && Boolean(V?.slots)) || V?.[{ altar: 'open', requests: 'requestsOpen', guide: 'guideOpen' }[tab]];
 function open(tab, scroll = true) {
   if (!V || !TABS[tab] || !allowed(tab)) tab = 'home';
   for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== tab;
@@ -98,13 +133,24 @@ function gate(id, part, isOpen, what) {
   box.replaceChildren(h('p', { class: 'members__small members__preview' }, isOpen ? 'Open to every member. ' : 'Only administrators see this until it is opened. ', link(isOpen ? 'Hide it from members' : 'Open to every member', flip)));
 }
 
+/** The timetable opens in two steps: to pastors, so that they can offer to lead, and then to every member. */
+function gateAltar() {
+  const box = $('aGate'); box.hidden = !kit.admin;
+  if (!kit.admin) return;
+  const flip = (part, on, ask, done) => () => { if (confirm(ask)) altar({ do: 'open', part, on }, done); };
+  const toAll = link('Open to every member', flip('altar', true, 'Open the prayer altar to every member now?', 'Open. Every member can see it now.'));
+  box.replaceChildren(h('p', { class: 'members__small members__preview' }, V.open ? ['Open to every member. ', link('Hide it from members', flip('altar', false, 'Hide the prayer altar from members? Nothing is deleted.', 'Hidden from members.'))]
+    : V.leadersOpen ? ['Open to pastors and heads of ministry, who can offer to lead. Members do not see it yet. ', toAll, ' ', link('Hide it from pastors', flip('leaders', false, 'Hide the prayer altar from pastors? Nothing is deleted, and anyone you have named still sees their own times.', 'Hidden from pastors.'))]
+      : ['Only administrators, and anyone you name to lead, see this. ', link('Open to pastors first', flip('leaders', true, 'Let pastors and heads of ministry see the times and offer to lead?', 'Open to pastors. They can offer to lead now.')), ' ', toAll]));
+}
+
 // ---- the watches --------------------------------------------------------------------------------------------------
 
 function newsLine(n) {
-  const when = V.slots.some((s) => s.id === n.slot) ? named(n.slot) : 'a watch';
+  const when = V.slots.some((s) => s.id === n.slot) ? said({ slot: n.slot, days: n.days || (n.daily ? 'daily' : undefined) }) : 'a watch';
   if (n.kind === 'moved') return n.from ? `Your watch has been changed. You are now on ${when}.` : `A place came free. You are now on ${when}.`;
-  if (n.kind === 'leader') return `You have been asked to lead the watch on ${when}${n.daily ? ', and the same hour every day' : ''}. Your group is listed below.`;
-  return `You are no longer on the watch on ${when}. Please choose another below.`;
+  if (n.kind === 'leader') return `You have been asked to lead the prayer watch: ${when}. Your group is listed below.`;
+  return `You are no longer on the watch: ${when}. Please choose another below.`;
 }
 
 function calendar() {
@@ -122,96 +168,143 @@ function drawMine() {
   const box = $('aMine');
   const bits = [];
   if (V.news.length) bits.push(h('div', { class: 'altar__news', role: 'status' }, V.news.map((n) => h('p', {}, newsLine(n))), link('Thank you, I have seen this', () => altar({ do: 'seen' }))));
-  if (!V.mine.length && !V.leads.length) bits.push(h('p', {}, 'You have not chosen a watch yet. Pick a time below that you can keep every week.'));
+  const offered = grouped(V.slots.filter((s) => s.offered).map((s) => s.id));
+  for (const g of offered) bits.push(h('p', { class: 'altar__flag' }, `You have offered to lead: ${said(g)}. An administrator will confirm it. `, link('Withdraw', () => altar({ do: 'offer', slot: g.slot, days: g.days, on: false }, 'Your offer is withdrawn.'))));
+  if (!V.mine.length && !V.leads.length && !offered.length) bits.push(h('p', {}, V.joining ? 'You have not chosen a time yet. Choose one below that you can keep every week.' : 'You have no prayer time yet. Offer to lead one below.'));
   const list = h('ul', { class: 'altar__mine' });
-  for (const m of [...V.mine].sort((a, b) => startOf(a.id) - startOf(b.id))) {
-    const s = slot(m.id);
-    const want = V.wants.find((w) => w.from === m.id);
-    list.append(h('li', { class: changing === m.id ? 'is-changing' : '' },
-      h('strong', {}, named(m.id)),
-      h('span', { class: 'members__small' }, [running(m.id) ? 'On now' : until(startOf(m.id)).replace(/^in/, 'Next: in'), s.leader ? `led by ${s.leader}` : 'leader to be named'].join(' · ')),
-      m.away ? h('span', { class: 'altar__flag' }, 'You have told us you will miss the next one. ', link('I can make it after all', () => altar({ do: 'away', slot: m.id, on: false }, 'Thank you. You are expected as usual.'))) : null,
-      want ? h('span', { class: 'altar__flag' }, `Waiting to change to ${named(want.to)}. You keep this watch until a place comes free. `, link('Stop waiting', () => altar({ do: 'unwait', slot: want.to }, 'You have stopped waiting. Your watch is unchanged.'))) : null,
+  for (const g of grouped(V.leads.map((l) => l.id))) {
+    const next = soonest(g.ids);
+    list.append(h('li', {}, h('strong', {}, said(g)), h('span', { class: 'members__small' }, `You lead this · ${nextLine(next)}`)));
+  }
+  for (const g of grouped(V.mine.map((m) => m.id))) {
+    const mine = g.ids.map((id) => V.mine.find((m) => m.id === id));
+    const wants = V.wants.filter((w) => w.from && g.ids.includes(w.from));
+    const away = mine.filter((m) => m.away); const next = soonest(g.ids); const missable = soonest(mine.filter((m) => !m.away).map((m) => m.id)); const leader = ledBy(g.ids);
+    const now = changing && key(changing) === key(g);
+    list.append(h('li', { class: now ? 'is-changing' : '' },
+      h('strong', {}, said(g)),
+      h('span', { class: 'members__small' }, `${nextLine(next)} · ${leader ? `led by ${leader}` : 'leader to be named'}`),
+      ...away.map((m) => h('span', { class: 'altar__flag' }, `You have told us you will miss ${weekday(startOf(m.id))}. `, link('I can make it after all', () => altar({ do: 'away', slot: m.id, on: false }, 'Thank you. You are expected as usual.')))),
+      ...wants.map((want) => h('span', { class: 'altar__flag' }, `Waiting to change to ${named(want.to)}. You keep this watch until a place comes free. `, link('Stop waiting', () => altar({ do: 'unwait', slot: want.to }, 'You have stopped waiting. Your watch is unchanged.')))),
       h('span', { class: 'members__tools' },
-        changing === m.id ? link('Keep this watch', () => { changing = ''; draw(); }) : link('Change', () => { changing = m.id; draw(); $('aBoard').scrollIntoView({ block: 'start', behavior: 'smooth' }); }),
-        m.away ? null : link('I cannot make the next one', () => altar({ do: 'away', slot: m.id, on: true }, 'Thank you for telling us. Your leader can see it.')),
-        link('Give up', () => { if (confirm(`Give up your watch on ${named(m.id)}? Someone else may take the place.`)) { if (changing === m.id) changing = ''; altar({ do: 'leave', slot: m.id }, 'You have given up that watch.'); } }))));
+        now ? link('Keep this time', () => { changing = null; draw(); }) : link('Change', () => { changing = { slot: g.slot, days: g.days }; mode = g.days === 'weekend' || g.days === 'weekdays' ? g.days : g.days ? 'weekdays' : 'one'; draw(); $('aBoard').scrollIntoView({ block: 'start', behavior: 'smooth' }); }),
+        missable ? link(`I cannot make ${g.days ? weekday(startOf(missable)) : 'the next one'}`, () => altar({ do: 'away', slot: missable, on: true }, 'Thank you for telling us. Your leader can see it.')) : null,
+        link('Give up', () => { if (confirm(`Give up your prayer time, ${said(g)}? Someone else may take the place.`)) { if (now) changing = null; altar({ do: 'leave', slot: g.slot, days: g.days }, 'You have given up that time.'); } }))));
   }
   if (list.children.length) bits.push(list);
   for (const w of V.wants.filter((x) => !x.from)) bits.push(h('p', { class: 'altar__flag' }, `Waiting for a place on ${named(w.to)}. `, link('Stop waiting', () => altar({ do: 'unwait', slot: w.to }, 'You have stopped waiting.'))));
-  if (V.mine.length || V.leads.length) bits.push(h('p', { class: 'members__small' }, link('Add my watches to my calendar', calendar)));
+  if (V.mine.length || V.leads.length) bits.push(h('p', { class: 'members__small' }, link('Add my times to my calendar', calendar)));
   box.replaceChildren(...bits);
 
   $('aLead').hidden = !V.leads.length;
-  $('aLeads').replaceChildren(...V.leads.map((l) => h('div', { class: 'altar__group' },
-    h('h3', {}, named(l.id)),
-    l.people.length ? h('ul', { class: 'members__people' }, l.people.map((p) => h('li', {}, h('strong', {}, p.name), h('span', { class: 'members__small' }, [p.country, p.away ? 'will miss the next one' : ''].filter(Boolean).join(' · '))))) : h('p', { class: 'members__small' }, 'Nobody has chosen this watch yet.'))));
+  $('aLeads').replaceChildren(...grouped(V.leads.map((l) => l.id)).map((g) => {
+    const people = new Map(); // one line for each person, whichever of the days they come
+    for (const id of g.ids) for (const p of V.leads.find((l) => l.id === id).people) { const k = `${p.name}|${p.country}`; const x = people.get(k) || people.set(k, { ...p, on: [], misses: [] }).get(k); x.on.push(weekday(startOf(id), 'short')); if (p.away) x.misses.push(weekday(startOf(id))); }
+    return h('div', { class: 'altar__group' }, h('h3', {}, said(g)),
+      people.size ? h('ul', { class: 'members__people' }, [...people.values()].map((p) => h('li', {}, h('strong', {}, p.name), h('span', { class: 'members__small' }, [p.country, p.on.length < g.ids.length ? p.on.join(', ') : '', p.misses.length ? `will miss ${joined(p.misses)}` : ''].filter(Boolean).join(' · '))))) : h('p', { class: 'members__small' }, 'Nobody has chosen this time yet.'));
+  }));
 }
+const nextLine = (id) => (running(id) ? 'On now' : `Next: ${weekday(startOf(id))}, ${until(startOf(id))}`);
 
 function drawBoard() {
   $('aChanging').hidden = !changing;
-  if (changing) $('aChanging').replaceChildren(`Choose your new watch in place of ${named(changing)}. `, link('Keep the one I have', () => { changing = ''; draw(); }));
+  if (changing) $('aChanging').replaceChildren(`Choose your new time in place of ${said(changing)}. `, link('Keep the one I have', () => { changing = null; draw(); }));
+  $('aBoardTitle').textContent = V.joining ? 'Choose your prayer time' : 'Offer to lead a prayer time';
+  const led = V.slots.filter((s) => s.leader).length; const kept = V.slots.filter((s) => s.n > 0 || s.leader).length;
+  $('aCover').replaceChildren(h('strong', {}, `${kept} of ${V.slots.length}`), ` watches this week have someone praying; ${led} ${led === 1 ? 'has' : 'have'} a leader.`);
+  $('aBar').style.width = `${Math.round((100 * kept) / V.slots.length)}%`;
+  for (const b of $('aModes').children) { const on = b.dataset.mode === mode; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  const minute = (g) => { const d = startOf(g.slot); return d.getHours() * 60 + d.getMinutes(); };
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  $('aZone').textContent = `Times and days are your own${zone ? ` (${zone.split('/').pop().replace(/_/g, ' ')})` : ''}. Watches are fixed in universal time (GMT), so yours may move by an hour when the clocks change where you live.`;
+  $('aDays').hidden = $('aDayName').hidden = mode !== 'one';
+  if (mode !== 'one') {
+    const hours = [...new Set(V.slots.map((s) => s.id.slice(2)))];
+    $('aSlots').replaceChildren(...hours.map((x) => { const ids = watches(`1-${x}`, mode); return { slot: ids[0], days: mode, ids }; }).sort((a, b) => minute(a) - minute(b)).map(row));
+    return;
+  }
   // Watches grouped by the visitor's own weekday, starting with today.
   const days = Array.from({ length: 7 }, (_, i) => weekday(new Date(Date.now() + i * 24 * HOUR)));
   if (!days.includes(day)) day = days[0];
   const byDay = Object.fromEntries(days.map((d) => [d, []]));
   for (const s of V.slots) byDay[weekday(startOf(s.id))].push(s);
-  const led = V.slots.filter((s) => s.leader).length; const kept = V.slots.filter((s) => s.n > 0 || s.leader).length;
-  $('aCover').replaceChildren(h('strong', {}, `${kept} of ${V.slots.length}`), ` watches this week have someone praying; ${led} ${led === 1 ? 'has' : 'have'} a leader.`);
-  $('aBar').style.width = `${Math.round((100 * kept) / V.slots.length)}%`;
   $('aDays').replaceChildren(...days.map((d, i) => h('button', { type: 'button', class: `altar__day${d === day ? ' is-on' : ''}`, 'aria-pressed': d === day ? 'true' : 'false', onclick: () => { day = d; managing = ''; draw(); } }, h('span', {}, weekday(new Date(Date.now() + i * 24 * HOUR), 'short')), h('small', {}, `${byDay[d].filter((s) => s.n || s.leader).length}/${byDay[d].length}`))));
   $('aDayName').textContent = day === days[0] ? `Today, ${day}` : day;
-  const minute = (s) => { const d = startOf(s.id); return d.getHours() * 60 + d.getMinutes(); };
-  $('aSlots').replaceChildren(...byDay[day].sort((a, b) => minute(a) - minute(b)).map(row));
+  $('aSlots').replaceChildren(...byDay[day].map((s) => ({ slot: s.id, days: undefined, ids: [s.id] })).sort((a, b) => minute(a) - minute(b)).map(row));
 }
 
-function row(s) {
-  const mine = V.mine.some((m) => m.id === s.id); const lead = V.leads.some((l) => l.id === s.id);
-  const waiting = V.wants.some((w) => w.to === s.id); const full = s.n >= s.places;
+/** One line of the timetable: a single watch, or the same hour on all the days of a team. */
+function row(g) {
+  const all = g.ids.map(slot); const team = Boolean(g.days); const what = said(g);
+  const have = g.ids.filter((id) => V.mine.some((m) => m.id === id)); const lead = g.ids.filter((id) => V.leads.some((l) => l.id === id));
+  const waiting = !team && V.wants.some((w) => w.to === g.slot);
+  const open = all.filter((s) => !have.includes(s.id) && !lead.includes(s.id)); // the days there is still something to take
+  const full = open.some((s) => s.n >= s.places); const fullest = [...all].sort((a, b) => (a.places - a.n) - (b.places - b.n))[0];
+  const unled = all.filter((s) => !s.leader); const offered = unled.length > 0 && unled.every((s) => s.offered);
+  const offer = (primary) => (offered ? link('You have offered to lead. Withdraw', () => altar({ do: 'offer', slot: g.slot, days: g.days, on: false }, 'Your offer is withdrawn.'))
+    : (primary ? (t, f) => button(t, f, false, { 'aria-label': `Offer to lead: ${what}` }) : link)(primary ? 'Offer to lead' : 'Offer to lead this time', () => altar({ do: 'offer', slot: g.slot, days: g.days, on: true }, 'Thank you. An administrator will confirm it.')));
   const actions = [];
-  if (mine) actions.push(h('span', { class: 'altar__badge' }, 'Your watch'));
-  else if (lead) actions.push(h('span', { class: 'altar__badge' }, 'You lead this'));
+  const done = () => `You are on the prayer watch: ${what}, every week. Thank you.`;
+  if (lead.length && !open.length) actions.push(h('span', { class: 'altar__badge' }, 'You lead this'));
+  else if (!open.length) actions.push(h('span', { class: 'altar__badge' }, 'Your time'));
   else if (waiting) actions.push(h('span', { class: 'altar__badge altar__badge--wait' }, 'Waiting'));
-  else if (changing) actions.push(button(full ? 'Ask to change' : 'Change to this', async () => { const from = changing; if (await altar({ do: 'move', from, slot: s.id }, () => (V.mine.some((m) => m.id === s.id) ? `Done. You are now on ${named(s.id)}.` : `That watch is full, so you are on the waiting list. You keep your present watch until a place comes free.`))) { changing = ''; draw(); } }, full, { 'aria-label': `${full ? 'Ask to change to' : 'Change to'} ${named(s.id)}` }));
-  else if (full) actions.push(button('Wait for a place', () => altar({ do: 'wait', slot: s.id }, 'You are on the waiting list. We will move you in when a place comes free.'), true, { 'aria-label': `Wait for a place on ${named(s.id)}` }));
-  else actions.push(button('Choose', () => altar({ do: 'take', slot: s.id }, () => `You are on the watch: ${named(s.id)}, every week. Thank you.`), false, { 'aria-label': `Choose ${named(s.id)}` }));
+  else if (!V.joining) actions.push(unled.length && !offered ? offer(true) : h('span', { class: 'altar__badge altar__badge--wait' }, offered ? 'Offered' : 'Has a leader'));
+  else if (changing && !changing.days && !team) actions.push(button(full ? 'Ask to change' : 'Change to this', async () => { const from = changing.slot; if (await altar({ do: 'move', from, slot: g.slot }, () => (V.mine.some((m) => m.id === g.slot) ? `Done. You are now on ${what}.` : `That watch is full, so you are on the waiting list. You keep your present watch until a place comes free.`))) { changing = null; draw(); } }, full, { 'aria-label': `${full ? 'Ask to change to' : 'Change to'} ${what}` }));
+  else if (full && (team || changing)) actions.push(h('span', { class: 'altar__badge altar__badge--wait' }, 'Full'));
+  else if (changing) actions.push(button('Change to this', async () => { const from = changing; if (await altar({ do: 'join', slot: g.slot, days: g.days, from: from.slot, fromDays: from.days }, `Done. You are now on ${what}.`)) { changing = null; draw(); } }, false, { 'aria-label': `Change to ${what}` }));
+  else if (full) actions.push(button('Wait for a place', () => altar({ do: 'wait', slot: g.slot }, 'You are on the waiting list. We will move you in when a place comes free.'), true, { 'aria-label': `Wait for a place on ${what}` }));
+  else actions.push(button('Choose', () => altar({ do: 'join', slot: g.slot, days: g.days }, done), false, { 'aria-label': `Choose ${what}` }));
   const extra = [];
-  if (V.pastor && !s.leader) extra.push(s.offered ? link('You have offered to lead. Withdraw', () => altar({ do: 'offer', slot: s.id, on: false }, 'Your offer is withdrawn.')) : link('Offer to lead this watch', () => altar({ do: 'offer', slot: s.id, on: true }, 'Thank you. An administrator will confirm it.')));
-  if (V.admin) extra.push(link(managing === s.id ? 'Close' : `Manage${s.offers ? ` (${many(s.offers.length, 'offer')} to lead)` : ''}`, () => { managing = managing === s.id ? '' : s.id; draw(); }, { 'aria-expanded': managing === s.id ? 'true' : 'false' }));
-  return h('li', { class: `altar__slot${running(s.id) ? ' is-now' : ''}${mine || lead ? ' is-mine' : ''}`, 'data-slot': s.id },
+  if (V.pastor && unled.length && (V.joining || offered)) extra.push(offer(false));
+  const offers = new Set(all.flatMap((s) => (s.offers || []).map((o) => o.uid))).size; const mark = key(g);
+  if (V.admin) extra.push(link(managing === mark ? 'Close' : `Manage${offers ? ` (${many(offers, 'offer')} to lead)` : ''}`, () => { managing = managing === mark ? '' : mark; draw(); }, { 'aria-expanded': managing === mark ? 'true' : 'false' }));
+  const leader = ledBy(g.ids); const names = [...new Set(all.map((s) => s.name).filter(Boolean))]; const on = g.ids.some(running);
+  return h('li', { class: `altar__slot${on ? ' is-now' : ''}${have.length || lead.length ? ' is-mine' : ''}`, 'data-slot': g.slot, 'data-days': g.days || 'one' },
     h('div', { class: 'altar__what' },
-      h('strong', {}, range(s.id), running(s.id) ? h('em', {}, ' on now') : null),
-      s.name ? h('span', {}, s.name) : null,
-      h('span', { class: 'members__small' }, s.leader ? `Led by ${s.leader}` : 'Leader to be named'),
-      h('span', { class: 'members__small' }, full ? `Full (${s.places})${s.waiting ? `, ${s.waiting} waiting` : ''}` : `${s.n} of ${s.places} places taken`),
+      h('strong', {}, range(g.slot), on ? h('em', {}, ' on now') : null),
+      team ? h('span', {}, dayNames(g.slot, g.days)) : null,
+      names.length ? h('span', {}, names.join(', ')) : null,
+      h('span', { class: 'members__small' }, leader ? `Led by ${leader}` : 'Leader to be named'),
+      h('span', { class: 'members__small' }, fullest.n >= fullest.places ? `Full${team && all.some((s) => s.n < s.places) ? ` on ${joined(all.filter((s) => s.n >= s.places).map((s) => weekday(startOf(s.id))))}` : ` (${fullest.places})`}${!team && fullest.waiting ? `, ${fullest.waiting} waiting` : ''}` : `${fullest.n} of ${fullest.places} places taken`),
       extra.length ? h('span', { class: 'members__tools' }, extra) : null),
     h('div', { class: 'altar__do' }, actions),
-    V.admin && managing === s.id ? manage(s) : null);
+    V.admin && managing === mark ? manage(g) : null);
 }
 
-/** An administrator's tools for one watch. */
-function manage(s) {
+/** An administrator's tools for one watch, or for a team. */
+function manage(g) {
+  const all = g.ids.map(slot); const same = (f) => (new Set(all.map(f)).size === 1 ? f(all[0]) || '' : '');
   const pastor = (p) => ['Pastor', 'Head of ministry'].includes(p.role) || (p.teams || []).includes('pastors');
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
-  const people = kit.people();
-  const options = (list) => list.sort(byName).map((p) => { const o = h('option', { value: p.uid }, `${p.name}${p.country ? ` (${p.country})` : ''}`); o.selected = p.uid === s.leaderId; return o; });
-  const pick = h('select', { id: 'aLeader' }, h('option', { value: '' }, 'No leader yet'), h('optgroup', { label: 'Pastors and heads of ministry' }, options(people.filter(pastor))), h('optgroup', { label: 'Other members' }, options(people.filter((p) => !pastor(p)))));
-  if (!s.leaderId) pick.value = '';
-  const daily = h('input', { type: 'checkbox', id: 'aDaily' });
-  const name = h('input', { type: 'text', id: 'aName', maxlength: 60, value: s.name || '', placeholder: 'For example: Dawn watch' });
-  const places = h('input', { type: 'number', id: 'aPlaces', min: 1, max: 100, value: s.own || '', placeholder: `${V.places} (the usual number)` });
+  const people = kit.people(); const had = same((s) => s.leaderId); const mixed = !had && all.some((s) => s.leaderId);
+  const options = (list) => list.sort(byName).map((p) => { const o = h('option', { value: p.uid }, `${p.name}${p.country ? ` (${p.country})` : ''}`); o.selected = p.uid === had; return o; });
+  const pick = h('select', { id: 'aLeader' }, mixed ? h('option', { value: 'keep' }, 'Different leaders on different days') : null, h('option', { value: '' }, 'No leader yet'), h('optgroup', { label: 'Pastors and heads of ministry' }, options(people.filter(pastor))), h('optgroup', { label: 'Other members' }, options(people.filter((p) => !pastor(p)))));
+  if (!had) pick.value = mixed ? 'keep' : '';
+  const start = { leader: pick.value, name: same((s) => s.name), places: same((s) => s.own), days: g.days || 'one' };
+  const scope = h('select', { id: 'aScope' }, [['one', 'This day only'], ['weekdays', 'Weekday team'], ['weekend', 'Weekend team'], ['daily', 'Every day']].filter(([v]) => v === start.days || v === 'daily' || !g.days).map(([v, t]) => {
+    const inTeam = v === 'one' || v === 'daily' || watches(g.slot, v).includes(g.slot); if (!inTeam) return null;
+    const o = h('option', { value: v }, v === 'daily' ? t : v === 'one' ? `${t} (${dayNames(g.slot)})` : `${t} (${dayNames(g.slot, v)})`); o.selected = v === start.days; return o;
+  }));
+  const name = h('input', { type: 'text', id: 'aName', maxlength: 60, value: start.name, placeholder: 'For example: Dawn watch' });
+  const places = h('input', { type: 'number', id: 'aPlaces', min: 1, max: 100, value: start.places, placeholder: `${V.places} (the usual number)` });
+  const offers = [...new Map(all.flatMap((s) => (s.offers || []).map((o) => [o.uid, { ...o, on: all.filter((x) => x.offers?.some((y) => y.uid === o.uid)).map((x) => x.id) }]))).values()];
+  const crowd = new Map(); for (const s of all) for (const p of s.people) { const x = crowd.get(p.uid) || crowd.set(p.uid, { ...p, on: [], misses: [] }).get(p.uid); x.on.push(s.id); if (p.away) x.misses.push(weekday(startOf(s.id))); }
   return h('div', { class: 'altar__manage' },
-    s.offers ? h('div', {}, h('p', {}, h('strong', {}, 'Offers to lead')), h('ul', { class: 'members__people' }, s.offers.map((o) => h('li', {}, h('strong', {}, o.name), h('span', { class: 'members__tools' }, link('Accept', () => altar({ do: 'leader', slot: s.id, uid: o.uid }, `${o.name} now leads this watch.`)), link('Decline', () => altar({ do: 'refuse', slot: s.id, uid: o.uid }, 'Declined.'))))))) : null,
+    offers.length ? h('div', {}, h('p', {}, h('strong', {}, 'Offers to lead')), h('ul', { class: 'members__people' }, offers.map((o) => h('li', {}, h('strong', {}, o.name), o.on.length < g.ids.length ? h('span', { class: 'members__small' }, o.on.map((id) => weekday(startOf(id), 'short')).join(', ')) : null, h('span', { class: 'members__tools' }, link('Accept', () => altar({ do: 'leader', slot: g.slot, days: g.days, uid: o.uid, offered: true }, `${o.name} now leads this time.`)), link('Decline', () => altar({ do: 'refuse', slot: g.slot, days: g.days, uid: o.uid }, 'Declined.'))))))) : null,
+    h('label', { for: 'aScope' }, 'Which days'), scope,
     h('label', { for: 'aLeader' }, 'Leader'), pick,
     h('label', { for: 'aName' }, 'Name of this prayer group ', h('span', { class: 'members__opt' }, '(optional)')), name,
     h('label', { for: 'aPlaces' }, 'Places ', h('span', { class: 'members__opt' }, '(leave empty for the usual number)')), places,
-    h('label', { class: 'members__check' }, daily, h('span', {}, 'Do the same for this hour on all seven days')),
-    button('Save this watch', async () => {
-      const d = daily.checked; const uid = pick.value; const wanted = { name: name.value, places: places.value };
-      if (await altar({ do: 'slot', slot: s.id, ...wanted, daily: d }) && (uid !== (s.leaderId || '') || d)) await altar({ do: 'leader', slot: s.id, uid, daily: d }, 'Saved.'); else if (!$('mStatus').textContent) kit.say('Saved.');
+    button('Save this time', async () => {
+      const days = scope.value; const uid = pick.value; const wider = days !== start.days; const wanted = { slot: g.slot, days };
+      // Only what was changed is sent, so that saving a team never wipes what differs from day to day.
+      const details = name.value !== start.name || places.value !== String(start.places) || (wider && (name.value || places.value));
+      const lead = uid !== 'keep' && (uid !== start.leader || (wider && uid));
+      if (details && !(await altar({ do: 'slot', ...wanted, name: name.value, places: places.value }, 'Saved.'))) return;
+      if (lead) await altar({ do: 'leader', ...wanted, uid }, 'Saved.'); else if (!details) kit.say('Nothing was changed.');
     }),
-    h('p', { class: 'altar__sub' }, h('strong', {}, `On this watch: ${s.people.length}`)),
-    s.people.length ? h('ul', { class: 'members__people' }, s.people.map((p) => h('li', {}, h('strong', {}, p.name), h('span', { class: 'members__small' }, [p.country, p.away ? 'will miss the next one' : ''].filter(Boolean).join(' · ')), h('span', { class: 'members__tools' }, link('Remove', () => { if (confirm(`Remove ${p.name} from this watch? They will be told.`)) altar({ do: 'drop', slot: s.id, uid: p.uid }, 'Removed.'); }))))) : null);
+    h('p', { class: 'altar__sub' }, h('strong', {}, `Praying at this time: ${crowd.size}`)),
+    crowd.size ? h('ul', { class: 'members__people' }, [...crowd.values()].map((p) => h('li', {}, h('strong', {}, p.name), h('span', { class: 'members__small' }, [p.country, p.on.length < g.ids.length ? p.on.map((id) => weekday(startOf(id), 'short')).join(', ') : '', p.misses.length ? `will miss ${joined(p.misses)}` : ''].filter(Boolean).join(' · ')), h('span', { class: 'members__tools' }, link('Remove', () => { if (confirm(`Remove ${p.name} from ${said(g)}? They will be told.`)) altar({ do: 'drop', slot: g.slot, days: g.days, uid: p.uid }, 'Removed.'); }))))) : null);
 }
 
 // ---- notices and the next watch, on the first tab -----------------------------------------------------------------
@@ -221,14 +314,27 @@ function drawHome() {
   $('hNotices').replaceChildren(...list.map((n) => h('div', { class: 'members__card altar__notice' },
     h('h2', {}, n.title), ...n.text.split('\n').filter(Boolean).map((t) => h('p', {}, t)),
     h('p', { class: 'members__small' }, new Date(n.at).toLocaleDateString([], { day: 'numeric', month: 'long' }), V.admin ? ' · ' : null, V.admin ? link('Take this notice down', () => { if (confirm('Take this notice down?')) altar({ do: 'unnotice', id: n.id }, 'Taken down.'); }) : null))));
-  const next = $('hNext');
-  const ids = V.slots ? [...V.mine.filter((m) => !m.away).map((m) => m.id), ...V.leads.map((l) => l.id)].sort((a, b) => startOf(a) - startOf(b)) : [];
-  next.hidden = !V.slots || !(V.open || ids.length);
-  if (next.hidden) return;
-  next.replaceChildren(h('h2', {}, 'The prayer altar'), ids.length
-    ? h('p', {}, running(ids[0]) ? 'Your watch is on now: ' : 'Your next watch: ', h('strong', {}, named(ids[0])), running(ids[0]) ? '' : ` (${until(startOf(ids[0]))})`)
-    : h('p', {}, 'Prayer day and night, kept by our members. Choose a time you can keep each week.'),
-  button(ids.length ? 'See my watches' : 'Choose my watch', () => open('altar'), ids.length > 0));
+}
+
+/** The member's own times, above the tabs, so that they are in view on every one of them. */
+function drawTimes() {
+  const box = $('mTimes'); const ids = V.slots ? [...new Set([...V.mine.map((m) => m.id), ...V.leads.map((l) => l.id)])] : [];
+  const away = new Set((V.mine || []).filter((m) => m.away).map((m) => m.id));
+  box.hidden = !V.slots || !(V.joining || V.pastor || ids.length);
+  if (box.hidden) return;
+  const go = (text, ghost) => button(text, () => { open('altar'); if (!ids.length) $('aBoard').scrollIntoView({ block: 'start', behavior: 'smooth' }); }, ghost);
+  if (!ids.length) {
+    const offered = V.slots.some((s) => s.offered);
+    box.replaceChildren(h('div', {}, h('h2', {}, offered ? 'You have offered to lead' : V.joining ? 'Choose your prayer time' : 'Will you lead a prayer time?'),
+      h('p', {}, offered ? grouped(V.slots.filter((s) => s.offered).map((s) => s.id)).map((g) => `${said(g)}.`).join(' ') + ' An administrator will confirm it.' : 'Prayer day and night. Take the weekdays, the weekend, or single days, at an hour you can keep.')), go(offered ? 'See my offer' : V.joining ? 'Choose my time' : 'Offer to lead', offered));
+    return;
+  }
+  const coming = ids.filter((id) => !away.has(id)); const next = coming.length ? soonest(coming) : ''; const soon = next && startOf(next) - Date.now() < 30 * 60e3;
+  const join = $('mJoin'); const room = join && !join.closest('[hidden]:not(#tHome)');
+  box.replaceChildren(h('div', {}, h('h2', {}, 'Your prayer times'),
+    h('ul', {}, grouped(ids).map((g) => h('li', {}, h('strong', {}, said(g)), g.ids.some((id) => V.leads.some((l) => l.id === id)) ? h('span', { class: 'altar__badge' }, 'You lead') : null))),
+    h('p', {}, !next ? 'You have told us you will miss the next ones.' : running(next) ? 'Your watch is on now.' : `Next: ${named(next)}, ${until(startOf(next))}.`)),
+  soon && room ? button('Join the Prayer Room', () => { open('home'); join.click(); }) : go('See or change', true));
 }
 
 function drawAdmin() {
@@ -236,10 +342,16 @@ function drawAdmin() {
   if (!V.admin) return;
   const f = $('aSettings');
   if (!f.contains(document.activeElement)) { f.elements.hours.value = String(V.length); f.elements.places.value = V.places; f.elements.most.value = V.most; }
-  const offers = V.slots.filter((s) => s.offers); const bare = V.slots.filter((s) => !s.leader).length;
+  const bare = V.slots.filter((s) => !s.leader).length;
+  const offers = new Map(); // by person and time, so that an offer for five days is one line
+  for (const s of V.slots) for (const o of s.offers || []) { const k = `${o.uid}|${s.id.slice(2)}`; (offers.get(k) || offers.set(k, { ...o, ids: [] }).get(k)).ids.push(s.id); }
+  const asks = [...offers.values()].flatMap((o) => grouped(o.ids).map((g) => ({ ...g, name: o.name })));
   $('aTodo').replaceChildren(
-    h('p', {}, bare ? `${many(bare, 'watch', 'watches')} still ${bare === 1 ? 'needs' : 'need'} a leader.` : 'Every watch has a leader.', offers.length ? ` ${many(offers.reduce((n, s) => n + s.offers.length, 0), 'offer')} to lead ${offers.length === 1 ? 'is' : 'are'} waiting: ` : ''),
-    ...offers.map((s) => h('p', { class: 'members__small' }, link(`${named(s.id)}: ${s.offers.map((o) => o.name).join(', ')}`, () => { day = weekday(startOf(s.id)); managing = s.id; draw(); document.querySelector(`[data-slot="${s.id}"]`)?.scrollIntoView({ block: 'center' }); }))));
+    h('p', {}, bare ? `${many(bare, 'watch', 'watches')} still ${bare === 1 ? 'needs' : 'need'} a leader.` : 'Every watch has a leader.', asks.length ? ` ${many(asks.length, 'offer')} to lead ${asks.length === 1 ? 'is' : 'are'} waiting: ` : ''),
+    ...asks.map((g) => h('p', { class: 'members__small' }, link(`${g.name}: ${said(g)}`, () => {
+      const at = g.days === 'daily' ? { ...g, days: 'weekdays' } : g; mode = at.days || 'one'; day = weekday(startOf(g.slot)); managing = key(at); draw();
+      document.querySelector(`#aSlots [data-slot="${g.slot}"]`)?.scrollIntoView({ block: 'center' });
+    }))));
   $('aAlert').checked = V.alertMe === true;
 }
 
@@ -363,8 +475,8 @@ function draw() {
   if (!V) return;
   for (const b of $('mTabs').children) b.hidden = !allowed(b.dataset.tab);
   $('mTabs').hidden = [...$('mTabs').children].filter((b) => !b.hidden).length < 2;
-  drawHome();
-  if (V.slots) { gate('aGate', 'altar', V.open, 'the prayer altar'); drawMine(); drawBoard(); drawAdmin(); }
+  drawHome(); drawTimes();
+  if (V.slots) { gateAltar(); drawMine(); drawBoard(); drawAdmin(); }
   drawRequests();
   if (guides) gate('gGate', 'guide', V.guideOpen, 'the daily prayer guide');
 }
@@ -374,10 +486,13 @@ function wire() {
   if (wired) return; wired = true;
   for (const b of $('mTabs').children) b.addEventListener('click', () => open(b.dataset.tab, false));
   window.addEventListener('hashchange', () => { if (V && TABS[location.hash.slice(1)]) open(location.hash.slice(1)); });
+  for (const b of $('aModes').children) b.addEventListener('click', () => { mode = b.dataset.mode; managing = ''; draw(); });
+  setInterval(() => { if (V && !document.hidden && !busy) drawTimes(); }, 30e3); // "in 25 minutes" keeps counting
+  document.addEventListener('visibilitychange', () => { if (V && !document.hidden && !busy) drawTimes(); });
   $('aSettings').addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target.elements; const length = Number(f.hours.value);
     if (length !== V.length && !confirm(`Change every watch to ${many(length, 'hour')}? Members keep the watch that covers the hour they have now.`)) return;
-    changing = ''; managing = '';
+    changing = null; managing = '';
     altar({ do: 'settings', length, places: f.places.value, most: f.most.value }, 'Saved.');
   });
   $('aAlert').addEventListener('change', (e) => altar({ do: 'alert', on: e.target.checked }, e.target.checked ? 'You will be told when the room is empty. Turn reminders on for this device too.' : 'You will not be told.'));
@@ -393,7 +508,7 @@ function wire() {
 
 /** Called each time a member's home is shown. */
 export async function startAltar(lent) {
-  kit = lent; V = null; R = null; changing = ''; managing = '';
+  kit = lent; V = null; R = null; changing = null; managing = ''; $('mTimes').hidden = true;
   wire();
   $('mTabs').hidden = true;
   for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== 'home';

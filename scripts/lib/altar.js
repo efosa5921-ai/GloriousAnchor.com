@@ -1,9 +1,10 @@
 /**
- * The page markup of the prayer altar in the members' area: tabs, the timetable of watches, prayer requests and the
+ * The page markup of the prayer altar in the members' area: the member's own times, tabs, the timetable of watches, prayer requests and the
  * daily guide. Filled in by src/members/altar.js from what the bridge (bridge/altar.js) answers.
  */
 
-export const altarTabs = () => `        <nav class="altar__tabs" id="mTabs" aria-label="Members' area" hidden>
+export const altarTabs = () => `        <section class="altar__times" id="mTimes" aria-label="Your prayer times" hidden></section>
+        <nav class="altar__tabs" id="mTabs" aria-label="Members' area" hidden>
           <button type="button" data-tab="home">Home</button>
           <button type="button" data-tab="altar">Prayer altar</button>
           <button type="button" data-tab="requests">Requests</button>
@@ -11,9 +12,8 @@ export const altarTabs = () => `        <nav class="altar__tabs" id="mTabs" aria
         </nav>
 `;
 
-/** At the top of the first tab: notices, the member's next watch and, for administrators, a form for a new notice. */
+/** At the top of the first tab: notices and, for administrators, a form for a new notice. */
 export const altarHome = () => `          <div id="hNotices"></div>
-          <div class="members__card" id="hNext" hidden></div>
 `;
 
 export const altarNoticeForm = () => `          <form class="members__card" id="hNoticeForm" hidden novalidate>
@@ -33,26 +33,33 @@ export const altarNoticeForm = () => `          <form class="members__card" id="
 export const altarSections = () => `        <div id="tAltar" hidden>
           <div class="members__card">
             <h2>The prayer altar</h2>
-            <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week.</p>
+            <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week: the weekdays, the weekend, or single days.</p>
             <div id="aGate" hidden></div>
-            <h3>My watches</h3>
+            <h3>My prayer times</h3>
             <div id="aMine"></div>
             <div id="aRemind" class="altar__remind"></div>
           </div>
           <div class="members__card" id="aLead" hidden>
             <h2>The group you lead</h2>
-            <p class="members__small">These members have chosen your watch. Please keep their names within the group.</p>
+            <p class="members__small">These members have chosen your time. Please keep their names within the group.</p>
             <div id="aLeads"></div>
           </div>
           <div class="members__card" id="aBoard">
-            <h2>Watches this week</h2>
-            <p id="aCover"></p>
-            <div class="altar__cover" aria-hidden="true"><i id="aBar"></i></div>
+            <h2 id="aBoardTitle">Choose your prayer time</h2>
             <p class="altar__flag" id="aChanging" role="status" hidden></p>
+            <h3 class="altar__step">1. Which days?</h3>
+            <div class="altar__modes" id="aModes" role="group" aria-label="Which days">
+              <button type="button" data-mode="weekdays"><strong>Weekdays</strong><small>Monday to Friday, GMT</small></button>
+              <button type="button" data-mode="weekend"><strong>Weekend</strong><small>Saturday and Sunday, GMT</small></button>
+              <button type="button" data-mode="one"><strong>Single days</strong><small>One day at a time</small></button>
+            </div>
+            <h3 class="altar__step">2. Which time?</h3>
             <div class="altar__days" id="aDays" role="group" aria-label="Day of the week"></div>
             <h3 class="altar__dayname" id="aDayName"></h3>
             <ul class="altar__slots" id="aSlots"></ul>
-            <p class="members__small">Times are your own local time. Watches are fixed in universal time (GMT), so yours may move by an hour when the clocks change where you live.</p>
+            <p class="members__small" id="aZone"></p>
+            <p id="aCover"></p>
+            <div class="altar__cover" aria-hidden="true"><i id="aBar"></i></div>
           </div>
           <div class="members__card" id="aRecord" hidden>
             <h2>My record</h2>
@@ -61,14 +68,14 @@ export const altarSections = () => `        <div id="tAltar" hidden>
           </div>
           <div class="members__card" id="aSetup" hidden>
             <h2>Set up the altar</h2>
-            <p class="members__small">Only administrators see this card. To name a leader, press Manage beside a watch above.</p>
+            <p class="members__small">Only administrators see this card. To name a leader, choose the days above, then press Manage beside the time.</p>
             <div id="aTodo"></div>
             <form id="aSettings" novalidate>
               <label for="aLength">How long each watch lasts</label>
               <select id="aLength" name="hours"><option value="1">1 hour (168 watches a week)</option><option value="2">2 hours (84 watches a week)</option><option value="3">3 hours (56 watches a week)</option><option value="4">4 hours (42 watches a week)</option><option value="6">6 hours (28 watches a week)</option></select>
               <label for="aUsual">Places in each watch</label>
               <input id="aUsual" name="places" type="number" min="1" max="100" required>
-              <label for="aMost">Watches one member may hold</label>
+              <label for="aMost">Watches one member may hold <span class="members__opt">(5 for a weekday team, 7 for every day)</span></label>
               <input id="aMost" name="most" type="number" min="1" max="14" required>
               <button class="btn" type="submit">Save</button>
             </form>

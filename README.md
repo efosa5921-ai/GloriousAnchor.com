@@ -268,10 +268,17 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
 (`bridge/altar.js`: `/altar`, `/requests`, `/device`, and a run every two minutes).
 
 - **Each part starts closed.** Administrators see the altar, prayer requests and the daily guide straight away, with a
-  link on each to open it to every member. No deployment is needed, and closing deletes nothing.
+  link on each to open it to every member. No deployment is needed, and closing deletes nothing. The altar has a step
+  in between, "Open to pastors first": pastors and heads of ministry see the times and offer to lead, and members see
+  nothing. Anyone named to lead always sees their own times, whether it is open or not.
+- **Choosing takes two steps:** which days (weekdays, weekend, or single days), then which time. A team is the same hour
+  on several days (`TEAMS` in both `altar.js` files) and is taken, changed or given up as a whole. "Weekdays" are Monday
+  to Friday in GMT; the page shows the days as they fall for the visitor (Sunday to Thursday evenings in New York for
+  the watch at 00:00 GMT).
+- **"Your prayer times"** stands above the tabs, so a member sees their days, times and next watch on every tab.
 - **Setting up:** choose the length of a watch (1, 2, 3, 4 or 6 hours), the places in each and how many one member may
-  hold; then press Manage beside a watch to name its leader, for one day or the same hour every day. Pastors can also
-  offer to lead, and an administrator accepts.
+  hold; then press Manage beside a time to name its leader, for one day, the weekday team, the weekend team or every day. A
+  weekday team needs a limit of at least 5. Pastors can also offer to lead, and an administrator accepts.
 - **Changing:** with room, a change happens at once. When the watch is full the member keeps theirs and waits; they
   are moved, and told, when a place comes free or when somebody wants to change the other way.
 - **Where it is kept:** single JSON documents under `/altar` in Firestore (`book`, `requests`, `notices`, `devices`,
@@ -285,7 +292,7 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
 - **Before it works,** `firestore.rules` must be published in the Firebase console. Until then members notice nothing
   and administrators see a message saying so. The "Prayer Room bridge" workflow prints whether it is done.
 
-Tests: `npm test` for the rules of switching and encryption, `npm run test:altar` for the whole, in a browser.
+Tests: `npm test` for the rules of switching, teams and encryption (on a stand-in for Firestore, `test/fake-store.js`), `npm run test:altar` for the whole, in a browser.
 
 ## Search engines (SEO)
 

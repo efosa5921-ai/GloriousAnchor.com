@@ -32,7 +32,7 @@ test('nobody is moved into a full watch, and a wish that no longer makes sense i
 });
 
 test('waiting for an extra watch never takes a member past the most they may hold', () => {
-  const b = book({ ann: { slots: ['1-03', '1-06', '1-09'], wants: [{ from: null, to: '5-00', at: 1 }] } });
+  const b = book({ ann: { slots: ['1-03', '1-06', '1-09'], wants: [{ from: null, to: '5-00', at: 1 }] } }, { most: 3 });
   assert.deepEqual(settle(b), []); assert.equal(b.people.ann.slots.length, 3);
 });
 

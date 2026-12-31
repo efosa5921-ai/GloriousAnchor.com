@@ -13,7 +13,7 @@ _Last updated 30 December 2026._
 |---|---|---|
 | News site, articles, church finder, quizzes, digest | Live, refreshed every hour | `scripts/build.js`, `src/` |
 | Members' sign-in, profiles, group links | Live, open to all | `src/members/members.js`, `scripts/lib/members.js` |
-| **Prayer altar**: members choose, change and swap weekly prayer times; pastors lead each one; waiting lists; "I will miss the next one" | Deployed, administrators only | `bridge/altar.js`, `src/members/altar.js` |
+| **Prayer altar**: members choose, change and swap weekly prayer times, for the weekdays, the weekend or single days; "Your prayer times" on every tab; pastors lead each one and can be let in first to offer; waiting lists; "I will miss the next one" | Deployed, administrators only | `bridge/altar.js`, `src/members/altar.js` |
 | Prayer requests, notices, 31-day prayer guide, phone reminders, empty-room alert, own prayer record | Deployed, administrators only (notices appear as soon as one is put up) | the same files |
 | Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Deployed, administrators only (`prayerRoom.preview` in `feeds.json`) | `bridge/worker.js` |
 | Android app | Internal test live; closed test approved and live since 28 December; tester group approved 30 December. New store name chosen 31 December, `GAIN: Christian News & Prayer`: sent for review the same day with a short description that gives the full name | `android/`, `.github/workflows/android.yml` |
@@ -40,8 +40,9 @@ _Last updated 30 December 2026._
 
 1. **Done 30 December:** `firestore.rules` published in Firebase with the altar's section, and the "Prayer Room bridge"
    log confirms it. Publish again whenever that file changes, then run the workflow and read its log.
-2. **Try the altar live** as an administrator. Settings saved 31 December: 3-hour watches (56 a week), 20 places, 3
-   watches a member. Still to do: name the leaders with the owner, and try reminders on a real phone.
+2. **Try the altar live** as an administrator. Settings saved 31 December: 3-hour watches (56 a week), 20 places. The
+   limit a member must be 5 for a weekday team. The owner wants one set of people for Monday to Friday and another for
+   Saturday and Sunday. Still to do: name the leaders with the owner (or press "Open to pastors first", when they say so), and try reminders on a real phone.
 3. **Prayer Room test** by the owner: join from the members' page on a device where Zoom is not signed in as the host,
    stay three minutes (put out or not?), leave, reopen the same Zoom link without pressing Join (refused or not?). Then
    run the "Prayer Room bridge" workflow and read the log. If switching a link off puts people out, set `LINK_OFF` to

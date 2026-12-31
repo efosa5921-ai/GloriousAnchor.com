@@ -224,7 +224,7 @@ async function page({ paul }) {
     await person('zola@example.org', 'Zola Adeyemi'); const boss2 = 'boss@example.org';
     const ad = await signIn(boss2, { viewport: { width: 1000, height: 900 }, timezoneId: 'America/New_York' });
     await ad.locator('#mTabs button', { hasText: 'Prayer altar' }).click();
-    ad.on('dialog', (d) => d.accept());
+    ad.on('dialog', (d) => d.accept()); await ad.click('#aModes [data-mode="one"]');
     const s = ad.locator('[data-slot]').nth(2); const id = await s.getAttribute('data-slot');
     await s.locator('button', { hasText: /^Manage/ }).click(); await ad.selectOption('#aLeader', { label: 'Pastor Paul (Ghana)' }); await ad.fill('#aName', 'Dawn watch'); await ad.fill('#aPlaces', '1'); await ad.click('.altar__manage .btn'); await status(ad, 'Saved.');
     assert.match(await ad.locator(`[data-slot="${id}"]`).innerText(), /Dawn watch\s+Led by Pastor Paul\s+0 of 1 places/); await shot(ad, 'altar-1-admin'); await fits(ad, 'administrator');
@@ -232,15 +232,15 @@ async function page({ paul }) {
 
     const z = await signIn('zola@example.org', { viewport: { width: 360, height: 780 }, timezoneId: 'Asia/Kolkata' });
     z.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'He has done it.' : undefined));
-    await z.locator('#hNext').waitFor(); assert.equal(await z.locator('#mTabs button', { hasText: "Today" }).isVisible(), false, 'the guide is not open yet'); assert.equal(await z.locator('#hNoticeForm').isVisible(), false); assert.equal(await z.locator('#mRoom').isVisible(), false);
-    await shot(z, 'altar-2-home'); await z.click('#hNext .btn'); assert.equal(await z.locator('#aSetup').isVisible(), false);
+    await z.locator('#mTimes').waitFor(); assert.equal(await z.locator('#mTabs button', { hasText: "Today" }).isVisible(), false, 'the guide is not open yet'); assert.equal(await z.locator('#hNoticeForm').isVisible(), false); assert.equal(await z.locator('#mRoom').isVisible(), false);
+    await shot(z, 'altar-2-home'); await z.click('#mTimes .btn'); await z.click('#aModes [data-mode="one"]'); assert.equal(await z.locator('#aSetup').isVisible(), false);
     assert.match(await z.locator('#aSlots').innerText(), /:30/, 'India is half an hour off, and the times say so');
-    await z.locator('[data-slot] .btn', { hasText: 'Choose' }).first().click(); await status(z, 'You are on the watch'); assert.ok(await z.locator('#mStatus').evaluate((n) => { const r = n.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }), 'the answer is in sight, though the button was far down the page'); assert.doesNotMatch(await z.locator('#mHome').innerText(), /\b(null|undefined|NaN|Invalid)\b/); assert.equal(await z.locator('.altar__mine li').count(), 1);
+    await z.locator('[data-slot] .btn', { hasText: 'Choose' }).first().click(); await status(z, 'You are on the prayer watch'); assert.ok(await z.locator('#mStatus').evaluate((n) => { const r = n.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }), 'the answer is in sight, though the button was far down the page'); assert.doesNotMatch(await z.locator('#mHome').innerText(), /\b(null|undefined|NaN|Invalid)\b/); assert.equal(await z.locator('.altar__mine li').count(), 1);
     await shot(z, 'altar-3-chosen'); await fits(z, 'timetable');
     ok('a member on a small phone sees watches in their own time zone and chooses one');
     await z.locator('.altar__mine button', { hasText: 'Change' }).click(); await z.locator('.altar__day').nth(3).click(); await z.locator('[data-slot] .btn', { hasText: 'Change to this' }).first().click(); await status(z, 'Done. You are now on'); assert.equal(await z.locator('.altar__mine li').count(), 1); assert.equal(await z.locator('#aChanging').isVisible(), false);
     await z.locator('.altar__mine button', { hasText: 'I cannot make the next one' }).click(); await status(z, 'Thank you for telling us'); await z.locator('.altar__mine button', { hasText: 'I can make it after all' }).click(); await status(z, 'You are expected');
-    const [file] = await Promise.all([z.waitForEvent('download'), z.locator('button', { hasText: 'Add my watches to my calendar' }).click()]); const ics = await readFile(await file.path(), 'utf8'); assert.match(ics, /DTSTART:\d{8}T\d{6}Z\r\n[\s\S]*RRULE:FREQ=WEEKLY[\s\S]*TRIGGER:-PT30M/);
+    const [file] = await Promise.all([z.waitForEvent('download'), z.locator('button', { hasText: 'Add my times to my calendar' }).click()]); const ics = await readFile(await file.path(), 'utf8'); assert.match(ics, /DTSTART:\d{8}T\d{6}Z\r\n[\s\S]*RRULE:FREQ=WEEKLY[\s\S]*TRIGGER:-PT30M/);
     ok('they change it for another, say they will miss one, and add it to their calendar');
     // Somebody else fills a one-place watch; Zola asks to change to it and is moved when it comes free.
     const k = await person('kwame@example.org', 'Kwame Asante'); assert.equal((await altar(k, { do: 'take', slot: id })).status, 200); await z.reload(); await z.locator('#mHome').waitFor(); await z.locator('.altar__mine li').waitFor();
