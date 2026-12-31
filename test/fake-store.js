@@ -14,10 +14,17 @@ export function fakeStore() {
       if (currentDocument.exists === false ? have : have?.updateTime !== currentDocument.updateTime) return json({ error: { status: 'FAILED_PRECONDITION' } }, 400);
       put(path, update.fields); return json({});
     }
+    if (url.endsWith(':batchGet')) return json(JSON.parse(body).documents.map((name) => { const d = docs.get(name.split('/documents/')[1]); return d ? { found: { name, ...d } } : { missing: name }; }));
+    if (url.endsWith(':runQuery')) {
+      const { from, where } = JSON.parse(body).structuredQuery; const { field, value } = where.fieldFilter;
+      return json([...docs].filter(([k, d]) => k.startsWith(`${from[0].collectionId}/`) && JSON.stringify(d.fields[field.fieldPath]) === JSON.stringify(value)).map(([k, d]) => ({ document: { name: `x/documents/${k}`, ...d } })));
+    }
+    if (method === 'DELETE') { docs.delete(decodeURIComponent(url.split('/documents/')[1])); return json({}); }
     const doc = method === 'GET' && docs.get(decodeURIComponent(url.split('/documents/')[1]));
     return doc ? json(doc) : json({ error: { status: 'NOT_FOUND' } }, 404);
   };
   const person = (uid, name, over = {}) => { const profile = { name, country: 'Ghana', role: 'Member', teams: [], email: `${uid}@example.org`, ...over }; put(`members/${uid}`, toFields(profile)); return { uid, token: uid, profile }; };
   const admin = (who) => { put(`admins/${who.profile.email}`, toFields({ since: 'test' })); return who; };
-  return { env, person, admin, answer, book: () => JSON.parse(docs.get('altar/book').fields.json.stringValue) };
+  const visit = (id, uid, joinAt, leaveAt, over = {}) => put(`attendance/${id}`, toFields({ uid, joinAt: new Date(joinAt), ...(leaveAt ? { leaveAt: new Date(leaveAt) } : {}), day: joinAt.slice(0, 10), open: !leaveAt, ...over }));
+  return { env, visit, person, admin, answer, book: () => JSON.parse(docs.get('altar/book').fields.json.stringValue) };
 }

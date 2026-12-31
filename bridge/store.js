@@ -91,3 +91,45 @@ export async function count(env, collection, match) {
   if (!r.ok || !Array.isArray(r.data)) throw storeFailed(`Counting ${collection}`, r);
   return Number(r.data[0]?.result?.aggregateFields?.n?.integerValue || 0);
 }
+
+// ---- one JSON document, changed safely ----------------------------------------------------------------------------
+
+export async function load(env, name) {
+  const r = await store(env, 'GET', `${docsUrl(env)}/altar/${name}`);
+  if (r.status === 404) return { data: null, version: null };
+  if (r.status === 403) throw new Problem(503, 'rules', 'The new access rules have not been published in Firebase yet.');
+  if (!r.ok) throw storeFailed('Reading altar', r);
+  let data = null;
+  try { data = JSON.parse(r.data.fields.json.stringValue); } catch { throw new Problem(500, 'store', `altar/${name} does not hold readable data`); } // never treated as empty: that would wipe it
+  return { data, version: r.data.updateTime };
+}
+
+/** Change a document with `fn(data)`. Tried again when somebody else wrote first; not written when fn returns false. */
+export async function change(env, name, blank, fn) {
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const { data, version } = await load(env, name);
+    const next = { ...structuredClone(blank), ...(data || {}) };
+    const result = await fn(next);
+    if (result === false) return { data: next, result };
+    const url = docsUrl(env);
+    const r = await store(env, 'POST', `${url}:commit`, { writes: [{
+      update: { name: `${url.slice(url.indexOf('projects/'))}/altar/${name}`, fields: { json: { stringValue: JSON.stringify(next) }, updatedAt: { timestampValue: new Date().toISOString() } } },
+      currentDocument: version ? { updateTime: version } : { exists: false },
+    }] });
+    if (r.ok) return { data: next, result };
+    const status = r.data?.error?.status || '';
+    if (r.status === 403) throw new Problem(503, 'rules', 'The new access rules have not been published in Firebase yet.');
+    if (!(r.status === 409 || status === 'FAILED_PRECONDITION' || status === 'ABORTED')) throw storeFailed('Writing altar', r);
+    await new Promise((ok) => setTimeout(ok, 40 * (attempt + 1) + Math.random() * 120));
+  }
+  throw new Problem(503, 'busy', 'Many people are choosing at once. Please try again in a moment.');
+}
+
+/** Several of them in one request: { name: data }, without those that do not exist. */
+export async function loadMany(env, names) {
+  const url = docsUrl(env); const base = `${url.slice(url.indexOf('projects/'))}/altar/`;
+  const r = await store(env, 'POST', `${url}:batchGet`, { documents: names.map((n) => base + n) });
+  if (r.status === 403) throw new Problem(503, 'rules', 'The new access rules have not been published in Firebase yet.');
+  if (!r.ok || !Array.isArray(r.data)) throw storeFailed('Reading altar', r);
+  return Object.fromEntries(r.data.filter((x) => x.found).map((x) => [x.found.name.split('/').pop(), JSON.parse(x.found.fields.json.stringValue)]));
+}

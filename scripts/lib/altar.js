@@ -66,6 +66,31 @@ export const altarSections = () => `        <div id="tAltar" hidden>
             <p id="aRecordText"></p>
             <p class="members__small">Only you and the administrators can see this.</p>
           </div>
+          <div class="members__card" id="aRegister" hidden>
+            <h2>The register</h2>
+            <p class="members__small">Only administrators see this card. For the people you put on it, it shows whether each of their prayer times was kept, from what the Prayer Room records when they come in with their own Join button. Everybody else simply prays with us and is never marked.</p>
+            <label for="gMonth">Month</label>
+            <select id="gMonth"></select>
+            <ul class="members__people" id="gRows"></ul>
+            <p id="gNone" hidden></p>
+            <button class="btn btn--ghost" type="button" id="gCsv" hidden>Download this month for a spreadsheet</button>
+            <details class="altar__more"><summary id="gWho">Who is on the register</summary>
+              <p class="members__small">Please tell people before you put them on it. They are counted from their next prayer time.</p>
+              <div id="gPeople"></div>
+            </details>
+            <details class="altar__more"><summary>What counts as late, absent and excused</summary>
+              <form id="gRules" novalidate>
+                <label for="gLate">Late: this many minutes after the start is still on time</label>
+                <input id="gLate" name="late" type="number" min="0" max="60" required>
+                <label for="gStay">Absent: in the room for less than this much of the time (per cent)</label>
+                <input id="gStay" name="stay" type="number" min="1" max="100" required>
+                <label for="gNotice">Excused: told us at least this many hours before</label>
+                <input id="gNotice" name="notice" type="number" min="0" max="168" required>
+                <p class="members__small">A change applies to everything already recorded as well.</p>
+                <button class="btn" type="submit">Save</button>
+              </form>
+            </details>
+          </div>
           <div class="members__card" id="aSetup" hidden>
             <h2>Set up the altar</h2>
             <p class="members__small">Only administrators see this card. To name a leader, choose the days above, then press Manage beside the time.</p>
@@ -120,6 +145,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
 /** What the privacy notice says about it. `short` is the network's short name, already escaped. */
 export const altarPrivacy = (short, mail) => `      <h2 id="prayer-altar">If you take a watch on the prayer altar</h2>
       <p>We keep the watches you choose, any change you are waiting for, and whether you have told us you will miss one. Other members see how many people are on a watch and the name of the pastor who leads it, not who else is on it. The pastor who leads your watch sees your name and country. The administrators of ${short} see every watch.</p>
+      <p>Some members are asked to be on a register. For them only, we also keep, for each of their watches, whether they came, when, for how long, and whether they told us beforehand. Only the administrators see it, and they tell a member before putting them on it. It is kept for about thirteen months. When an account is deleted the name is removed from it, and what is left no longer says whose it was.</p>
 
       <h2 id="prayer-requests">If you ask for prayer</h2>
       <p>We keep what you write, your name and how many people have prayed. You choose whether every member may see the request or only administrators and watch leaders, and whether your name is shown to members. An administrator reads a request before members see it. A request may say something about health, family or faith, so please write only what you are content for those people to read. You can remove yours at any time, and requests are deleted after thirty days.</p>

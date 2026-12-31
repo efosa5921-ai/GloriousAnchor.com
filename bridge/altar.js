@@ -14,7 +14,8 @@
  *
  * A watch is named by its day and hour in universal time: "1-03" is Monday 03:00 GMT. The page shows local time.
  */
-import { Problem, docsUrl, store, storeFailed, getDoc } from './store.js';
+import { Problem, getDoc, load, change } from './store.js';
+import { RULES, begun, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
 
 const HOUR = 3600e3;
 const LENGTHS = [1, 2, 3, 4, 6];
@@ -24,39 +25,6 @@ const whole = (v, min, max, otherwise) => { const n = Math.round(Number(v)); ret
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 const bad = (message, code = 'not-possible') => new Problem(409, code, message);
 
-// ---- one JSON document, changed safely ----------------------------------------------------------------------------
-
-async function load(env, name) {
-  const r = await store(env, 'GET', `${docsUrl(env)}/altar/${name}`);
-  if (r.status === 404) return { data: null, version: null };
-  if (r.status === 403) throw new Problem(503, 'rules', 'The new access rules have not been published in Firebase yet.');
-  if (!r.ok) throw storeFailed('Reading altar', r);
-  let data = null;
-  try { data = JSON.parse(r.data.fields.json.stringValue); } catch { throw new Problem(500, 'store', `altar/${name} does not hold readable data`); } // never treated as empty: that would wipe it
-  return { data, version: r.data.updateTime };
-}
-
-/** Change a document with `fn(data)`. Tried again when somebody else wrote first; not written when fn returns false. */
-async function change(env, name, blank, fn) {
-  for (let attempt = 0; attempt < 7; attempt++) {
-    const { data, version } = await load(env, name);
-    const next = { ...structuredClone(blank), ...(data || {}) };
-    const result = await fn(next);
-    if (result === false) return { data: next, result };
-    const url = docsUrl(env);
-    const r = await store(env, 'POST', `${url}:commit`, { writes: [{
-      update: { name: `${url.slice(url.indexOf('projects/'))}/altar/${name}`, fields: { json: { stringValue: JSON.stringify(next) }, updatedAt: { timestampValue: new Date().toISOString() } } },
-      currentDocument: version ? { updateTime: version } : { exists: false },
-    }] });
-    if (r.ok) return { data: next, result };
-    const status = r.data?.error?.status || '';
-    if (r.status === 403) throw new Problem(503, 'rules', 'The new access rules have not been published in Firebase yet.');
-    if (!(r.status === 409 || status === 'FAILED_PRECONDITION' || status === 'ABORTED')) throw storeFailed('Writing altar', r);
-    await new Promise((ok) => setTimeout(ok, 40 * (attempt + 1) + Math.random() * 120));
-  }
-  throw new Problem(503, 'busy', 'Many people are choosing at once. Please try again in a moment.');
-}
-
 // ---- the timetable ------------------------------------------------------------------------------------------------
 
 export const BOOK = {
@@ -64,10 +32,11 @@ export const BOOK = {
   open: false, requestsOpen: false, guideOpen: false, // each part is for administrators only until one of them opens it
   leadersOpen: false, // pastors may see the timetable and offer to lead, before it is open to every member
   slots: {}, // by watch: { leader, leaderName, name, places, offers: [{ uid, name, days }] }
-  people: {}, // by account: { name, country, slots, wants: [{ from, to, at }], away: { watch: start }, news: [] }
+  people: {}, // by account: { name, country, slots, wants: [{ from, to, at }], away: { watch: start }, noted: { watch: when they told us }, news: [] }
   alert: [], // accounts to tell when the room is empty
   out: [], // messages waiting to be sent to phones
   reminded: '', alerted: '', cleaned: '',
+  marked: {}, rules: RULES, frozen: '', closing: [], // the register (register.js): who is on it and since when, its rules, the last watch begun, and those not yet written up
 };
 const slotIds = (length) => Array.from({ length: 7 * (24 / length) }, (_, i) => `${Math.floor((i * length) / 24)}-${String((i * length) % 24).padStart(2, '0')}`);
 const isSlot = (book, id) => typeof id === 'string' && /^[0-6]-\d\d$/.test(id) && Number(id.slice(2)) < 24 && Number(id.slice(2)) % book.length === 0;
@@ -99,7 +68,7 @@ const person = (book, uid, profile) => {
 };
 /** Forget people who hold, want and are owed nothing. */
 function tidy(book) {
-  for (const [uid, p] of Object.entries(book.people)) if (!p.slots.length && !p.wants.length && !p.news.length) delete book.people[uid];
+  for (const [uid, p] of Object.entries(book.people)) if (!p.slots.length && !p.wants.length && !p.news.length && !Object.keys(p.away).length) delete book.people[uid];
   for (const [id, s] of Object.entries(book.slots)) if (!s.leader && !s.name && !s.places && !s.offers?.length) delete book.slots[id];
 }
 function tell(book, uid, news) {
@@ -173,7 +142,7 @@ function view(book, notices, { uid, profile, admin }, now) {
     }),
     mine: me.slots.filter((id) => ids.includes(id)).map((id) => ({ id, away: awayFrom(me, id) || undefined })),
     wants: me.wants.map(({ from, to }) => ({ from: from || undefined, to })), news: me.news,
-    leads: ids.filter((id) => book.slots[id]?.leader === uid).map((id) => ({ id, people: inSlot(id) })),
+    leads: ids.filter((id) => book.slots[id]?.leader === uid).map((id) => ({ id, away: awayFrom(me, id) || undefined, people: inSlot(id) })),
     ...(admin ? { alertMe: book.alert.includes(uid) } : {}),
   };
 }
@@ -227,10 +196,11 @@ const MEMBER = {
     if (!p) return false;
     p.wants = p.wants.filter((w) => w.to !== slot);
   },
-  away(book, { uid }, { slot, on }, now) {
-    const p = book.people[uid];
-    if (!p?.slots.includes(slot)) throw bad('You do not have that watch.');
-    if (on) p.away[slot] = nextStart(slot, now, book.length).toISOString(); else delete p.away[slot];
+  away(book, { uid, profile }, { slot, on }, now) {
+    if (!book.people[uid]?.slots.includes(slot) && book.slots[slot]?.leader !== uid) throw bad('You do not have that watch.');
+    const p = person(book, uid, profile); p.noted = p.noted || {};
+    const start = nextStart(slot, now, book.length).toISOString();
+    if (!on) { delete p.away[slot]; delete p.noted[slot]; } else if (p.away[slot] !== start) { p.away[slot] = start; p.noted[slot] = now.toISOString(); }
   },
   offer(book, { uid, profile }, body) {
     const { slot, on } = body; const days = teamOf(body);
@@ -247,10 +217,13 @@ const MEMBER = {
 };
 
 const ADMIN = {
-  settings(book, who, { length, places, most }) {
+  settings(book, who, { length, places, most }, now) {
     const hours = Number(length);
     if (!LENGTHS.includes(hours)) throw bad('A watch can last 1, 2, 3, 4 or 6 hours.');
-    if (hours !== book.length) relength(book, hours);
+    if (hours !== book.length) {
+      relength(book, hours);
+      book.closing = book.closing.filter((c) => +new Date(c.at) + c.len * HOUR <= +now); book.frozen = begun(hours, now).toISOString(); // the watch going on now is left out of the register
+    }
     book.places = whole(places, 1, 100, book.places); book.most = whole(most, 1, 14, book.most);
   },
   open(book, who, { part, on }) {
@@ -320,7 +293,7 @@ export async function altar(env, who, body, now = new Date()) {
       chosen = { uid: body.uid, name: chosen.name };
     }
     ({ data: book } = await change(env, 'book', BOOK, (b) => {
-      if (!b.open && !who.admin && !(['offer', 'seen'].includes(what) && sees(b, who))) throw bad('The prayer altar is not open yet.');
+      if (!b.open && !who.admin && !(['offer', 'seen', 'away'].includes(what) && sees(b, who))) throw bad('The prayer altar is not open yet.');
       for (const key of ['slot', 'from']) if (body[key] !== undefined && !isSlot(b, body[key])) throw bad('The timetable has changed. Please reload the page and choose again.');
       if (body.slot === undefined && ['take', 'join', 'leave', 'move', 'wait', 'unwait', 'away', 'offer', 'slot', 'leader', 'refuse', 'drop'].includes(what)) throw bad('Please choose a watch.');
       if (act(b, who, body, now, chosen) === false) return false;
@@ -330,6 +303,12 @@ export async function altar(env, who, body, now = new Date()) {
     }));
   }
   return view(book, notices, who, now);
+}
+
+/** POST /register: administrators only. */
+export async function register(env, who, body, now = new Date()) {
+  if (!(await isAdmin(env, who))) throw new Problem(403, 'admins', 'Only administrators can do that.');
+  return registerFor(env, who, body, BOOK, now);
 }
 
 // ---- prayer requests ----------------------------------------------------------------------------------------------
@@ -537,7 +516,9 @@ export async function tick(env, now = new Date()) {
         b.reminded = key;
         for (const p of Object.values(b.people)) for (const [s, when] of Object.entries(p.away)) if (new Date(when) < now - len) delete p.away[s];
         const to = Object.entries(b.people).filter(([, p]) => p.slots.includes(id) && p.away[id] !== key).map(([uid]) => uid);
-        if (b.slots[id]?.leader) to.push(b.slots[id].leader);
+        const leader = b.slots[id]?.leader; if (leader && b.people[leader]?.away[id] !== key) to.push(leader);
+        for (const p of Object.values(b.people)) for (const s of Object.keys(p.noted || {})) if (!p.away[s]) delete p.noted[s];
+        tidy(b);
         if (to.length) b.out.push({ to, kind: 'watch', at: key, until: new Date(+next + 10 * 60e3).toISOString() });
         did.push(`reminders for ${to.length}`);
       }));
@@ -561,8 +542,10 @@ export async function tick(env, now = new Date()) {
     const { result } = await change(env, 'requests', PRAYERS, (all) => { const n = all.list.length; all.list = all.list.filter((r) => new Date(r.answer?.at || r.shownAt || r.at) > old); return all.list.length !== n; });
     if (result) did.push('took down old prayer requests');
     ({ data: book } = await change(env, 'book', BOOK, (b) => { b.cleaned = now.toISOString().slice(0, 10); }));
+    await clearRegister(env, now).catch(() => {}); // tomorrow is soon enough
   }
   if (book.out.length) did.push(`sent ${await send(env, now)} message(s)`);
+  else did.push(...await keepRegister(env, book, BOOK, now)); // not in the same run: each may make only fifty outside requests
   return did;
 }
 
@@ -570,7 +553,7 @@ export async function tick(env, now = new Date()) {
 export async function forgetAltar(env, uid) {
   await change(env, 'book', BOOK, (b) => {
     const before = JSON.stringify(b);
-    delete b.people[uid];
+    delete b.people[uid]; delete b.marked[uid]; for (const c of b.closing) delete c.who[uid];
     for (const s of Object.values(b.slots)) { if (s.leader === uid) { delete s.leader; delete s.leaderName; } if (s.offers) s.offers = s.offers.filter((o) => o.uid !== uid); }
     b.alert = b.alert.filter((x) => x !== uid);
     b.out = b.out.filter((o) => o.to === 'all' || (o.to = o.to.filter((x) => x !== uid)).length);
@@ -578,6 +561,7 @@ export async function forgetAltar(env, uid) {
     tidy(b);
     return JSON.stringify(b) !== before;
   });
+  await forgetRegister(env, uid);
   await change(env, 'devices', { all: {} }, (d) => { let any = false; for (const [id, x] of Object.entries(d.all)) if (x.uid === uid) { delete d.all[id]; any = true; } return any; });
   await change(env, 'requests', PRAYERS, (all) => {
     const before = JSON.stringify(all.list);

@@ -654,6 +654,19 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .altar__times p { margin: 0; color: var(--muted); font-size: .95rem; }
 .altar__times .altar__badge { padding: 3px 10px; font-size: .78rem; }
 .altar__times .altar__btn { min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; margin: 0; padding: 10px 18px; }
+.altar__tally { display: flex; flex-wrap: wrap; gap: 6px; }
+.altar__tally span { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; font-weight: 600; }
+.altar__tally .is-present, .altar__times-list .is-present { border-color: #3f9d63; }
+.altar__tally .is-late, .altar__times-list .is-late { border-color: var(--gold); }
+.altar__tally .is-absent, .altar__times-list .is-absent { border-color: #d05a4e; }
+.altar__tally .is-none { border-color: var(--line); color: var(--muted); font-weight: 400; }
+.altar__times-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.members__people .altar__times-list li { padding: 10px 12px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 10px; }
+.members__people .altar__times-list li.is-present { border-left-color: #3f9d63; }
+.members__people .altar__times-list li.is-late { border-left-color: var(--gold); }
+.members__people .altar__times-list li.is-absent { border-left-color: #d05a4e; }
+.altar__more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.altar__more summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .altar__modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
 .altar__modes button { display: grid; gap: 2px; align-content: center; min-height: 62px; padding: 9px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; text-align: center; cursor: pointer; }
 .altar__modes strong { font-size: .95rem; }

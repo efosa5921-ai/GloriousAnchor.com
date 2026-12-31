@@ -121,6 +121,7 @@ function open(tab, scroll = true) {
   if (scroll) $('mTabs').scrollIntoView({ block: 'start', behavior: 'smooth' });
   if (tab === 'requests') requests({ do: 'see' });
   if (tab === 'guide') guide();
+  if (tab === 'altar' && V.admin) register();
 }
 const shown = () => Object.keys(TABS).find((k) => !$(TABS[k]).hidden) || 'home';
 
@@ -173,8 +174,10 @@ function drawMine() {
   if (!V.mine.length && !V.leads.length && !offered.length) bits.push(h('p', {}, V.joining ? 'You have not chosen a time yet. Choose one below that you can keep every week.' : 'You have no prayer time yet. Offer to lead one below.'));
   const list = h('ul', { class: 'altar__mine' });
   for (const g of grouped(V.leads.map((l) => l.id))) {
-    const next = soonest(g.ids);
-    list.append(h('li', {}, h('strong', {}, said(g)), h('span', { class: 'members__small' }, `You lead this · ${nextLine(next)}`)));
+    const next = soonest(g.ids); const away = g.ids.filter((id) => V.leads.find((l) => l.id === id).away); const missable = soonest(g.ids.filter((id) => !away.includes(id)));
+    list.append(h('li', {}, h('strong', {}, said(g)), h('span', { class: 'members__small' }, `You lead this · ${nextLine(next)}`),
+      ...away.map(missing),
+      missable ? h('span', { class: 'members__tools' }, link(`I cannot make ${g.days ? weekday(startOf(missable)) : 'the next one'}`, () => altar({ do: 'away', slot: missable, on: true }, 'Thank you for telling us. The administrators can see it. Please ask somebody to lead in your place.'))) : null));
   }
   for (const g of grouped(V.mine.map((m) => m.id))) {
     const mine = g.ids.map((id) => V.mine.find((m) => m.id === id));
@@ -184,7 +187,7 @@ function drawMine() {
     list.append(h('li', { class: now ? 'is-changing' : '' },
       h('strong', {}, said(g)),
       h('span', { class: 'members__small' }, `${nextLine(next)} · ${leader ? `led by ${leader}` : 'leader to be named'}`),
-      ...away.map((m) => h('span', { class: 'altar__flag' }, `You have told us you will miss ${weekday(startOf(m.id))}. `, link('I can make it after all', () => altar({ do: 'away', slot: m.id, on: false }, 'Thank you. You are expected as usual.')))),
+      ...away.map((m) => missing(m.id)),
       ...wants.map((want) => h('span', { class: 'altar__flag' }, `Waiting to change to ${named(want.to)}. You keep this watch until a place comes free. `, link('Stop waiting', () => altar({ do: 'unwait', slot: want.to }, 'You have stopped waiting. Your watch is unchanged.')))),
       h('span', { class: 'members__tools' },
         now ? link('Keep this time', () => { changing = null; draw(); }) : link('Change', () => { changing = { slot: g.slot, days: g.days }; mode = g.days === 'weekend' || g.days === 'weekdays' ? g.days : g.days ? 'weekdays' : 'one'; draw(); $('aBoard').scrollIntoView({ block: 'start', behavior: 'smooth' }); }),
@@ -204,6 +207,7 @@ function drawMine() {
       people.size ? h('ul', { class: 'members__people' }, [...people.values()].map((p) => h('li', {}, h('strong', {}, p.name), h('span', { class: 'members__small' }, [p.country, p.on.length < g.ids.length ? p.on.join(', ') : '', p.misses.length ? `will miss ${joined(p.misses)}` : ''].filter(Boolean).join(' · '))))) : h('p', { class: 'members__small' }, 'Nobody has chosen this time yet.'));
   }));
 }
+const missing = (id) => h('span', { class: 'altar__flag' }, `You have told us you will miss ${weekday(startOf(id))}. `, link('I can make it after all', () => altar({ do: 'away', slot: id, on: false }, 'Thank you. You are expected as usual.')));
 const nextLine = (id) => (running(id) ? 'On now' : `Next: ${weekday(startOf(id))}, ${until(startOf(id))}`);
 
 function drawBoard() {
@@ -319,7 +323,7 @@ function drawHome() {
 /** The member's own times, above the tabs, so that they are in view on every one of them. */
 function drawTimes() {
   const box = $('mTimes'); const ids = V.slots ? [...new Set([...V.mine.map((m) => m.id), ...V.leads.map((l) => l.id)])] : [];
-  const away = new Set((V.mine || []).filter((m) => m.away).map((m) => m.id));
+  const away = new Set([...(V.mine || []), ...(V.leads || [])].filter((m) => m.away).map((m) => m.id));
   box.hidden = !V.slots || !(V.joining || V.pastor || ids.length);
   if (box.hidden) return;
   const go = (text, ghost) => button(text, () => { open('altar'); if (!ids.length) $('aBoard').scrollIntoView({ block: 'start', behavior: 'smooth' }); }, ghost);
@@ -338,7 +342,7 @@ function drawTimes() {
 }
 
 function drawAdmin() {
-  $('aSetup').hidden = !V.admin; $('hNoticeForm').hidden = !V.admin;
+  $('aSetup').hidden = !V.admin; $('aRegister').hidden = !V.admin; $('hNoticeForm').hidden = !V.admin;
   if (!V.admin) return;
   const f = $('aSettings');
   if (!f.contains(document.activeElement)) { f.elements.hours.value = String(V.length); f.elements.places.value = V.places; f.elements.most.value = V.most; }
@@ -469,6 +473,64 @@ async function drawRecord() {
   $('aRecordText').textContent = `In the last thirty days you prayed with us on ${many(days, 'day')}, for ${hours ? `${many(hours, 'hour')} ` : ''}${many(minutes, 'minute')} in all${kept ? `, and kept ${many(kept, 'watch', 'watches')}` : ''}.`;
 }
 
+// ---- the register: for administrators, about the people they have put on it ---------------------------------------
+
+let G = null; let month = new Date().toISOString().slice(0, 7); let opened = '';
+const SAY = { present: 'Present', late: 'Late', absent: 'Absent', excused: 'Excused', skip: 'Not counted' };
+const spell = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`);
+const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString([], { month: 'long', year: 'numeric' });
+const tally = (p) => { const n = { present: 0, late: 0, absent: 0, excused: 0, skip: 0, mins: 0 }; for (const t of p.turns) { n[t.state]++; if (t.state !== 'skip') n.mins += t.mins; } return { ...n, all: p.turns.length - n.skip }; };
+
+async function register(body = {}, done = '') {
+  try { G = await kit.ask('/register', { do: 'see', month, ...body }); drawRegister(); if (done) kit.say(done); return true; } catch (err) {
+    if (!G) $('gRows').replaceChildren(h('li', {}, `The register did not load: ${err.message}`)); else { kit.say(err.message, true); drawRegister(); }
+    return false;
+  }
+}
+/** One watch in words: when it was and what the Prayer Room recorded. */
+function facts(t) {
+  const start = new Date(t.at); const when = `${start.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  const end = t.len * 60;
+  return [when, [t.lead ? 'leading' : '', t.mins ? `in the room for ${spell(t.mins)}` : 'not in the room', t.mins && t.in ? `came ${spell(t.in)} after the start` : '', t.mins && end - t.out > 0 ? `left ${spell(end - t.out)} before the end` : '', t.told !== undefined ? `told us ${t.told >= 60 ? `${Math.floor(t.told / 60)} hours` : `${t.told} minutes`} before` : '', t.unsure ? 'the time they left was not recorded' : '', t.fixed ? 'set by an administrator' : ''].filter(Boolean).join(' · ')];
+}
+function drawRegister() {
+  const months = Array.from({ length: 13 }, (_, i) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7); });
+  $('gMonth').replaceChildren(...months.map((m) => { const o = h('option', { value: m }, monthName(m)); o.selected = m === month; return o; }));
+  const on = new Set(G.marked);
+  $('gNone').hidden = G.people.length > 0; $('gCsv').hidden = !G.people.length;
+  $('gNone').textContent = on.size ? `Nothing is recorded for ${monthName(month)} yet. Each prayer time is written up about a quarter of an hour after it ends.` : 'Nobody is on the register yet. Choose who is on it below.';
+  $('gRows').replaceChildren(...G.people.map((p) => {
+    const n = tally(p); const isOpen = opened === p.uid;
+    return h('li', {},
+      h('strong', {}, p.name), h('span', { class: 'members__small' }, [p.country, on.has(p.uid) ? '' : 'no longer on the register'].filter(Boolean).join(' · ')),
+      h('span', { class: 'altar__tally' }, ['present', 'late', 'absent', 'excused'].map((k) => h('span', { class: `is-${k}${n[k] ? '' : ' is-none'}` }, `${n[k]} ${SAY[k].toLowerCase()}`))),
+      h('span', { class: 'members__small' }, `${many(n.all, 'prayer time')} expected · ${spell(n.mins)} in the room`),
+      h('span', { class: 'members__tools' }, link(isOpen ? 'Close' : 'See each time', () => { opened = isOpen ? '' : p.uid; drawRegister(); }, { 'aria-expanded': isOpen ? 'true' : 'false', 'aria-label': `${isOpen ? 'Close' : 'See each time'}: ${p.name}` })),
+      isOpen ? h('ul', { class: 'altar__times-list' }, [...p.turns].reverse().map((t) => {
+        const [when, what] = facts(t);
+        const pick = h('select', { 'aria-label': `${p.name}, ${when}` }, [['', t.fixed || t.state === 'skip' ? 'Go back to what was recorded' : `${SAY[t.state]} (as recorded)`], ['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'Excused'], ['skip', 'Do not count this time, for anyone']].map(([v, text]) => { const o = h('option', { value: v }, text); o.selected = v === (t.state === 'skip' ? 'skip' : t.fixed ? t.state : ''); return o; }));
+        pick.addEventListener('change', () => { if (pick.value === 'skip' && !confirm(`Leave out ${when} for everybody? Use this when the Prayer Room was not working.`)) { drawRegister(); return; } register({ do: 'fix', at: t.at, uid: p.uid, as: pick.value }, 'The register is corrected.'); });
+        return h('li', { class: `is-${t.state}` }, h('strong', {}, `${when}: ${SAY[t.state]}`), h('span', { class: 'members__small' }, what), pick);
+      })) : null);
+  }));
+  const people = [...kit.people()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  $('gWho').textContent = `Who is on the register (${on.size})`;
+  $('gPeople').replaceChildren(...people.map((p) => {
+    const box = h('input', { type: 'checkbox' }); box.checked = on.has(p.uid);
+    box.addEventListener('change', async () => { box.disabled = true; await register({ do: 'mark', uid: p.uid, on: box.checked }, box.checked ? `${p.name} is on the register, starting with their next prayer time.` : `${p.name} is off the register. What is already recorded stays.`); });
+    return h('label', { class: 'members__check' }, box, h('span', {}, `${p.name}${p.country ? ` (${p.country})` : ''}`));
+  }));
+  const f = $('gRules'); if (!f.contains(document.activeElement)) for (const k of ['late', 'stay', 'notice']) f.elements[k].value = G.rules[k];
+}
+/** The month as a file for a spreadsheet: one line a person, then one line for each prayer time. */
+function csv() {
+  const cell = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; }; // a name that looks like a formula stays a name
+  const lines = [['Name', 'Country', 'Expected', 'Present', 'Late', 'Absent', 'Excused', 'Hours in the room'], ...G.people.map((p) => { const n = tally(p); return [p.name, p.country, n.all, n.present, n.late, n.absent, n.excused, (n.mins / 60).toFixed(2)]; }), [],
+    ['Name', 'Start (GMT)', 'Length (hours)', 'Leading', 'Result', 'Minutes in the room', 'Minutes after the start', 'Set by an administrator'], ...G.people.flatMap((p) => p.turns.map((t) => [p.name, t.at.slice(0, 16).replace('T', ' '), t.len, t.lead ? 'yes' : '', SAY[t.state], t.mins, t.in ?? '', t.fixed ? 'yes' : '']))];
+  const url = URL.createObjectURL(new Blob([`\ufeff${lines.map((l) => l.map(cell).join(',')).join('\r\n')}`], { type: 'text/csv' }));
+  h('a', { href: url, download: `prayer-register-${month}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(url), 10e3);
+}
+
 // ---- drawing ------------------------------------------------------------------------------------------------------
 
 function draw() {
@@ -495,6 +557,10 @@ function wire() {
     changing = null; managing = '';
     altar({ do: 'settings', length, places: f.places.value, most: f.most.value }, 'Saved.');
   });
+  $('gMonth').addEventListener('change', () => { month = $('gMonth').value; opened = ''; register(); });
+  $('gCsv').addEventListener('click', csv);
+  $('gWho').parentElement.addEventListener('toggle', () => { if (G) drawRegister(); }); // the list of members may have arrived since
+  $('gRules').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; document.activeElement?.blur(); register({ do: 'rules', late: f.late.value, stay: f.stay.value, notice: f.notice.value }, 'Saved. The whole register now follows these rules.'); });
   $('aAlert').addEventListener('change', (e) => altar({ do: 'alert', on: e.target.checked }, e.target.checked ? 'You will be told when the room is empty. Turn reminders on for this device too.' : 'You will not be told.'));
   $('hNoticeForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
@@ -508,7 +574,7 @@ function wire() {
 
 /** Called each time a member's home is shown. */
 export async function startAltar(lent) {
-  kit = lent; V = null; R = null; changing = null; managing = ''; $('mTimes').hidden = true;
+  kit = lent; V = null; R = null; G = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true;
   wire();
   $('mTabs').hidden = true;
   for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== 'home';

@@ -279,6 +279,13 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
 - **Setting up:** choose the length of a watch (1, 2, 3, 4 or 6 hours), the places in each and how many one member may
   hold; then press Manage beside a time to name its leader, for one day, the weekday team, the weekend team or every day. A
   weekday team needs a limit of at least 5. Pastors can also offer to lead, and an administrator accepts.
+- **The register** (`bridge/register.js`, `POST /register`, administrators only): for the people an administrator puts
+  on it, whether each watch was kept. Everybody else simply prays and is never marked. Who is expected is noted when a
+  watch begins (in `book.closing`), so later changes do not rewrite the past; about a quarter of an hour after it ends
+  the Prayer Room's attendance is added and the day is kept in `altar/register-YYYY-MM-DD`, with names apart in
+  `altar/register-names`. Only bare facts are kept (minutes in the room, minutes after the start, notice given); present,
+  late, absent and excused are worked out from the rules when somebody looks. An administrator can correct an entry,
+  leave a watch out for everyone, and download a month. Kept for 400 days.
 - **Changing:** with room, a change happens at once. When the watch is full the member keeps theirs and waits; they
   are moved, and told, when a place comes free or when somebody wants to change the other way.
 - **Where it is kept:** single JSON documents under `/altar` in Firestore (`book`, `requests`, `notices`, `devices`,
