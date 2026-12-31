@@ -36,8 +36,8 @@ _Last updated 30 December 2026._
 
 ## Next, in order
 
-1. **Publish `firestore.rules`** in the Firebase console (Firestore, Rules). The altar cannot run until this is done.
-   Check: run the "Prayer Room bridge" workflow; its log says whether the altar's rules are published.
+1. **Done 30 December:** `firestore.rules` published in Firebase with the altar's section, and the "Prayer Room bridge"
+   log confirms it. Publish again whenever that file changes, then run the workflow and read its log.
 2. **Try the altar live** as an administrator: length of a watch, places, leaders. Try reminders on a real phone.
 3. **Prayer Room test** by the owner: join from the members' page on a device where Zoom is not signed in as the host,
    stay three minutes (put out or not?), leave, reopen the same Zoom link without pressing Join (refused or not?). Then
