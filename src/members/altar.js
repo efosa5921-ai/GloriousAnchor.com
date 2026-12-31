@@ -332,7 +332,21 @@ function drawHome() {
 }
 
 /** The member's own times, above the tabs, so that they are in view on every one of them. */
+/** The host key, for the leader of the watch going on now or starting within ten minutes; gone from the page afterwards. */
+function drawKey() {
+  const box = $('mKey'); if (!box) return;
+  const on = (V.leads || []).some((l) => startOf(l.id) - Date.now() <= 10 * 60e3);
+  if (!on) { $('mKeyText').textContent = ''; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyNote').textContent = ''; }
+  box.hidden = !on;
+}
+async function showKey() {
+  const b = $('mKeyShow'); b.disabled = true; $('mKeyNote').textContent = '';
+  try { $('mKeyText').textContent = (await kit.ask('/host-key', {})).key; $('mKeyBox').hidden = false; b.hidden = true; } catch (err) { $('mKeyNote').textContent = err.message; }
+  b.disabled = false;
+}
+
 function drawTimes() {
+  drawKey();
   const box = $('mTimes'); const ids = V.slots ? [...new Set([...V.mine.map((m) => m.id), ...V.leads.map((l) => l.id)])] : [];
   const away = new Set([...(V.mine || []), ...(V.leads || [])].filter((m) => m.away).map((m) => m.id));
   box.hidden = !V.slots || !(V.joining || V.pastor || ids.length);
@@ -627,6 +641,7 @@ function wire() {
   for (const b of $('mTabs').children) b.addEventListener('click', () => open(b.dataset.tab, false));
   window.addEventListener('hashchange', () => { if (V && TABS[location.hash.slice(1)]) open(location.hash.slice(1)); });
   for (const b of $('aModes').children) b.addEventListener('click', () => { mode = b.dataset.mode; managing = ''; draw(); });
+  $('mKeyShow')?.addEventListener('click', showKey);
   setInterval(() => { if (V && !document.hidden && !busy) drawTimes(); }, 30e3); // "in 25 minutes" keeps counting
   document.addEventListener('visibilitychange', () => { if (V && !document.hidden && !busy) drawTimes(); });
   $('aSettings').addEventListener('submit', (e) => {
@@ -661,7 +676,7 @@ function wire() {
 
 /** Called each time a member's home is shown. */
 export async function startAltar(lent) {
-  kit = lent; V = null; R = null; G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true;
+  kit = lent; V = null; R = null; G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
   wire();
   $('mTabs').hidden = true;
   startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id)}, ${dayNames(id, days, 'short')}`, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });

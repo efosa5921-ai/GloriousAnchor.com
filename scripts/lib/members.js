@@ -185,6 +185,22 @@ ${altarHome()}        <div class="members__card members__room" id="mRoom"${previ
           <p><button class="btn members__join" type="button" id="mJoin">Join the Prayer Room</button></p>
           <p class="members__small" id="mJoinNote">Opens in Zoom with your name already filled in. Always come in from this button: your link is switched on for a few minutes when you press it and off again once you are in, so a saved or forwarded link will not open the room. Zoom receives your name and email address, and we keep a record of when you come in and leave: see the <a href="../privacy/#prayer-room">privacy notice</a>.</p>
           <p class="members__small" id="mMyTime" hidden></p>
+          <div id="mKey" hidden>
+            <h3>You are leading this watch</h3>
+            <p>To mute people in the room, become its host on Zoom with the host key.</p>
+            <p><button class="btn btn--ghost" type="button" id="mKeyShow">Show the host key</button></p>
+            <div id="mKeyBox" hidden>
+              <p>Host key: <strong id="mKeyText"></strong></p>
+              <ol>
+                <li>Join the Prayer Room in the Zoom app, not in a web browser.</li>
+                <li>Open <strong>Participants</strong> (on a phone, look under <strong>More</strong>), choose <strong>Claim Host</strong> and type the key. It is offered only while no host is in the room.</li>
+                <li>You can now mute anyone. To let someone speak, ask them to unmute: they accept on their own screen.</li>
+                <li>When you finish, press <strong>Leave</strong>, never <strong>End</strong>, which closes the room for everyone. If Zoom asks you to choose a new host, choose the next leader.</li>
+              </ol>
+              <p class="members__small">Please keep this key to yourself. It is shown only to the leader, during their own watch.</p>
+            </div>
+            <p class="members__small" id="mKeyNote" role="status" aria-live="polite"></p>
+          </div>
         </div>
 ` : ''}        <div class="members__card">
           <h2>Our groups</h2>

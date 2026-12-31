@@ -229,6 +229,10 @@ Worker (free plan) that sits between the page, Zoom and Firestore:
   registration**, counted from midnight GMT. A visit costs two changes, so the bridge counts them per member
   (`changeDay`, `changes` in `roomLinks`): the first four visits of a day switch the link off each time; from the
   fifth, the link is left on until midnight so the member is never shut out.
+- `POST /host-key`: the leader of the watch going on now (from ten minutes before it until its end) is given the room's
+  host key, so that they can claim host in Zoom and mute people. Nobody else is, administrators included. It is read from
+  Zoom each time and never stored or logged. It opens every meeting of that Zoom login, so change it in Zoom when a
+  leader steps down.
 - A device signed in to Zoom as the room's host always comes in as the host, whatever link was used. Such a visit is
   recorded under the host's own member account (`hostUid` in `bridge/room`, learned when the host presses Join).
 - `POST /zoom/webhook`: Zoom reports who came in and left. Each stay becomes one `attendance/{id}` document (member's

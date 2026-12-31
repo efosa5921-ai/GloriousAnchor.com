@@ -4,6 +4,7 @@
  *   POST /join           a signed-in member asks for their personal link to the Prayer Room
  *   POST /forget         a member who is deleting their account asks us to remove what the room holds about them
  *   POST /altar, /requests, /device   the prayer altar: see altar.js
+ *   POST /host-key       the leader on duty asks for the room's host key, so that they can mute people
  *   POST /zoom/webhook   Zoom tells us who joined and left, and when the room opened and closed
  *   every 10 minutes     upkeep: keep the room's dates renewed, and put right anything a lost message left wrong
  *   every 2 minutes      switch off members' links whose few minutes have passed
@@ -18,7 +19,7 @@
  */
 
 import { Problem, held, cached, getDoc, setDoc, deleteDoc, find, count } from './store.js';
-import { altar, register, allowances, claims, requests, device, forgetAltar, tick } from './altar.js';
+import { altar, onDuty, register, allowances, claims, requests, device, forgetAltar, tick } from './altar.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -190,6 +191,20 @@ async function join(env, request, now = new Date()) {
   const few = usedToday(link, now) < DAILY_CHANGES - SPARE;
   await setDoc(env, `roomLinks/${uid}`, { joinUrl: url, active: true, activeUntil: few ? new Date(now.getTime() + minutes * 60e3) : midnight(now) });
   return { url, minutes };
+}
+
+/**
+ * The room's host key, with which someone in the meeting becomes its host and can mute people. Only the leader of the
+ * watch going on now (or about to start) is given it. It is asked of Zoom each time, so a changed key shows at once, and
+ * it is never kept, logged or put in an error.
+ */
+async function hostKey(env, request, now = new Date()) {
+  const { uid } = await member(env, request);
+  if (!(await onDuty(env, uid, now))) throw new Problem(403, 'not-on-duty', 'The host key is shown only to the leader of a prayer watch, from ten minutes before it starts until it ends.');
+  const r = await zoom(env, 'GET', `/users/${encodeURIComponent(env.ZOOM_HOST || 'me')}`);
+  const key = String(r.data?.host_key || '');
+  if (!/^\d{6,10}$/.test(key)) throw new Problem(502, 'host-key', `Zoom did not give the host key (${r.status}${r.data?.code ? ` code ${r.data.code}` : ''})`);
+  return { key };
 }
 
 /** Switch off every link whose time has passed. Run often; it reads only the links that are on. */
@@ -408,6 +423,7 @@ export default {
     try {
       if (request.method === 'GET' && url.pathname === '/') return reply({ ok: true, service: 'GAIN Prayer Room bridge' }, 200, headers);
       if (request.method === 'POST' && url.pathname === '/join') return reply(await join(env, request), 200, headers);
+      if (request.method === 'POST' && url.pathname === '/host-key') return reply(await hostKey(env, request), 200, headers);
       if (request.method === 'POST' && url.pathname === '/forget') return reply(await forget(env, request), 200, headers);
       const part = { '/altar': altar, '/register': register, '/allowances': allowances, '/claims': claims, '/requests': requests, '/device': device }[url.pathname];
       if (request.method === 'POST' && part) {

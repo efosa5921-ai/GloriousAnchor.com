@@ -295,6 +295,13 @@ function place(book, admin, { uid, profile, slot, days, leads }, now) {
   tidy(book);
 }
 
+/** Is this person the leader of the watch going on now, or of one that starts within ten minutes? */
+const HANDOVER = 10 * 60e3;
+export async function onDuty(env, uid, now = new Date()) {
+  const book = { ...BOOK, ...((await load(env, 'book')).data || {}) };
+  return slotIds(book).some((id) => book.slots[id]?.leader === uid && +nextStart(id, now, book.length) - HANDOVER <= +now);
+}
+
 /** POST /claims */
 export async function claims(env, who, body, now = new Date()) {
   who.admin = await isAdmin(env, who);
