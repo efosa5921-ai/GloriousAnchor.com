@@ -16,7 +16,7 @@ _Last updated 30 December 2026._
 | **Prayer altar**: members choose, change and swap weekly prayer times; pastors lead each one; waiting lists; "I will miss the next one" | Deployed, administrators only | `bridge/altar.js`, `src/members/altar.js` |
 | Prayer requests, notices, 31-day prayer guide, phone reminders, empty-room alert, own prayer record | Deployed, administrators only (notices appear as soon as one is put up) | the same files |
 | Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Deployed, administrators only (`prayerRoom.preview` in `feeds.json`) | `bridge/worker.js` |
-| Android app | Internal test live; closed test approved and live since 28 December; tester group approved 30 December. New store name chosen 31 December, `GAIN: Christian News & Prayer`: saved as a draft in Play Console, not yet sent to Google | `android/`, `.github/workflows/android.yml` |
+| Android app | Internal test live; closed test approved and live since 28 December; tester group approved 30 December. New store name chosen 31 December, `GAIN: Christian News & Prayer`: sent for review the same day with a short description that gives the full name | `android/`, `.github/workflows/android.yml` |
 | iPhone app | Not started | |
 
 ## Articles, films and posts

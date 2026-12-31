@@ -11,7 +11,7 @@ Android becomes the same with the next version. The label under the icon is stil
 
 ## Short description (80 characters at most)
 
-Christian news, teaching, video and prayer, anchored in one place.
+Christian news & prayer from Glorious Anchor International Network (GAIN)
 
 ## Full description
 
