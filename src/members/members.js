@@ -68,6 +68,15 @@ function explain(err) {
   return 'Something went wrong. Please try again in a moment.';
 }
 
+/** Shows on the button just pressed that its work is being done, until it is (styles.css, aria-busy). */
+let pressed = null;
+document.addEventListener('click', (e) => { pressed = e.target.closest?.('button'); setTimeout(() => { pressed = null; }); }, true);
+function working(promise) {
+  const b = pressed; if (!b) return promise;
+  b.setAttribute('aria-busy', 'true');
+  return promise.finally(() => b.removeAttribute('aria-busy'));
+}
+
 const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 
@@ -98,7 +107,7 @@ $('mEmailForm').addEventListener('submit', async (e) => {
   const button = e.target.querySelector('button');
   button.disabled = true;
   say('Sending your link…');
-  try { await sendLink(email); } catch (err) { say(explain(err), true); }
+  try { await working(sendLink(email)); } catch (err) { say(explain(err), true); }
   button.disabled = false;
 });
 
@@ -110,7 +119,7 @@ async function finishLink(email) {
   button.disabled = true;
   say('Signing you in…');
   try {
-    await signInWithEmailLink(auth, email, location.href);
+    await working(signInWithEmailLink(auth, email, location.href));
     localStorage.removeItem(EMAIL_KEY);
     history.replaceState(null, '', location.pathname); // the link works once; keep it out of the address bar and history
     handlingLink = false;
@@ -137,10 +146,10 @@ $('mConfirmEmail').addEventListener('submit', (e) => {
   finishLink(email);
 });
 
-$('mSignOut').addEventListener('click', () => signOut(auth));
+$('mSignOut').addEventListener('click', () => working(signOut(auth)));
 $('mRetrySignOut').addEventListener('click', () => signOut(auth));
 $('mSwitch').addEventListener('click', () => signOut(auth));
-$('mRetryAgain').addEventListener('click', () => { if (auth.currentUser) signedIn(auth.currentUser); });
+$('mRetryAgain').addEventListener('click', () => { if (auth.currentUser) working(signedIn(auth.currentUser)); });
 $('mConfirmBack').addEventListener('click', () => { location.replace(`${location.pathname}${new URLSearchParams(location.search).has('invited') ? '?invited=1' : ''}`); }); // without the link
 
 // ---- profile -------------------------------------------------------------------------------------------------------
@@ -194,7 +203,7 @@ $('mProfile').addEventListener('submit', async (e) => {
   say('Saving…');
   try {
     const ref = doc(db, 'members', user.uid);
-    await setDoc(ref, data);
+    await working(setDoc(ref, data));
     profile = (await getDoc(ref)).data();
     await showHome(user, 'Saved.');
   } catch (err) {
@@ -429,7 +438,8 @@ const rows = (snap) => snap.docs.map((d) => {
   return { ...a, joinAt: a.joinAt?.toDate?.().toISOString() || '', leaveAt: a.leaveAt?.toDate?.().toISOString() || '' };
 }).filter((a) => a.joinAt);
 
-async function askBridge(path, body) {
+const askBridge = (path, body) => working(ask(path, body));
+async function ask(path, body) {
   const stop = new AbortController(); const timer = setTimeout(() => stop.abort(), 25e3); // on a weak line, say so instead of waiting for ever
   let res;
   try {

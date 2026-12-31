@@ -82,8 +82,8 @@ export function cardHtml(a, { href = a.url, imageProxy = '', site = null, summar
   const cls = `card card--${a.kind || 'news'}${a.image ? '' : a.kind === 'social' ? ' card--noimg' : ' card--cover'}${a.pinned ? ' card--pinned' : ''}${extra ? ` ${extra}` : ''}`;
   const cover = a.kind === 'social' ? '' : coverHtml({ ...a, source: who });
   const media = a.image
-    ? `<a class="card__media" href="${esc(href)}"><img loading="lazy" decoding="async" src="${esc(proxied(imageProxy, a.image, 480))}" data-alt="${esc(a.image)}" alt="" ${IMG_FALLBACK}></a>`
-    : cover ? `<a class="card__media" href="${esc(href)}">${cover}</a>` : '';
+    ? `<a class="card__media" tabindex="-1" aria-hidden="true" href="${esc(href)}"><img loading="lazy" decoding="async" src="${esc(proxied(imageProxy, a.image, 480))}" data-alt="${esc(a.image)}" alt="" ${IMG_FALLBACK}></a>`
+    : cover ? `<a class="card__media" tabindex="-1" aria-hidden="true" href="${esc(href)}">${cover}</a>` : '';
   const kind = a.internal ? (a.pinned ? 'Pinned' : 'Ours') : a.pinned ? 'Pinned pick' : (KIND_LABEL[a.kind] || 'News');
   return `<article class="${cls}" data-cover="${esc(cover)}">
   ${media}
@@ -152,7 +152,7 @@ export function prerenderCards(articles, n = 24, imageProxy = '') {
   const rest = articles.filter((a) => !a.pinned);
   const list = [...pinned, ...rest].slice(0, n);
   return list.map((a) => `<article class="card${a.image ? '' : a.kind === 'social' ? ' card--noimg' : ' card--cover'}">
-  ${a.image ? `<a class="card__media" href="${esc(a.url)}"><img loading="lazy" decoding="async" src="${esc(proxied(imageProxy, a.image, 480))}" data-alt="${esc(a.image)}" alt="" onerror="if(this.dataset.alt&amp;&amp;this.src!==this.dataset.alt){this.src=this.dataset.alt}else{this.closest('.card')?.classList.add('card--noimg');this.parentNode.remove()}"></a>` : a.kind === 'social' ? '' : `<a class="card__media" href="${esc(a.url)}">${coverHtml(a)}</a>`}
+  ${a.image ? `<a class="card__media" tabindex="-1" aria-hidden="true" href="${esc(a.url)}"><img loading="lazy" decoding="async" src="${esc(proxied(imageProxy, a.image, 480))}" data-alt="${esc(a.image)}" alt="" onerror="if(this.dataset.alt&amp;&amp;this.src!==this.dataset.alt){this.src=this.dataset.alt}else{this.closest('.card')?.classList.add('card--noimg');this.parentNode.remove()}"></a>` : a.kind === 'social' ? '' : `<a class="card__media" tabindex="-1" aria-hidden="true" href="${esc(a.url)}">${coverHtml(a)}</a>`}
   <div class="card__body">
     <div class="card__meta"><span class="card__source">${esc(a.source)}</span><span class="dot">·</span><time datetime="${new Date(a.publishedAt).toISOString()}">${new Date(a.publishedAt).toISOString().slice(0, 10)}</time></div>
     <h3 class="card__title"><a href="${esc(a.url)}"${a.internal ? '' : ' rel="noopener"'}>${esc(a.title)}</a></h3>

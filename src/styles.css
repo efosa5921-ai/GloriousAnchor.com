@@ -9,6 +9,7 @@
   --navy-ink: #ffffff;
   --gold: #c9961f;
   --gold-soft: #f3e3b7;
+  --gold-text: #85610a; /* the gold, dark enough to read as words */
   --link: #0b4a8b;
   --shadow: 0 1px 2px rgba(11, 31, 58, .06), 0 6px 18px rgba(11, 31, 58, .06);
   --radius: 12px;
@@ -24,7 +25,7 @@
   --line: #243653;
   --navy: #06101e;
   --gold: #e8b84a;
-  --gold-soft: #3a2f12;
+  --gold-soft: #3a2f12; --gold-text: #e8b84a;
   --link: #8fc1ff;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
 }
@@ -38,7 +39,7 @@
     --line: #243653;
     --navy: #06101e;
     --gold: #e8b84a;
-    --gold-soft: #3a2f12;
+    --gold-soft: #3a2f12; --gold-text: #e8b84a;
     --link: #8fc1ff;
     --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
   }
@@ -130,7 +131,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .hero .side .save { top: auto; bottom: 8px; }
 /* "From our writers" slider in the lead slot: one article per slide, scroll-snap, arrows and dots. */
 .slider { position: relative; display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
-.slider__head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 8px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
+.slider__head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 8px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-text); }
 .slider__count { color: var(--muted); font-weight: 600; letter-spacing: 0; text-transform: none; }
 .slider__track { display: flex; flex: 1; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .slider__track::-webkit-scrollbar { display: none; }
@@ -140,9 +141,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .slider__nav svg { width: 22px; height: 22px; }
 .slider__nav:hover, .slider__nav:focus-visible { opacity: 1; }
 .slider__nav--prev { left: 10px; } .slider__nav--next { right: 10px; }
-.slider__dots { display: flex; justify-content: center; gap: 8px; padding: 10px 0 2px; }
-.slider__dot { width: 9px; height: 9px; border-radius: 999px; border: 0; padding: 0; background: var(--line); cursor: pointer; }
-.slider__dot[aria-selected="true"] { background: var(--gold); transform: scale(1.25); }
+.slider__dots { display: flex; flex-wrap: wrap; justify-content: center; padding: 2px 0; }
+/* The dot is small; the part that can be pressed is not. */
+.slider__dot { width: 24px; height: 32px; border: 0; padding: 0; background: radial-gradient(circle, var(--muted) 4px, transparent 4.8px); opacity: .7; cursor: pointer; }
+.slider__dot[aria-selected="true"] { background: radial-gradient(circle, var(--gold) 5.5px, transparent 6.3px); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .slider__track { scroll-behavior: auto; } }
 
 /* Cards */
@@ -171,7 +173,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .hero .lead.card--cover .cover b { font-size: 1.8rem; }
 .card__body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .card__meta { display: flex; gap: 6px; align-items: center; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
-.card__source { color: var(--gold); filter: saturate(1.1) brightness(.85); }
+.card__source { color: var(--gold-text); }
 :root[data-theme="dark"] .card__source { filter: none; }
 .dot { opacity: .6; }
 .card__title { margin: 0; font-family: var(--serif); font-size: 1.1rem; line-height: 1.3; font-weight: 700; padding-right: 28px; }
@@ -204,7 +206,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .story__more .grid { margin: 12px 0 20px; }
 .story__more .card__kind { margin-right: 2px; }
 .digest__head { padding: 36px 0 22px; max-width: 760px; }
-.digest__kicker { margin: 0 0 8px; color: var(--gold); font-weight: 700; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+.digest__kicker { margin: 0 0 8px; color: var(--gold-text); font-weight: 700; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
 .digest__h1 { font-family: var(--serif); font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin: 0 0 12px; }
 .digest__lede { font-size: 1.1rem; line-height: 1.6; color: var(--muted); margin: 0; }
 .subscribe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 28px 0 8px; padding: 22px 24px; border-radius: var(--radius); background: var(--navy); color: #fff; }
@@ -284,11 +286,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding: 0 1px; }
 .empty { text-align: center; color: var(--muted); padding: 48px 0; }
 .more { display: flex; justify-content: center; padding: 28px 0 8px; }
-.btn { background: var(--navy); color: #fff; border: 0; border-radius: 999px; padding: 10px 28px; font-weight: 600; }
+.btn { display: inline-block; text-align: center; background: var(--navy); color: #fff; border: 0; border-radius: 999px; padding: 10px 28px; font-weight: 600; }
+p > .btn { margin-block: 4px; } /* two that do not fit on one line keep apart */
 .btn--ghost { background: transparent; color: var(--text); box-shadow: inset 0 0 0 2px var(--gold); }
 .btn:hover { background: #163a6a; }
 .btn--ghost:hover { background: var(--gold-soft); }
-:root[data-theme="dark"] .btn { background: var(--gold); color: #0b1f3a; }
+:root[data-theme="dark"] .btn:not(.btn--ghost) { background: var(--gold); color: #0b1f3a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.btn--ghost) { background: var(--gold); color: #0b1f3a; } }
 
 .footer { margin-top: 48px; border-top: 1px solid var(--line); background: var(--surface); }
 .footer__row { padding: 24px 0; color: var(--muted); font-size: .88rem; display: flex; gap: 24px; justify-content: space-between; flex-wrap: wrap; }
@@ -319,7 +323,10 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
   .masthead__tools { gap: 2px; }
   .search input { width: 0; padding: 0; }
   .search { padding-left: 4px; }
-  .search:focus-within input, .search.open input { width: 46vw; padding-left: 8px; }
+  .search.open input { /* not :focus-within: pressing the button would move it from under the finger */ width: 100%; padding-left: 8px; }
+  /* While searching, the box has the whole bar: it never lies over the name and the other buttons. */
+  .masthead__row:has(.search.open) :is(.brand, .masthead__about, .masthead__tools > .icon-btn) { display: none; }
+  .masthead__row:has(.search.open) .masthead__tools, .search.open { flex: 1; min-width: 0; }
   .hero .side { grid-template-columns: 96px 1fr; }
   .footer__meta { text-align: left; }
 }
@@ -425,7 +432,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .card--pinned { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), var(--shadow); }
 .card--anniversary .card__kind, :root[data-theme="dark"] .card--anniversary .card__kind { background: var(--gold); color: #1a1405; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card--anniversary .card__kind { background: var(--gold); color: #1a1405; } }
-.article__eyebrow { margin: 0 0 6px; font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gold); }
+.article__eyebrow { margin: 0 0 6px; font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gold-text); }
 .card__note { margin: 4px 0 0; padding: 8px 12px; border-left: 3px solid var(--gold); background: var(--gold-soft); color: var(--text); font-size: .9rem; font-style: italic; border-radius: 0 6px 6px 0; }
 .card__note::before { content: "Editor's note: "; font-style: normal; font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 
@@ -521,7 +528,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 
 /* Digest: post story by story */
 .digest__onebyone { margin: 14px 0 0; }
-.digest__onebyone summary { cursor: pointer; font-weight: 600; color: var(--navy); }
+.digest__onebyone summary { cursor: pointer; font-weight: 600; color: var(--text); }
 .digest__steps { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 10px; }
 .digest__steps li { line-height: 1.4; }
 .digest__step { display: block; margin-top: 4px; font-size: .95rem; }
@@ -540,7 +547,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 /* The Harvest page */
 .harvest__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 8px 0 14px; }
 .harvest__stat { border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 12px; background: var(--card); min-width: 0; }
-.harvest__num { font-family: var(--serif); font-size: clamp(2.2rem, 6vw, 3.2rem); line-height: 1; color: var(--gold); font-weight: 700; }
+.harvest__num { font-family: var(--serif); font-size: clamp(2.2rem, 6vw, 3.2rem); line-height: 1; color: var(--gold-text); font-weight: 700; }
 .harvest__label { margin-top: 8px; font-weight: 700; line-height: 1.25; }
 .harvest__sub { color: var(--muted); font-size: .85rem; margin-top: 4px; }
 .harvest__spark { width: 100%; height: 40px; margin-top: 10px; color: var(--gold); opacity: .8; }
@@ -549,7 +556,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .harvest__section h2 { font-family: var(--serif); font-size: 1.6rem; margin: 0 0 14px; }
 .harvest__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .harvest__figure { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; background: var(--card); min-width: 0; }
-.harvest__fnum { font-family: var(--serif); font-size: 1.7rem; color: var(--gold); font-weight: 700; }
+.harvest__fnum { font-family: var(--serif); font-size: 1.7rem; color: var(--gold-text); font-weight: 700; }
 .harvest__ftitle { font-size: 1.05rem; margin: 6px 0; }
 .harvest__figure p { margin: 6px 0; font-size: .95rem; }
 .harvest__fsource { color: var(--muted); font-size: .85rem; }
@@ -569,17 +576,17 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .harvest-widget__link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-width: 0; text-decoration: none; color: inherit; }
 .harvest-widget .share { right: 8px; opacity: 1; background: var(--surface-2); color: var(--text); }
 .harvest-page .sharebar { margin: 4px 0 10px; }
-.harvest-widget__kicker { color: var(--gold); font-weight: 700; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
+.harvest-widget__kicker { color: var(--gold-text); font-weight: 700; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
 .harvest-widget__stat { font-size: .92rem; color: var(--muted); }
 .harvest-widget__stat b { color: inherit; font-family: var(--serif); font-size: 1.25rem; color: var(--text, inherit); margin-right: 4px; }
-.harvest-widget__more { margin-left: auto; font-weight: 700; color: var(--gold); white-space: nowrap; }
+.harvest-widget__more { margin-left: auto; font-weight: 700; color: var(--gold-text); white-space: nowrap; }
 @media (max-width: 600px) { .harvest-widget__link { gap: 4px 12px; } .harvest-widget__stat { font-size: .85rem; } .harvest-widget__more { margin-left: 0; } }
 .harvest-widget__since { color: var(--muted); font-size: .8rem; }
 
 /* About us */
 .about { max-width: 820px; padding-top: 28px; padding-bottom: 40px; }
 .about__short { color: var(--muted); font-weight: 400; white-space: nowrap; }
-.about__motto { margin: 0 0 10px; color: var(--gold); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: .95rem; }
+.about__motto { margin: 0 0 10px; color: var(--gold-text); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: .95rem; }
 .about__verse { margin: 0; color: var(--muted); font-style: italic; font-family: var(--serif); font-size: 1.1rem; }
 .about__section { margin-top: 34px; font-size: 1.08rem; line-height: 1.7; }
 .about__section h2 { font-family: var(--serif); font-size: 1.5rem; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--gold); display: inline-block; }
@@ -590,7 +597,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .about__item:first-child { border-top: 0; }
 .about__name { flex: 0 0 150px; font-weight: 700; }
 .about__value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.about__mission .btn { background: var(--gold); color: #0b1f3a; text-decoration: none; display: inline-block; }
+.about__mission .btn:not(.btn--ghost) { background: var(--gold); color: #0b1f3a; text-decoration: none; display: inline-block; }
 .pray { margin-top: 20px; }
 .pray__h1 { font-family: var(--serif); font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.1; margin: 4px 0 18px; }
 .pray__card { background: #0b1f3a; color: #fff; border-radius: var(--radius); padding: 22px 22px 20px; border-left: 6px solid var(--gold); }
@@ -605,9 +612,9 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .pray__check { margin: 18px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .pray__check label { font-weight: 700; }
 .pray__check select { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); max-width: 100%; }
-.pray__other { background: var(--gold-soft); color: #16202e; border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 14px; margin: 4px 0 0; }
+.pray__other { background: var(--gold-soft); color: var(--text); border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 14px; margin: 4px 0 0; }
 .pray__set { color: var(--muted); font-size: .95rem; margin-top: 14px; }
-.about__local { background: var(--gold-soft); color: #16202e; border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 14px; }
+.about__local { background: var(--gold-soft); color: var(--text); border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 14px; }
 .about__form { display: grid; gap: 12px; max-width: 520px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .about__form label { display: grid; gap: 4px; font-weight: 600; font-size: .95rem; }
 .about__form input[type="text"], .about__form input[type="tel"], .about__form input[type="email"] { font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); min-width: 0; }
@@ -839,4 +846,57 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 /* Signed in where the invitation was never opened: the one thing to do is paste it. */
 .is-lost #mProfile, .is-lost #mHome { display: none; }
 /* The public WhatsApp hours are not a leader's own watch: no link to them while choosing one, or once it is theirs. */
-.is-guided a[href="../pray/"], .has-watch a[href="../pray/"] { display: none; }
+.is-guided .footer, .is-guided :is(.masthead, .members) a[href="../pray/"], .has-watch :is(.masthead, .members) a[href="../pray/"] { display: none; }
+
+/* ---- Pressing things ------------------------------------------------------------------------------------------------
+   Everything that can be pressed answers the finger at once: it darkens and gives a little, then eases back, so that even
+   a quick tap is seen. `scale` is its own property, so nothing that is already placed with `transform` moves. */
+:is(button, .btn, summary, select, .cat, .masthead__about, .article-nav a, .follow__link, .sharebar__link, .harvest-widget, .members__group, .card__media, .card__title a, .church__links a) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:is(button, .btn, .cat, .masthead__about, .article-nav a, .follow__link, .sharebar__link, .harvest-widget, .members__group) { transition: filter .35s, scale .35s, opacity .35s, background-color .15s; }
+:is(button, .btn, .cat, .masthead__about, .article-nav a, .follow__link, .sharebar__link, .harvest-widget, .members__group):active:not(:disabled) { transition-duration: 0s; filter: brightness(.78); scale: .95; }
+:is(.icon-btn, .search button, .cat, .masthead__about, .article-nav a):active { filter: none !important; opacity: .55; }
+:is(.members__link, .link, .btn--ghost, .altar__tabs button, .altar__modes button):active:not(:disabled) { filter: none; opacity: .5; }
+:is(summary, .card__title a, .church__links a:not(.btn)):active { opacity: .5; }
+.card__media:active { filter: brightness(.8); }
+label:has(input[type="checkbox"]:active), label:has(input[type="radio"]:active) { opacity: .6; }
+:is(a, button, summary, select, input, textarea):focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* While what was pressed is being done (members.js, working): a turning ring, and it cannot be pressed twice. */
+[aria-busy="true"]:is(button, .btn) { pointer-events: none; }
+.btn[aria-busy="true"]::after { content: ""; display: inline-block; width: 13px; height: 13px; margin-left: 9px; vertical-align: -2px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+button[aria-busy="true"]:not(.btn) { opacity: .5; }
+@media (prefers-reduced-motion: reduce) {
+  :is(button, .btn, .cat, .masthead__about, .article-nav a, .follow__link, .sharebar__link, .harvest-widget, .members__group):active { scale: 1; }
+  .btn[aria-busy="true"]::after { animation-duration: 3s; }
+}
+
+/* ---- Fingers: everything pressed on a phone is big enough, and typing never makes an iPhone zoom in ------------------ */
+@media (pointer: coarse) {
+  .btn, .follow__link, .sharebar__link, .select select, .masthead__about, .cat { min-height: 44px; }
+  .btn--small, .article-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  .icon-btn, .search button { width: 40px; height: 44px; }
+  .masthead__about { min-width: 40px; justify-content: center; }
+  .save, .share { width: 40px; height: 40px; }
+  .share { right: 54px; }
+  .slider__nav { width: 44px; height: 44px; }
+  summary { padding-block: 10px; }
+  .link, .members__link { min-height: 40px; }
+  .finder__listed { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+  a.about__value { padding-block: 10px; margin-block: -10px; }
+  .church__links a:not(.btn) { padding-block: 10px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+}
+
+/* A button is never the colour of the page's links. */
+.article__body a.btn, .about__section a.btn, .church__links a.btn { color: #fff; text-decoration: none; }
+:is(.article__body, .about__section, .church__links) a.btn--ghost { color: var(--text); }
+:root[data-theme="dark"] :is(.article__body, .about__section, .church__links) a.btn:not(.btn--ghost), .about__mission a.btn:not(.btn--ghost) { color: #0b1f3a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.article__body, .about__section, .church__links) a.btn:not(.btn--ghost) { color: #0b1f3a; } }
+
+/* Somebody waiting to be confirmed has chosen already. */
+.is-guided:not(.has-watch) #mTimes { display: none; }
+.search input:focus-visible { outline: none; } /* the whole box is ringed */
+
+/* Small phones: a button keeps its words on one line, and what goes with it moves below. */
+#cLinkTools, .members__actions { flex-wrap: wrap; }
+#cLinkTools .btn { white-space: nowrap; }
+@media (max-width: 400px) { .members__card .btn { padding-inline: 18px; } }

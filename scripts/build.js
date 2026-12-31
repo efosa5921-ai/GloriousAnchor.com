@@ -328,7 +328,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
     .replace('<!--memberslink-->', membersOn ? `<a href="${prefix}members/">Members</a> · <a href="${prefix}privacy/">Privacy</a> · ` : '');
   const sectionLinks = (prefix) => sectionLinksHtml([{ slug: 'articles', label: 'Our Articles' }, ...sections], prefix);
   index = index.replace('<!--prerender-->', prerenderCards(articles, 24, site.imageProxy)).replace('<!--subscribe-->', subscribeHtml(site)).replace('<!--followlinks-->', footerFollow)
-    .replace('<!--section-->', '').replace('<!--harvest-->', harvestWidget).replace('<!--sections-->', sectionLinks(''));
+    .replace('<!--section-->', `<h1 class="visually-hidden">${escHtml(site.name)}: Christian news, teaching and prayer</h1>`).replace('<!--harvest-->', harvestWidget).replace('<!--sections-->', sectionLinks(''));
   index = membersLinks(index, '');
   await writeFile(indexPath, index);
 
@@ -341,7 +341,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
     page = page.replace(/<title>[^<]*<\/title>/, `<title>${escHtml(title)} — ${escHtml(site.name)}</title>`)
       .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escHtml(description || tagline || '')}">`)
       .replace('<!--seo:head-->', [metaTags({ title, description: description || tagline, url, image: social, site }), `<meta name="ga-brand" content="${escHtml(slug)}">`, `<meta name="ga-category" content="${escHtml(category)}">`, sectionJsonLd({ site, url, name: title, description: description || tagline, items: inCategory })].join('\n  '))
-      .replace('<!--section-->', intro ? `<section class="section-intro"><h1 class="section-intro__h1">${escHtml(intro.h1)}</h1><p class="section-intro__p">${escHtml(intro.p)}</p></section>` : '')
+      .replace('<!--section-->', intro ? `<section class="section-intro"><h1 class="section-intro__h1">${escHtml(intro.h1)}</h1><p class="section-intro__p">${escHtml(intro.p)}</p></section>` : `<h1 class="visually-hidden">${escHtml(title)}</h1>`)
       .replace('<!--sections-->', sectionLinks('../')).replace('<!--harvest-->', '')
       .replace('<!--prerender-->', prerenderCards(inCategory, 24, site.imageProxy))
       .replace('<!--subscribe-->', subscribeHtml(site)).replace('<!--followlinks-->', footerFollow)
@@ -434,6 +434,17 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
     '## Sections', '', `- [Headlines](${b}/)`, `- [All articles](${b}/articles/)`, ...sections.map((s) => `- [${s.label}](${b}/${s.slug}/)`), `- [Church finder](${b}/church-finder/)`, `- [Daily digest](${b}/digest/)`, `- [Prayer times in your time zone](${b}/pray/)`, '',
     '## Feeds', '', `- [Articles RSS](${b}/articles/feed.xml)`, `- [Headlines RSS](${b}/feed.xml)`, `- [Sitemap](${b}/sitemap.xml)`, ''].join('\n');
   await writeFile(path.join(DIST, 'llms.txt'), llms);
+  // Without somebody listening for touches, an iPhone shows no pressed state (styles.css, "Pressing things").
+  const touch = "<script>document.addEventListener('touchstart',function(){},{passive:true})</script>";
+  // Each page names the very stylesheet it was built with, so an update never shows a new page in the old clothes. It has
+  // a name of its own (site.css) because copies of the service worker from before this ignored the version.
+  const css = await readFile(path.join(DIST, 'styles.css'), 'utf8'); const styles = `site.css?v=${createHash('sha1').update(css).digest('hex').slice(0, 10)}`;
+  await writeFile(path.join(DIST, 'site.css'), css);
+  for (const file of await walkHtml(DIST)) {
+    const html = await readFile(file, 'utf8');
+    if (html.includes('</head>') && !html.includes(touch)) await writeFile(file, html.replace(/((?:href)="[^"]*?)styles\.css(?:\?v=\w+)?"/g, `$1${styles}"`).replace('</head>', `  ${touch}\n</head>`));
+  }
+  const worker = path.join(DIST, 'sw.js'); await writeFile(worker, (await readFile(worker, 'utf8')).replace('__STYLES__', styles));
   // Analytics (optional, privacy-friendly): injected into every page only when a site id is set.
   const analytics = analyticsTag(site);
   if (analytics) {

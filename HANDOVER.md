@@ -71,6 +71,10 @@ The members' area and the bridge were gone through for faults, and what was foun
 to its end (the record is closed after twelve hours, and a longer stay is marked as not certain). Not yet tried by
 real people: the invitation link, claiming host and handing over, and reminders on a phone.
 
+The same evening every button on every page was pressed by a script at phone size, and every page measured for size of buttons, contrast,
+overflow and names. Pressed and busy looks are in `src/styles.css` ("Pressing things"), `working()` in `src/members/members.js`. Pages name
+their stylesheet as `site.css?v=…` (made by the build from `styles.css`) so that a returning visitor never gets a new page in old styles.
+
 ## Decisions already made by the owner
 
 - Prayer never stops: the aim is 24 hours a day, seven days a week, led by pastors.

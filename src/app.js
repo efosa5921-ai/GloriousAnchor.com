@@ -538,7 +538,11 @@
   els.sortSel.addEventListener('change', () => { state.sort = els.sortSel.value; state.shown = PAGE; update(); });
   els.more.addEventListener('click', () => { state.shown += PAGE; update(); });
   els.savedBtn.addEventListener('click', () => { state.showSaved = !state.showSaved; state.shown = PAGE; update(); });
-  els.searchForm.addEventListener('submit', (e) => { e.preventDefault(); state.query = els.q.value.trim(); state.shown = PAGE; update(); });
+  els.searchForm.addEventListener('submit', (e) => {
+    e.preventDefault(); state.query = els.q.value.trim(); state.shown = PAGE; update();
+    // On a phone the box is folded away: with nothing typed the button opens it, and with something typed the keyboard gives way to the results.
+    if (state.query) els.q.blur(); else { els.searchForm.classList.add('open'); els.q.focus(); }
+  });
   let debounce;
   els.q.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(() => { state.query = els.q.value.trim(); state.shown = PAGE; update(); }, 220); });
   els.q.addEventListener('focus', () => els.searchForm.classList.add('open'));
@@ -583,7 +587,7 @@
     readUrl(); skeleton(9);
     try {
       // Stage 1: meta + a small "latest" slice so the page is usable in one short round trip.
-      const full = getJson(`${BASE}data/articles.json`);
+      const full = getJson(`${BASE}data/articles.json`); full.catch(() => {}); // told about below, where it is awaited
       const [meta, latest] = await Promise.all([getJson(`${BASE}data/meta.json`), getJson(`${BASE}data/latest.json`).catch(() => null)]);
       state.meta = meta; state.sourceMap = new Map(meta.sources.map((s) => [s.id, s]));
       if (!allCategories().some((c) => c.id === state.category)) state.category = HOME_CAT;
@@ -598,8 +602,12 @@
       if (meta.site?.contactEmail) { const c = $('#contactLink'); c.href = `mailto:${meta.site.contactEmail}`; c.hidden = false; }
       document.title = state.query ? `“${state.query}” — ${BRAND ? SITE_TITLE.split(' — ')[0] : 'Glorious Anchor'}` : SITE_TITLE;
     } catch (err) {
-      els.grid.innerHTML = '';
-      els.status.textContent = 'Could not load headlines. Please try again shortly.';
+      // Whatever is already on the page stays there to be read; only the grey placeholders go.
+      for (const c of els.grid.querySelectorAll('.skeleton')) c.remove();
+      els.status.textContent = 'The latest headlines did not load. Please check your internet connection. ';
+      const again = document.createElement('button'); again.type = 'button'; again.className = 'link'; again.textContent = 'Try again';
+      again.addEventListener('click', () => { els.status.textContent = 'Loading headlines…'; boot(); });
+      els.status.append(again);
       console.error(err);
     }
   }

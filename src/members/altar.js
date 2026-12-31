@@ -584,6 +584,7 @@ function sheet(name, lines) {
   const cell = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; }; // a name that looks like a formula stays a name
   const url = URL.createObjectURL(new Blob([`\ufeff${lines.map((l) => l.map(cell).join(',')).join('\r\n')}`], { type: 'text/csv' }));
   h('a', { href: url, download: `${name}-${month}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(url), 10e3);
+  kit.say('Downloaded. Look in the Downloads folder of this device.');
 }
 /** The month's register: one line a person, then one line for each prayer time. */
 function csv() {
@@ -738,7 +739,7 @@ export async function startAltar(lent) {
   const wanted = TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
   draw();
   remember();
-  if (wanted !== 'home') open(wanted);
+  open(wanted, wanted !== 'home'); // the first tab is marked too
   if (kit.admin) keyState();
   if (V.slots) { drawReminders(); drawRecord().catch(() => {}); }
   return { serving: Boolean(V.mine?.length || V.leads?.length), redraw: drawTimes };

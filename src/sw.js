@@ -2,7 +2,7 @@
 const VERSION = '__BUILD__';
 const SHELL_CACHE = `ga-shell-${VERSION}`;
 const DATA_CACHE = 'ga-data';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'assets/anchor.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/site.webmanifest'];
+const SHELL = ['./', 'index.html', '__STYLES__', 'app.js', 'assets/anchor.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/site.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -34,10 +34,26 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/data/')) {
     event.respondWith(
       fetch(req).then((res) => {
-        if (res.ok) caches.open(DATA_CACHE).then((c) => c.put(req, res.clone()));
+        if (res.ok) { const copy = res.clone(); caches.open(DATA_CACHE).then((c) => c.put(req, copy)); }
         return res;
       }).catch(() => caches.match(req)),
     );
+    return;
+  }
+
+  // Pages other than the front page: fresh when the network answers in time, the last copy when it does not. The front page
+  // comes from the cache at once and offers "A new version is available".
+  const keep = (res) => { if (res.ok) { const copy = res.clone(); caches.open(SHELL_CACHE).then((c) => c.put(req, copy)); } return res; };
+  if (req.mode === 'navigate' && url.href !== self.registration.scope) {
+    const network = fetch(req).then(keep);
+    const last = () => caches.match(req, { ignoreSearch: true });
+    event.respondWith(Promise.race([network, new Promise((resolve) => setTimeout(resolve, 4000)).then(last).then((c) => c || network)]).catch(async () => (await last()) || Response.error()));
+    return;
+  }
+
+  // A stylesheet or script with a version belongs to the page that names it: never another version, except offline.
+  if (url.searchParams.has('v')) {
+    event.respondWith(caches.match(req).then((exact) => exact || fetch(req).then(keep).catch(async () => (await caches.match(req, { ignoreSearch: true })) || Response.error())));
     return;
   }
 
@@ -45,8 +61,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       const network = fetch(req).then((res) => {
-        if (res.ok) caches.open(SHELL_CACHE).then((c) => c.put(req, res.clone()));
-        return res;
+        return keep(res);
       }).catch(() => cached);
       return cached || network;
     }),
