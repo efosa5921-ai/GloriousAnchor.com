@@ -61,8 +61,8 @@ function drawMine() {
         link('Take it back', async () => { if (confirm('Take back your request? You can choose again afterwards.') && await call({ do: 'withdraw' }, 'Taken back.')) { changing = false; drawMine(); } })].filter(Boolean)));
   if (!asking) return;
   const pick = $('cRole'); const was = pick.value;
-  pick.replaceChildren(h('option', { value: '' }, 'Choose your role'), ...C.roles.map((r) => h('option', { value: r.id }, `${r.title}${r.leads ? ' (leads the watch)' : ''}`)));
-  pick.value = was; drawTimesFor();
+  pick.replaceChildren(h('option', { value: '' }, 'Choose your role'), ...C.roles.map((r) => h('option', { value: r.id, disabled: r.taken }, `${r.title}${r.taken ? ' (taken)' : r.leads ? ' (leads the watch)' : ''}`)));
+  pick.value = was; if (!pick.value || pick.selectedOptions[0]?.disabled) pick.value = ''; drawTimesFor();
 }
 
 // ---- administrators -----------------------------------------------------------------------------------------------
@@ -75,6 +75,7 @@ function drawAdmin() {
   $('cRows').replaceChildren(...L.waiting.map((p) => h('li', {}, ...line(p),
     h('span', { class: 'members__small' }, `Confirming gives them ${number(p.pray)} for a full month of prayer times and ${number(p.fixed)} always, and puts them on the register.`),
     p.gives.length ? h('span', { class: 'altar__flag' }, `They give up what they have now: ${t.grouped(p.gives).map(t.said).join('; ')}.`) : null,
+    p.only && !p.problem ? h('span', { class: 'altar__flag' }, `Only one person in the whole organization can be ${p.title}. Check the email address before you confirm.${p.rivals ? ` ${p.rivals === 1 ? 'Somebody else has' : `${p.rivals} others have`} asked for it too.` : ''}`) : null,
     p.problem ? h('span', { class: 'altar__flag' }, `${p.problem} Ask them to choose again.`) : null,
     h('span', { class: 'members__tools' }, p.problem ? null : button('Confirm', act({ do: 'confirm', uid: p.uid, at: p.at }, `${p.name} is confirmed.`), false, { 'aria-label': `Confirm ${p.name}` }),
       link('Do not confirm', () => { if (confirm(`Tell ${p.name} that this was not confirmed? They can choose again.`)) act({ do: 'refuse', uid: p.uid }, 'Not confirmed.')(); })))));
@@ -93,7 +94,7 @@ function drawAdmin() {
 }
 function pickRole() {
   const r = L.roles.find((x) => x.id === $('cWhich').value); const f = $('cRoles').elements;
-  f.title.value = r?.title || ''; for (const k of ['pray', 'weekend', 'fixed']) f[k].value = r ? r[k] : ''; f.leads.checked = Boolean(r?.leads); f.single.checked = Boolean(r?.single); $('cRemove').hidden = !r;
+  f.title.value = r?.title || ''; for (const k of ['pray', 'weekend', 'fixed']) f[k].value = r ? r[k] : ''; f.leads.checked = Boolean(r?.leads); f.single.checked = Boolean(r?.single); f.only.checked = Boolean(r?.only); $('cRemove').hidden = !r;
 }
 
 let wired = false;
@@ -110,7 +111,7 @@ function wire() {
   $('cWhich').addEventListener('change', pickRole);
   $('cRoles').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target.elements;
-    if (await call({ do: 'role', id: f.which.value, title: f.title.value, pray: f.pray.value || 0, weekend: f.weekend.value || 0, fixed: f.fixed.value || 0, leads: f.leads.checked, single: f.single.checked }, 'Saved.')) { drawAdmin(); $('cWhich').value = ''; pickRole(); }
+    if (await call({ do: 'role', id: f.which.value, title: f.title.value, pray: f.pray.value || 0, weekend: f.weekend.value || 0, fixed: f.fixed.value || 0, leads: f.leads.checked, single: f.single.checked, only: f.only.checked }, 'Saved.')) { drawAdmin(); $('cWhich').value = ''; pickRole(); }
   });
   $('cRemove').addEventListener('click', async () => { if (confirm('Remove this role from the list? Those already confirmed keep what they have.') && await call({ do: 'role', id: $('cWhich').value, on: false }, 'Removed.')) { drawAdmin(); pickRole(); } });
 }

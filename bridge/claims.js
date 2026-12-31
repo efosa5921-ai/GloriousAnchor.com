@@ -22,9 +22,13 @@ const units = (v) => { const n = Number(v || 0); if (!Number.isFinite(n) || n < 
 const DAYS = ['weekdays', 'weekend'];
 const holds = (book, uid) => [...new Set([...(book.people[uid]?.slots || []), ...Object.entries(book.slots).filter(([, s]) => s.leader === uid).map(([id]) => id)])].sort();
 
+/** A role for one person in the whole organization: does somebody else have it? Only confirming gives it, so a mistaken request never keeps the right person out. */
+const heldBy = (book, claims, role, uid) => Boolean(role?.only) && Object.entries(claims.all).some(([other, c]) => other !== uid && (c.state === 'confirmed' ? c.role : c.kept) === role.id && holds(book, other).length > 0);
+
 /** Why this role cannot be had at this time by this person, or '' when it can. `t` are the timetable's own tools. */
 function hindrance(book, claims, t, role, { slot, days }, uid) {
   if (!role) return 'That role is no longer on the list.';
+  if (heldBy(book, claims, role, uid)) return 'That role belongs to one person, who already has it.';
   if (!DAYS.includes(days) || !t.isSlot(book, slot) || !t.watches(slot, days).includes(slot)) return 'The timetable has changed since. Please choose the time again.';
   const ids = t.watches(slot, days);
   if (role.leads && ids.some((id) => book.slots[id]?.leader && book.slots[id].leader !== uid)) return 'Somebody else leads that time.';
@@ -47,7 +51,7 @@ function forMember(book, claims, t, uid, code) {
   const hours = Array.from({ length: 24 / book.length }, (_, i) => String(i * book.length + book.first).padStart(2, '0'));
   const times = DAYS.flatMap((days) => hours.map((x) => ({ slot: `${days === 'weekend' ? 6 : 1}-${x}`, days })));
   return {
-    invited, mine: own, length: book.length, roles: claims.roles.map(({ id, title, leads }) => ({ id, title, leads })),
+    invited, mine: own, length: book.length, roles: claims.roles.map((r) => ({ id: r.id, title: r.title, leads: r.leads, taken: heldBy(book, claims, r, uid) || undefined })),
     times: times.map((x) => ({ ...x, closed: claims.roles.filter((r) => hindrance(book, claims, t, r, x, uid)).map((r) => r.id) })),
   };
 }
@@ -55,7 +59,7 @@ function forMember(book, claims, t, uid, code) {
 function forAdmin(book, claims, t) {
   const list = (state) => Object.entries(claims.all).filter(([, c]) => c.state === state).sort((a, b) => a[1].at.localeCompare(b[1].at)).map(([uid, c]) => {
     const role = claims.roles.find((r) => r.id === c.role); const had = holds(book, uid); const ids = t.isSlot(book, c.slot) ? t.watches(c.slot, c.days) : [];
-    return { uid, name: c.name, country: c.country, at: c.at, title: role?.title || '', leads: role?.leads || undefined, slot: ids.length ? c.slot : undefined, days: c.days, ...(state === 'waiting' ? { problem: hindrance(book, claims, t, role, c, uid) || undefined, gives: had.filter((id) => !ids.includes(id)), pray: role && (c.days === 'weekend' ? role.weekend : role.pray), fixed: role?.fixed } : {}) };
+    return { uid, name: c.name, country: c.country, at: c.at, title: role?.title || '', leads: role?.leads || undefined, slot: ids.length ? c.slot : undefined, days: c.days, ...(state === 'waiting' ? { problem: hindrance(book, claims, t, role, c, uid) || undefined, only: role?.only || undefined, rivals: (role?.only && Object.entries(claims.all).filter(([other, x]) => other !== uid && x.state === 'waiting' && x.role === role.id).length) || undefined, gives: had.filter((id) => !ids.includes(id)), pray: role && (c.days === 'weekend' ? role.weekend : role.pray), fixed: role?.fixed } : {}) };
   });
   return { length: book.length, code: claims.code, roles: claims.roles, waiting: list('waiting'), confirmed: list('confirmed') };
 }
@@ -93,7 +97,7 @@ export async function claimsFor(env, who, body, t, now) {
     if (body.on === false) { if (!id) return false; c.roles = c.roles.filter((r) => r.id !== id); return true; }
     const title = plain(body.title, 60); if (!title) throw no('Please give the role a name.');
     if (!id && c.roles.length >= 20) throw no('There can be twenty roles at most.');
-    const role = { id: id || newId().slice(0, 12), title, pray: units(body.pray), weekend: units(body.weekend), fixed: units(body.fixed), leads: body.leads === true, single: body.leads === true || body.single === true };
+    const role = { id: id || newId().slice(0, 12), title, pray: units(body.pray), weekend: units(body.weekend), fixed: units(body.fixed), leads: body.leads === true, single: body.leads === true || body.single === true, only: body.only === undefined ? Boolean(c.roles.find((r) => r.id === id)?.only) : body.only === true };
     c.roles = id ? c.roles.map((r) => (r.id === id ? role : r)) : [...c.roles, role];
     return true;
   });

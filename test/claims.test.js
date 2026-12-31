@@ -76,3 +76,15 @@ test('somebody confirmed keeps their one watch when the altar is open, and those
   assert.equal((await act('kofi', { do: 'take', slot: '6-05' })).settled, undefined); assert.equal((await act('kofi', { do: 'take', slot: '0-05' })).mine.length, 2);
   await register(s.env, P.boss, { do: 'mark', uid: P.esi.uid, on: true }, now); assert.equal((await act('esi', { do: 'join', slot: '6-05', days: 'weekend' })).mine.length, 2); await no(act('esi', { do: 'take', slot: '1-05' }), /one watch/);
 });
+
+test('a role for one person in the organization goes to nobody else, at any time, once it is confirmed', async () => {
+  await fresh(); const r = await go('boss', { do: 'role', title: 'Head', pray: 4, leads: true, only: true }); role.Head = r.roles.find((x) => x.title === 'Head').id;
+  await ask('kofi', 'Head', '1-17'); await ask('ama', 'Head'); // a mistaken request does not keep the right person out
+  assert.deepEqual((await go('boss', { do: 'list' })).waiting.map((w) => [w.only, w.rivals]), [[true, 1], [true, 1]]);
+  await confirm('ama'); assert.match((await go('boss', { do: 'list' })).waiting[0].problem, /one person/); await no(confirm('kofi'), /one person/);
+  await no(ask('esi', 'Head', '6-02', 'weekend'), /one person/); assert.equal((await go('esi', { do: 'see', code })).roles.find((x) => x.title === 'Head').taken, true);
+  assert.equal((await go('ama', { do: 'see', code })).roles.find((x) => x.title === 'Head').taken, undefined);
+  await go('boss', { do: 'again', uid: P.ama.uid }); await no(ask('esi', 'Head', '6-02', 'weekend'), /one person/); // still theirs until the new choice
+  await go('boss', { do: 'role', id: role.Head, title: 'Head', pray: 5, leads: true }); assert.equal((await go('boss', { do: 'list' })).roles.find((x) => x.id === role.Head).only, true, 'an older page does not take it off');
+  await altar(s.env, P.boss, { do: 'leader', slot: '1-14', days: 'weekdays' }, now); await ask('esi', 'Head', '6-02', 'weekend'); await confirm('esi'); // taken off the watch: somebody else may have it
+});
