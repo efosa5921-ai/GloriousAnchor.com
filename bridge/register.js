@@ -82,7 +82,21 @@ export async function keepRegister(env, book, BOOK, now) {
 /** Once a day: the register is kept for about thirteen months. */
 export const clearRegister = (env, now) => deleteDoc(env, `altar/${dayOf(new Date(now - 400 * 24 * HOUR).toISOString())}`);
 
-const whole = (v, min, max) => { const n = Math.round(Number(v)); if (v === '' || v == null || !Number.isFinite(n) || n < min || n > max) throw new Problem(409, 'not-possible', `Please give a number from ${min} to ${max}.`); return n; };
+export const whole = (v, min, max) => { const n = Math.round(Number(v)); if (v === '' || v == null || !Number.isFinite(n) || n < min || n > max) throw new Problem(409, 'not-possible', `Please give a number from ${min} to ${max}.`); return n; };
+
+/** Everybody recorded in one month, with each of their watches judged by the rules: [{ uid, name, country, turns }]. */
+export async function readMonth(env, month, rules) {
+  const days = Array.from({ length: 31 }, (_, i) => `register-${month}-${String(i + 1).padStart(2, '0')}`);
+  const docs = await loadMany(env, [...days, 'register-names']);
+  const names = docs['register-names']?.all || {}; const people = {};
+  for (const d of days) for (const [at, t] of Object.entries(docs[d]?.turns || {})) for (const [uid, p] of Object.entries(t.people)) {
+    const x = people[uid] || (people[uid] = { uid, name: names[uid]?.name || 'Former member', country: names[uid]?.country || '', turns: [] });
+    const { fix, ...facts } = p;
+    x.turns.push({ at, len: t.len, ...facts, state: t.skip ? 'skip' : judge(p, t.len, rules), ...(fix ? { fixed: true } : {}) });
+  }
+  for (const x of Object.values(people)) x.turns.sort((a, b) => a.at.localeCompare(b.at));
+  return Object.values(people).sort((a, b) => a.name.localeCompare(b.name));
+}
 
 /** POST /register, for somebody already known to be an administrator. */
 export async function registerFor(env, who, body, BOOK, now) {
@@ -112,16 +126,8 @@ export async function registerFor(env, who, body, BOOK, now) {
   } else if (what !== 'see') throw new Problem(400, 'unknown', 'That is not something this page can do.');
 
   const book = { ...BOOK, ...((await load(env, 'book')).data || {}) };
-  const days = Array.from({ length: 31 }, (_, i) => `register-${month}-${String(i + 1).padStart(2, '0')}`);
-  const docs = await loadMany(env, [...days, 'register-names']);
-  const names = docs['register-names']?.all || {}; const people = {};
-  for (const d of days) for (const [at, t] of Object.entries(docs[d]?.turns || {})) for (const [uid, p] of Object.entries(t.people)) {
-    const x = people[uid] || (people[uid] = { uid, name: names[uid]?.name || 'Former member', country: names[uid]?.country || '', turns: [] });
-    const { fix, ...facts } = p;
-    x.turns.push({ at, len: t.len, ...facts, state: t.skip ? 'skip' : judge(p, t.len, book.rules), ...(fix ? { fixed: true } : {}) });
-  }
-  for (const x of Object.values(people)) x.turns.sort((a, b) => a.at.localeCompare(b.at));
-  return { month, rules: book.rules, marked: Object.keys(book.marked), people: Object.values(people).sort((a, b) => a.name.localeCompare(b.name)) };
+  const people = await readMonth(env, month, book.rules);
+  return { month, rules: book.rules, marked: Object.keys(book.marked), people };
 }
 
 /** Somebody is deleting their account: their name goes, and with it any tie to a person. */

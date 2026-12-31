@@ -121,7 +121,7 @@ function open(tab, scroll = true) {
   if (scroll) $('mTabs').scrollIntoView({ block: 'start', behavior: 'smooth' });
   if (tab === 'requests') requests({ do: 'see' });
   if (tab === 'guide') guide();
-  if (tab === 'altar' && V.admin) register();
+  if (tab === 'altar' && V.admin) { register(); allowances(); }
 }
 const shown = () => Object.keys(TABS).find((k) => !$(TABS[k]).hidden) || 'home';
 
@@ -342,7 +342,7 @@ function drawTimes() {
 }
 
 function drawAdmin() {
-  $('aSetup').hidden = !V.admin; $('aRegister').hidden = !V.admin; $('hNoticeForm').hidden = !V.admin;
+  $('aSetup').hidden = !V.admin; $('aRegister').hidden = $('aAllow').hidden = !V.admin; $('hNoticeForm').hidden = !V.admin;
   if (!V.admin) return;
   const f = $('aSettings');
   if (!f.contains(document.activeElement)) { f.elements.hours.value = String(V.length); f.elements.places.value = V.places; f.elements.most.value = V.most; }
@@ -482,7 +482,7 @@ const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString([], { 
 const tally = (p) => { const n = { present: 0, late: 0, absent: 0, excused: 0, skip: 0, mins: 0 }; for (const t of p.turns) { n[t.state]++; if (t.state !== 'skip') n.mins += t.mins; } return { ...n, all: p.turns.length - n.skip }; };
 
 async function register(body = {}, done = '') {
-  try { G = await kit.ask('/register', { do: 'see', month, ...body }); drawRegister(); if (done) kit.say(done); return true; } catch (err) {
+  try { G = await kit.ask('/register', { do: 'see', month, ...body }); drawRegister(); if (done) { kit.say(done); allowances(); } return true; } catch (err) {
     if (!G) $('gRows').replaceChildren(h('li', {}, `The register did not load: ${err.message}`)); else { kit.say(err.message, true); drawRegister(); }
     return false;
   }
@@ -522,13 +522,58 @@ function drawRegister() {
   }));
   const f = $('gRules'); if (!f.contains(document.activeElement)) for (const k of ['late', 'stay', 'notice']) f.elements[k].value = G.rules[k];
 }
-/** The month as a file for a spreadsheet: one line a person, then one line for each prayer time. */
-function csv() {
+/** Hand over lines as a file for a spreadsheet. */
+function sheet(name, lines) {
   const cell = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; }; // a name that looks like a formula stays a name
-  const lines = [['Name', 'Country', 'Expected', 'Present', 'Late', 'Absent', 'Excused', 'Hours in the room'], ...G.people.map((p) => { const n = tally(p); return [p.name, p.country, n.all, n.present, n.late, n.absent, n.excused, (n.mins / 60).toFixed(2)]; }), [],
-    ['Name', 'Start (GMT)', 'Length (hours)', 'Leading', 'Result', 'Minutes in the room', 'Minutes after the start', 'Set by an administrator'], ...G.people.flatMap((p) => p.turns.map((t) => [p.name, t.at.slice(0, 16).replace('T', ' '), t.len, t.lead ? 'yes' : '', SAY[t.state], t.mins, t.in ?? '', t.fixed ? 'yes' : '']))];
   const url = URL.createObjectURL(new Blob([`\ufeff${lines.map((l) => l.map(cell).join(',')).join('\r\n')}`], { type: 'text/csv' }));
-  h('a', { href: url, download: `prayer-register-${month}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(url), 10e3);
+  h('a', { href: url, download: `${name}-${month}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(url), 10e3);
+}
+/** The month's register: one line a person, then one line for each prayer time. */
+function csv() {
+  sheet('prayer-register', [['Name', 'Country', 'Expected', 'Present', 'Late', 'Absent', 'Excused', 'Hours in the room'], ...G.people.map((p) => { const n = tally(p); return [p.name, p.country, n.all, n.present, n.late, n.absent, n.excused, (n.mins / 60).toFixed(2)]; }), [],
+    ['Name', 'Start (GMT)', 'Length (hours)', 'Leading', 'Result', 'Minutes in the room', 'Minutes after the start', 'Set by an administrator'], ...G.people.flatMap((p) => p.turns.map((t) => [p.name, t.at.slice(0, 16).replace('T', ' '), t.len, t.lead ? 'yes' : '', SAY[t.state], t.mins, t.in ?? '', t.fixed ? 'yes' : '']))]);
+}
+
+// ---- allowances: what the month comes to, in units, for administrators -------------------------------------------
+
+let A = null;
+const FULL = { weekdays: 'every weekday', weekend: 'every Saturday and Sunday', daily: 'every day' };
+const money = (n, currency) => { try { return new Intl.NumberFormat([], { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: currency === 'USD' ? 2 : 0 }).format(n); } catch { return `${n} ${currency}`; } };
+async function allowances(body = {}, done = '') {
+  try { A = await kit.ask('/allowances', { do: 'see', month, ...body }); drawAllowances(); if (done) kit.say(done); return true; } catch (err) {
+    if (!A) $('pRows').replaceChildren(h('li', {}, `The allowances did not load: ${err.message}`)); else kit.say(err.message, true);
+    return false;
+  }
+}
+function drawAllowances() {
+  const set = A.approved || A.settings; const own = (n) => money(n, set.currency); const usd = (n) => (set.currency === 'USD' ? '' : money(n, 'USD'));
+  const on = new Set(A.marked); const sum = (k) => A.rows.reduce((n, x) => n + x[k], 0);
+  $('pMonth').textContent = `${monthName(A.month)}${A.approved ? `: approved on ${new Date(A.approved.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}` : A.over ? ': waiting for you to approve' : ': so far, not finished yet'}`;
+  $('pRows').replaceChildren(...A.rows.map((p) => h('li', {},
+    h('strong', {}, p.name),
+    h('span', { class: 'altar__sum' }, h('b', {}, own(p.amount)), h('span', {}, `${p.units} ${p.units === 1 ? 'unit' : 'units'}`), usd(p.dollars) ? h('span', {}, usd(p.dollars)) : null),
+    p.pray ? h('span', { class: 'members__small' }, `${p.present + p.late} of ${p.times} prayer times kept${[p.late ? `${p.late} late` : '', p.absent ? `${p.absent} absent` : '', p.excused ? `${p.excused} excused` : '', p.skip ? `${p.skip} not counted` : ''].filter(Boolean).map((t) => `, ${t}`).join('')}`) : null,
+    h('span', { class: 'members__small' }, [p.pray ? `${p.pray} for a full month (${FULL[p.group]})` : '', p.fixed ? `${p.fixed} always given` : ''].filter(Boolean).join(' · ')),
+    p.pray && !on.has(p.uid) && !A.approved ? h('span', { class: 'altar__flag' }, 'Not on the register, so no prayer time is counted. Tick their name under “Who is on the register” above.') : null)));
+  $('pTotal').hidden = !A.rows.length;
+  $('pTotal').replaceChildren(h('strong', {}, `Total: ${own(sum('amount'))}`), ` · ${Math.round(sum('units') * 100) / 100} units${usd(1) ? ` · ${usd(Math.round((sum('amount') / set.rate) * 100) / 100)}` : ''}`);
+  $('pNone').hidden = A.rows.length > 0;
+  $('pApprove').hidden = Boolean(A.approved) || !A.over || !A.rows.length; $('pUndo').hidden = !A.approved; $('pCsv').hidden = !A.rows.length;
+  const f = $('pSettings'); if (!f.contains(document.activeElement)) for (const k of ['unit', 'currency', 'rate', 'late', 'excused']) f.elements[k].value = A.settings[k];
+  $('pUnit').textContent = A.settings.unit && A.settings.currency !== 'USD' ? `One unit is ${money(A.settings.unit, A.settings.currency)}, about ${money(A.settings.unit / A.settings.rate, 'USD')}.` : '';
+  const pick = $('pWho'); const was = pick.value; const has = new Map(A.people.map((p) => [p.uid, p]));
+  pick.replaceChildren(h('option', { value: '' }, 'Choose a member'), ...[...kit.people()].sort((a, b) => String(a.name).localeCompare(String(b.name))).map((p) => h('option', { value: p.uid }, `${p.name}${has.has(p.uid) ? ` (${has.get(p.uid).pray + has.get(p.uid).fixed} units)` : ''}`)));
+  pick.value = was; $('pRemove').hidden = !has.has(was);
+}
+function pickAllowance() {
+  const p = A?.people.find((x) => x.uid === $('pWho').value); const f = $('pPerson').elements;
+  f.pray.value = p ? p.pray : ''; f.fixed.value = p ? p.fixed : 0; f.group.value = p?.group || 'weekdays'; $('pRemove').hidden = !p;
+}
+function allowanceSheet() {
+  const set = A.approved || A.settings;
+  sheet('allowances', [['Name', 'Units', set.currency, 'USD', 'Prayer times in a full month', 'On time', 'Late', 'Absent', 'Excused', 'Not counted', 'Units for a full month', 'Units always given'],
+    ...A.rows.map((p) => [p.name, p.units, p.amount, p.dollars, p.pray ? p.times : '', p.present, p.late, p.absent, p.excused, p.skip, p.pray, p.fixed]), [],
+    ['One unit', set.unit, set.currency], [`${set.currency} for one US dollar`, set.rate], [A.approved ? 'Approved' : 'Not approved', A.approved?.at.slice(0, 10) || '']]);
 }
 
 // ---- drawing ------------------------------------------------------------------------------------------------------
@@ -557,10 +602,17 @@ function wire() {
     changing = null; managing = '';
     altar({ do: 'settings', length, places: f.places.value, most: f.most.value }, 'Saved.');
   });
-  $('gMonth').addEventListener('change', () => { month = $('gMonth').value; opened = ''; register(); });
+  $('gMonth').addEventListener('change', () => { month = $('gMonth').value; opened = ''; register(); allowances(); });
   $('gCsv').addEventListener('click', csv);
   $('gWho').parentElement.addEventListener('toggle', () => { if (G) drawRegister(); }); // the list of members may have arrived since
   $('gRules').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; document.activeElement?.blur(); register({ do: 'rules', late: f.late.value, stay: f.stay.value, notice: f.notice.value }, 'Saved. The whole register now follows these rules.'); });
+  $('pCsv').addEventListener('click', allowanceSheet); $('pWho').addEventListener('change', pickAllowance);
+  $('pPerson').parentElement.addEventListener('toggle', () => { if (A) drawAllowances(); });
+  $('pApprove').addEventListener('click', () => { if (confirm(`Approve the allowances for ${monthName(month)}? The figures are then kept as they are now. Nothing is paid from here.`)) allowances({ do: 'approve' }, 'Approved. Download it to make the payments.'); });
+  $('pUndo').addEventListener('click', () => { if (confirm(`Take back the approval for ${monthName(month)}? The month is then worked out again from the register as it is now.`)) allowances({ do: 'unapprove' }, 'The approval is taken back.'); });
+  $('pSettings').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; document.activeElement?.blur(); allowances({ do: 'settings', unit: f.unit.value, currency: f.currency.value.trim().toUpperCase(), rate: f.rate.value, late: f.late.value, excused: f.excused.value }, 'Saved.'); });
+  $('pPerson').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; if (!f.who.value) { kit.say('Please choose a member first.', true); return; } allowances({ do: 'person', uid: f.who.value, pray: f.pray.value || 0, fixed: f.fixed.value || 0, group: f.group.value }, 'Saved.'); });
+  $('pRemove').addEventListener('click', async () => { if (confirm('Take away this person\'s units? Months already approved do not change.') && await allowances({ do: 'person', uid: $('pWho').value, on: false }, 'Removed.')) pickAllowance(); });
   $('aAlert').addEventListener('change', (e) => altar({ do: 'alert', on: e.target.checked }, e.target.checked ? 'You will be told when the room is empty. Turn reminders on for this device too.' : 'You will not be told.'));
   $('hNoticeForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
@@ -574,7 +626,7 @@ function wire() {
 
 /** Called each time a member's home is shown. */
 export async function startAltar(lent) {
-  kit = lent; V = null; R = null; G = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true;
+  kit = lent; V = null; R = null; G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true;
   wire();
   $('mTabs').hidden = true;
   for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== 'home';

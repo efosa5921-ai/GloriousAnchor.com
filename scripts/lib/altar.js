@@ -91,6 +91,47 @@ export const altarSections = () => `        <div id="tAltar" hidden>
               </form>
             </details>
           </div>
+          <div class="members__card" id="aAllow" hidden>
+            <h2>Allowances</h2>
+            <p class="members__small">Only administrators see this card. It works out the month chosen in the register above. Nothing is paid from here.</p>
+            <h3 id="pMonth"></h3>
+            <ul class="members__people" id="pRows"></ul>
+            <p id="pNone" hidden>Nobody has units yet. Give people theirs below.</p>
+            <p id="pTotal" hidden></p>
+            <button class="btn" type="button" id="pApprove" hidden>Approve this month</button>
+            <button class="btn btn--ghost" type="button" id="pCsv" hidden>Download for a spreadsheet</button>
+            <button class="members__link" type="button" id="pUndo" hidden>Take back the approval</button>
+            <details class="altar__more"><summary>Give a person units</summary>
+              <form id="pPerson" novalidate>
+                <label for="pWho">Member</label>
+                <select id="pWho" name="who"></select>
+                <label for="pPray">Units for a full month of prayer times</label>
+                <input id="pPray" name="pray" type="number" min="0" max="1000" step="0.01">
+                <label for="pFull">A full month is</label>
+                <select id="pFull" name="group"><option value="weekdays">Every weekday</option><option value="weekend">Every Saturday and Sunday</option><option value="daily">Every day</option></select>
+                <label for="pFixed">Units always given, whatever the attendance</label>
+                <input id="pFixed" name="fixed" type="number" min="0" max="1000" step="0.01" value="0">
+                <button class="btn" type="submit">Save</button>
+                <button class="members__link" type="button" id="pRemove" hidden>Take away their units</button>
+              </form>
+            </details>
+            <details class="altar__more"><summary>Value of a unit, and the rules</summary>
+              <form id="pSettings" novalidate>
+                <p class="members__small" id="pUnit"></p>
+                <label for="pValue">One unit is worth</label>
+                <input id="pValue" name="unit" type="number" min="0" step="0.01" required>
+                <label for="pCurrency">Currency (three letters)</label>
+                <input id="pCurrency" name="currency" type="text" maxlength="3" required>
+                <label for="pRate">How much of that currency buys one US dollar</label>
+                <input id="pRate" name="rate" type="number" min="0.01" step="0.01" required>
+                <label for="pLate">Late: per cent of a prayer time that is given</label>
+                <input id="pLate" name="late" type="number" min="0" max="100" required>
+                <label for="pExcused">Excused: per cent of a prayer time that is given</label>
+                <input id="pExcused" name="excused" type="number" min="0" max="100" required>
+                <button class="btn" type="submit">Save</button>
+              </form>
+            </details>
+          </div>
           <div class="members__card" id="aSetup" hidden>
             <h2>Set up the altar</h2>
             <p class="members__small">Only administrators see this card. To name a leader, choose the days above, then press Manage beside the time.</p>
@@ -146,6 +187,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
 export const altarPrivacy = (short, mail) => `      <h2 id="prayer-altar">If you take a watch on the prayer altar</h2>
       <p>We keep the watches you choose, any change you are waiting for, and whether you have told us you will miss one. Other members see how many people are on a watch and the name of the pastor who leads it, not who else is on it. The pastor who leads your watch sees your name and country. The administrators of ${short} see every watch.</p>
       <p>Some members are asked to be on a register. For them only, we also keep, for each of their watches, whether they came, when, for how long, and whether they told us beforehand. Only the administrators see it, and they tell a member before putting them on it. It is kept for about thirteen months. When an account is deleted the name is removed from it, and what is left no longer says whose it was.</p>
+      <p>Where the ministry gives somebody an allowance, the administrators also keep how it is worked out and what was approved for each month. Only they see it. Approved months are kept for our accounts, without the name once an account is deleted.</p>
 
       <h2 id="prayer-requests">If you ask for prayer</h2>
       <p>We keep what you write, your name and how many people have prayed. You choose whether every member may see the request or only administrators and watch leaders, and whether your name is shown to members. An administrator reads a request before members see it. A request may say something about health, family or faith, so please write only what you are content for those people to read. You can remove yours at any time, and requests are deleted after thirty days.</p>

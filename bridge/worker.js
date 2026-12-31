@@ -18,7 +18,7 @@
  */
 
 import { Problem, held, cached, getDoc, setDoc, deleteDoc, find, count } from './store.js';
-import { altar, register, requests, device, forgetAltar, tick } from './altar.js';
+import { altar, register, allowances, requests, device, forgetAltar, tick } from './altar.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -409,7 +409,7 @@ export default {
       if (request.method === 'GET' && url.pathname === '/') return reply({ ok: true, service: 'GAIN Prayer Room bridge' }, 200, headers);
       if (request.method === 'POST' && url.pathname === '/join') return reply(await join(env, request), 200, headers);
       if (request.method === 'POST' && url.pathname === '/forget') return reply(await forget(env, request), 200, headers);
-      const part = { '/altar': altar, '/register': register, '/requests': requests, '/device': device }[url.pathname];
+      const part = { '/altar': altar, '/register': register, '/allowances': allowances, '/requests': requests, '/device': device }[url.pathname];
       if (request.method === 'POST' && part) {
         const raw = await request.text();
         let body = null; try { body = raw.length <= 8000 ? JSON.parse(raw || '{}') : null; } catch { /* not JSON */ }

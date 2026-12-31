@@ -665,6 +665,9 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .members__people .altar__times-list li.is-present { border-left-color: #3f9d63; }
 .members__people .altar__times-list li.is-late { border-left-color: var(--gold); }
 .members__people .altar__times-list li.is-absent { border-left-color: #d05a4e; }
+.altar__sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.altar__sum b { font-size: 1.15rem; }
+.altar__sum span { color: var(--muted); }
 .altar__more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .altar__more summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .altar__modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }

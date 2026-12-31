@@ -16,6 +16,7 @@
  */
 import { Problem, getDoc, load, change } from './store.js';
 import { RULES, begun, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
+import { allowancesFor, forgetAllowance } from './allowances.js';
 
 const HOUR = 3600e3;
 const LENGTHS = [1, 2, 3, 4, 6];
@@ -311,6 +312,12 @@ export async function register(env, who, body, now = new Date()) {
   return registerFor(env, who, body, BOOK, now);
 }
 
+/** POST /allowances: administrators only. */
+export async function allowances(env, who, body, now = new Date()) {
+  if (!(await isAdmin(env, who))) throw new Problem(403, 'admins', 'Only administrators can do that.');
+  return allowancesFor(env, who, body, BOOK, now);
+}
+
 // ---- prayer requests ----------------------------------------------------------------------------------------------
 
 const PRAYERS = { list: [] };
@@ -562,6 +569,7 @@ export async function forgetAltar(env, uid) {
     return JSON.stringify(b) !== before;
   });
   await forgetRegister(env, uid);
+  await forgetAllowance(env, uid);
   await change(env, 'devices', { all: {} }, (d) => { let any = false; for (const [id, x] of Object.entries(d.all)) if (x.uid === uid) { delete d.all[id]; any = true; } return any; });
   await change(env, 'requests', PRAYERS, (all) => {
     const before = JSON.stringify(all.list);

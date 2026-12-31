@@ -286,6 +286,10 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
   `altar/register-names`. Only bare facts are kept (minutes in the room, minutes after the start, notice given); present,
   late, absent and excused are worked out from the rules when somebody looks. An administrator can correct an entry,
   leave a watch out for everyone, and download a month. Kept for 400 days.
+- **Allowances** (`bridge/allowances.js`, `POST /allowances`, administrators only): what a month of the register comes to,
+  in units. A person has units shared over the prayer times of a full month and units always given. The value of a
+  unit, the rate and everybody's units are typed on the page and kept in `altar/allowances`; no amount belongs in this
+  repository. A finished month can be approved, which keeps its figures as they stood. Nothing is paid from the site.
 - **Changing:** with room, a change happens at once. When the watch is full the member keeps theirs and waits; they
   are moved, and told, when a place comes free or when somebody wants to change the other way.
 - **Where it is kept:** single JSON documents under `/altar` in Firestore (`book`, `requests`, `notices`, `devices`,
