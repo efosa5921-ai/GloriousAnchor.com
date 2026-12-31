@@ -1,5 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { altar, allowances, claims, register, forgetAltar } from '../bridge/altar.js';
 import { held } from '../bridge/store.js';
 import { fakeStore } from './fake-store.js';
@@ -87,4 +88,13 @@ test('a role for one person in the organization goes to nobody else, at any time
   await go('boss', { do: 'again', uid: P.ama.uid }); await no(ask('esi', 'Head', '6-02', 'weekend'), /one person/); // still theirs until the new choice
   await go('boss', { do: 'role', id: role.Head, title: 'Head', pray: 5, leads: true }); assert.equal((await go('boss', { do: 'list' })).roles.find((x) => x.id === role.Head).only, true, 'an older page does not take it off');
   await altar(s.env, P.boss, { do: 'leader', slot: '1-14', days: 'weekdays' }, now); await ask('esi', 'Head', '6-02', 'weekend'); await confirm('esi'); // taken off the watch: somebody else may have it
+});
+
+test('the page can read an invitation made for a role and for some days', async () => {
+  await fresh();
+  const page = readFileSync(new URL('../src/members/claims.js', import.meta.url), 'utf8'); const form = new RegExp(page.match(/const m = \/(.+?)\/\.exec\(location\.hash\)/)[1]);
+  const read = (hash) => form.exec(hash)?.slice(1).map((x) => x || '');
+  assert.deepEqual(read(`#serve=${code}`), [code, '', '']); assert.deepEqual(read(`#serve=${code}-weekend`), [code, '', 'weekend']);
+  for (const id of Object.values(role)) assert.deepEqual(read(`#serve=${code}-${id}-weekdays`), [code, id, 'weekdays']);
+  assert.equal(read(`#serve=${code}-<b>`), undefined);
 });

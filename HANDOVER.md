@@ -75,6 +75,8 @@ real people: the invitation link, claiming host and handing over, and reminders 
 
 - Prayer never stops: the aim is 24 hours a day, seven days a week, led by pastors.
 - A member keeps weekday watches or weekend watches, never both. Anybody may still come in to pray at any time.
+- **Invited people must never need the owner's help.** The invitation shows three steps with everything else on the page put away; under "The private link" an administrator can make it for one role and for weekdays or the weekend only, and copy a ready message. Keep it this simple.
+- The Prayer times page (6pm to 6am in Lagos) is the public WhatsApp hours, not the watches. People with a watch, or choosing one, see no link to it in the members' area.
 - There is one founder, one international president, one leader of the pastors, one treasurer, one evangelism leader and one media leader in the whole organization. A role can be marked so ("Only one person in the whole organization"); the president's is not on the invitation's list.
 - Everyone who receives an allowance belongs to one prayer watch, and to one only; they cannot take another. Those who only come to pray are free.
 - First name and last name are both required. Every group link is for every member (`membersApproval: false`).

@@ -41,9 +41,12 @@ function show(id, message = '') {
   for (const p of PANELS) if ($(p)) $(p).hidden = p !== id;
   $('members').classList.toggle('is-home', id === 'mHome'); // the welcome banner takes the place of the page heading
   say(message);
+  window.dispatchEvent(new CustomEvent('ga-panel', { detail: id })); // claims.js shows somebody invited which step this is
   // A panel that has just appeared starts at its heading, not wherever the last one was scrolled to.
   if (id) window.scrollTo(0, 0);
 }
+/** Has this person come by a private invitation, and not finished it? They are asked only for what it needs. */
+const invited = () => $('members').classList.contains('is-invited');
 function say(message, bad = false) {
   const s = $('mStatus');
   s.textContent = message;
@@ -82,7 +85,7 @@ $('mGoogle').addEventListener('click', async () => {
 });
 
 async function sendLink(email) {
-  await sendSignInLinkToEmail(auth, email, { url: M.home, handleCodeInApp: true });
+  await sendSignInLinkToEmail(auth, email, { url: `${M.home}${invited() ? '?invited=1' : ''}`, handleCodeInApp: true });
   localStorage.setItem(EMAIL_KEY, email);
   $('mSentTo').textContent = email;
   show('mLinkSent');
@@ -145,7 +148,7 @@ $('mConfirmBack').addEventListener('click', () => { location.replace(location.pa
 function fillProfileForm(user) {
   const f = $('mProfile');
   const p = profile || {};
-  $('mProfileTitle').textContent = profile ? 'Edit your profile' : 'Welcome. Tell us about yourself';
+  $('mProfileTitle').textContent = profile ? 'Edit your profile' : invited() ? 'Your name and country' : 'Welcome. Tell us about yourself';
   $('mWho').textContent = user.email || '';
   // Kept as one name ("first last"); shown as two boxes, split at the last space, because both are required.
   const whole = String(p.name || user.displayName || '').trim().replace(/\s+/g, ' ');
@@ -161,7 +164,7 @@ function fillProfileForm(user) {
   $('mAgree').checked = !!profile;
   $('mCancel').hidden = !profile;
   $('mSwitch').hidden = !!profile; // the wrong account, chosen by mistake
-  $('mSave').textContent = profile ? 'Save changes' : 'Save my profile';
+  $('mSave').textContent = profile ? 'Save changes' : invited() ? 'Next' : 'Save my profile';
 }
 
 $('mProfile').addEventListener('submit', async (e) => {
@@ -375,7 +378,7 @@ async function showHome(user, message = '') {
   $('mWelcome').textContent = `Welcome, ${profile.name.split(' ')[0]}`;
   const words = profile.name.trim().split(/\s+/);
   $('mInitials').textContent = [words[0], words.length > 1 ? words[words.length - 1] : ''].map((w) => [...w][0] || '').join('').toUpperCase();
-  $('mHeroLine').textContent = [profile.role === 'Other' ? '' : profile.role, profile.church].filter(Boolean).join(' · ');
+  $('mHeroLine').textContent = [['Other', 'Member'].includes(profile.role) ? '' : profile.role, profile.church].filter(Boolean).join(' · ');
   renderFacts();
   $('mMyTime')?.setAttribute('hidden', ''); // never the last person's
   show('mHome', message);

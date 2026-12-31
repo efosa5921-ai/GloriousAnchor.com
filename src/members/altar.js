@@ -674,7 +674,7 @@ async function refresh() {
 }
 /** Whether this person has a watch, kept on the device, so that a failure to load is never taken for having none. */
 const SERVES = 'ga-watch';
-function remember() { try { if (V.mine?.length || V.leads?.length) localStorage.setItem(SERVES, kit.user.uid); else if (localStorage.getItem(SERVES) === kit.user.uid) localStorage.removeItem(SERVES); } catch { /* private browsing */ } }
+function remember() { document.body.classList.toggle('has-watch', Boolean(V.mine?.length || V.leads?.length)); try { if (V.mine?.length || V.leads?.length) localStorage.setItem(SERVES, kit.user.uid); else if (localStorage.getItem(SERVES) === kit.user.uid) localStorage.removeItem(SERVES); } catch { /* private browsing */ } }
 const serves = () => { try { return localStorage.getItem(SERVES) === kit.user.uid; } catch { return false; } };
 
 let wired = false;

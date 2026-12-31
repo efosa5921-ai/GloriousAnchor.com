@@ -157,6 +157,7 @@ ${room ? altarInvite() : ''}      <noscript><p class="members__status">The membe
         <input id="mLast" name="lastName" type="text" autocomplete="family-name" maxlength="29" required>
         <label for="mCountry">Country</label>
         <input id="mCountry" name="country" type="text" autocomplete="country-name" maxlength="60" required>
+        <div class="members__optional">
         <label for="mChurch">Church or ministry <span class="members__opt">(optional)</span></label>
         <input id="mChurch" name="church" type="text" autocomplete="organization" maxlength="120">
         <label for="mRole">I am a</label>
@@ -167,6 +168,7 @@ ${room ? altarInvite() : ''}      <noscript><p class="members__status">The membe
         </fieldset>
         <label for="mPhone">WhatsApp or phone number, with country code <span class="members__opt">(optional)</span></label>
         <input id="mPhone" name="phone" type="tel" autocomplete="tel" maxlength="24" placeholder="+234 800 000 0000">
+        </div>
         <label class="members__check" id="mAgreeRow"><input type="checkbox" id="mAgree" name="agree"> <span>I have read the <a href="../privacy/" target="_blank" rel="noopener">privacy notice</a> and agree to ${esc(short)} keeping these details.</span></label>
         <div class="members__actions">
           <button class="btn" type="submit" id="mSave">Save my profile</button>

@@ -13,7 +13,11 @@ export const altarTabs = () => `        <section class="altar__times" id="mTimes
 `;
 
 /** Above the sign-in, for somebody who has opened a private invitation. */
-export const altarInvite = () => `      <p class="altar__flag" id="cInvite" hidden>You have been invited to serve on the prayer watch. Sign in and fill in your profile first; then choose your role and your time. If you do not see your invitation after signing in, press and hold the invitation link in your message, copy it, and paste it into the browser where you signed in.</p>
+export const altarInvite = () => `      <div class="invite" id="cInvite" hidden>
+        <p class="invite__step" id="cStep"></p>
+        <p class="invite__title" id="cStepTitle"></p>
+        <p id="cStepHelp"></p>
+      </div>
 `;
 
 /** At the top of the first tab: notices and, for administrators, a form for a new notice. */
@@ -23,13 +27,16 @@ export const altarHome = () => `          <div id="hNotices"></div>
             <p id="cState"></p>
             <button class="btn" type="button" id="cRetry" hidden>Try again</button>
             <form id="cForm" novalidate>
-              <label for="cRole">Your role</label>
-              <select id="cRole" name="role" required></select>
+              <div id="cRoleRow">
+                <label for="cRole">Your role</label>
+                <select id="cRole" name="role" required></select>
+              </div>
               <label for="cTime">Your prayer watch <span class="members__opt">(in your own time today)</span></label>
               <select id="cTime" name="time" required></select>
               <label class="members__check"><input type="checkbox" name="agree"> <span>I understand that a record is kept of whether I keep each of my prayer times, as the <a href="../privacy/#prayer-altar" target="_blank" rel="noopener">privacy notice</a> says. Only the administrators see it.</span></label>
               <button class="btn" type="submit">Send to an administrator</button>
             </form>
+            <p class="invite__later"><button type="button" class="members__link" id="cLater">Not now. Take me to the members' area</button></p>
           </div>
 `;
 
@@ -92,6 +99,12 @@ export const altarSections = () => `        <div id="tAltar" hidden>
             <details class="altar__more"><summary id="cDone">Confirmed</summary><ul class="members__people" id="cConfirmed"></ul></details>
             <details class="altar__more"><summary>The private link</summary>
               <p id="cLinkText"></p>
+              <div id="cForBox" hidden>
+                <label for="cFor">Who is this invitation for?</label>
+                <select id="cFor"></select>
+                <label for="cForDays">Which days?</label>
+                <select id="cForDays"><option value="">They choose</option><option value="weekdays">Weekdays only</option><option value="weekend">Weekend only</option></select>
+              </div>
               <p class="members__tools" id="cLinkTools"></p>
             </details>
             <details class="altar__more"><summary>The roles to choose from</summary>
