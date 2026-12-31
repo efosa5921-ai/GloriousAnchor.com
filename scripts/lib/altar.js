@@ -198,7 +198,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
             <p class="members__small" id="kState"></p>
             <form id="kForm" autocomplete="off" novalidate>
               <label for="kKey">Host key from Zoom</label>
-              <input id="kKey" name="key" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>
+              <input id="kKey" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>
               <p class="members__small">With it, the leader on duty can mute people in the Prayer Room. Only they are shown it, during their own watch. Find it on your <a href="https://zoom.us/profile" target="_blank" rel="noopener">Zoom profile</a>, signed in to the account that hosts the room, beside &ldquo;Host Key&rdquo;. When a leader steps down, change it in Zoom and then here.</p>
               <button class="btn" type="submit">Save the host key</button>
               <button class="members__link" type="button" id="kRemove" hidden>Remove it</button>

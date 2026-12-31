@@ -45,3 +45,8 @@ test('only an administrator enters, changes and removes it, and it is never sent
   await press('boss', { do: 'save', key: '444555' }); assert.equal((await press('john')).json.key, '444555');
   assert.equal((await press('boss', { do: 'remove' })).json.saved, false); assert.equal((await press('john')).status, 409); assert.equal((await press('boss', { do: 'other' })).status, 400);
 });
+
+test('the box for the key has no name, so a page whose script is missing or old can never put the key in an address', async () => {
+  const markup = await (await import('node:fs/promises')).readFile(new URL('../scripts/lib/altar.js', import.meta.url), 'utf8');
+  const box = markup.match(/<input id="kKey"[^>]*>/)[0]; assert.ok(!/\sname=/.test(box));
+});
