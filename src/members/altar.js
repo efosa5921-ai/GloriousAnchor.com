@@ -367,6 +367,7 @@ function drawAdmin() {
       document.querySelector(`#aSlots [data-slot="${g.slot}"]`)?.scrollIntoView({ block: 'center' });
     }))));
   $('aAlert').checked = V.alertMe === true;
+  if (A) drawAllowances(); // its warnings follow the timetable
 }
 
 // ---- prayer requests ----------------------------------------------------------------------------------------------
@@ -555,15 +556,26 @@ async function allowances(body = {}, done = '') {
     return false;
   }
 }
+/** Everyone with units belongs to one prayer watch: what is wrong, in words, or nothing. From the timetable as it is now. */
+function watchWarning(p) {
+  if (!V?.slots) return '';
+  const ids = V.slots.filter((s) => s.leaderId === p.uid || s.people?.some((x) => x.uid === p.uid)).map((s) => s.id);
+  if (!ids.length) return 'No prayer watch yet. Everyone with units must belong to one.';
+  const held = grouped(ids).map(said).join('; ');
+  if (new Set(ids.map((id) => id.slice(2))).size > 1) return `In more than one prayer watch: ${held}. Everyone with units belongs to one only.`;
+  const due = watches(ids[0], p.group);
+  return p.pray && !(due.length === ids.length && due.every((id) => ids.includes(id))) ? `Their watch is ${held}, but a full month is set to ${FULL[p.group]}. Change one to match the other.` : '';
+}
 function drawAllowances() {
   const set = A.approved || A.settings; const own = (n) => money(n, set.currency); const usd = (n) => (set.currency === 'USD' ? '' : money(n, 'USD'));
-  const on = new Set(A.marked); const sum = (k) => A.rows.reduce((n, x) => n + x[k], 0);
+  const warned = (p) => (A.approved ? '' : watchWarning(p)); const on = new Set(A.marked); const sum = (k) => A.rows.reduce((n, x) => n + x[k], 0);
   $('pMonth').textContent = `${monthName(A.month)}${A.approved ? `: approved on ${new Date(A.approved.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}` : A.over ? ': waiting for you to approve' : ': so far, not finished yet'}`;
   $('pRows').replaceChildren(...A.rows.map((p) => h('li', {},
     h('strong', {}, p.name),
     h('span', { class: 'altar__sum' }, h('b', {}, own(p.amount)), h('span', {}, `${p.units} ${p.units === 1 ? 'unit' : 'units'}`), usd(p.dollars) ? h('span', {}, usd(p.dollars)) : null),
     p.pray ? h('span', { class: 'members__small' }, `${p.present + p.late} of ${p.times} prayer times kept${[p.late ? `${p.late} late` : '', p.absent ? `${p.absent} absent` : '', p.excused ? `${p.excused} excused` : '', p.skip ? `${p.skip} not counted` : ''].filter(Boolean).map((t) => `, ${t}`).join('')}`) : null,
     h('span', { class: 'members__small' }, [p.pray ? `${p.pray} for a full month (${FULL[p.group]})` : '', p.fixed ? `${p.fixed} always given` : ''].filter(Boolean).join(' · ')),
+    warned(p) ? h('span', { class: 'altar__flag' }, warned(p)) : null,
     p.pray && !on.has(p.uid) && !A.approved ? h('span', { class: 'altar__flag' }, 'Not on the register, so no prayer time is counted. Tick their name under “Who is on the register” above.') : null)));
   $('pTotal').hidden = !A.rows.length;
   $('pTotal').replaceChildren(h('strong', {}, `Total: ${own(sum('amount'))}`), ` · ${Math.round(sum('units') * 100) / 100} units${usd(1) ? ` · ${usd(Math.round((sum('amount') / set.rate) * 100) / 100)}` : ''}`);
@@ -620,7 +632,7 @@ function wire() {
   $('gRules').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; document.activeElement?.blur(); register({ do: 'rules', late: f.late.value, stay: f.stay.value, notice: f.notice.value }, 'Saved. The whole register now follows these rules.'); });
   $('pCsv').addEventListener('click', allowanceSheet); $('pWho').addEventListener('change', pickAllowance);
   $('pPerson').parentElement.addEventListener('toggle', () => { if (A) drawAllowances(); });
-  $('pApprove').addEventListener('click', () => { if (confirm(`Approve the allowances for ${monthName(month)}? The figures are then kept as they are now. Nothing is paid from here.`)) allowances({ do: 'approve' }, 'Approved. Download it to make the payments.'); });
+  $('pApprove').addEventListener('click', () => { const wrong = A.rows.filter(watchWarning).length; if (confirm(`${wrong ? `${many(wrong, 'person has', 'people have')} a warning about their prayer watch. ` : ''}Approve the allowances for ${monthName(month)}? The figures are then kept as they are now. Nothing is paid from here.`)) allowances({ do: 'approve' }, 'Approved. Download it to make the payments.'); });
   $('pUndo').addEventListener('click', () => { if (confirm(`Take back the approval for ${monthName(month)}? The month is then worked out again from the register as it is now.`)) allowances({ do: 'unapprove' }, 'The approval is taken back.'); });
   $('pSettings').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; document.activeElement?.blur(); allowances({ do: 'settings', unit: f.unit.value, currency: f.currency.value.trim().toUpperCase(), rate: f.rate.value, late: f.late.value, excused: f.excused.value }, 'Saved.'); });
   $('pPerson').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; if (!f.who.value) { kit.say('Please choose a member first.', true); return; } allowances({ do: 'person', uid: f.who.value, pray: f.pray.value || 0, fixed: f.fixed.value || 0, group: f.group.value }, 'Saved.'); });

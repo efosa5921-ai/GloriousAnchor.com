@@ -61,6 +61,7 @@ _Last updated 30 December 2026._
 ## Decisions already made by the owner
 
 - Prayer never stops: the aim is 24 hours a day, seven days a week, led by pastors.
+- Everyone who receives an allowance belongs to one prayer watch, and to one only. Those who only come to pray are free.
 - First name and last name are both required. Every group link is for every member (`membersApproval: false`).
 - Members get their Zoom link only from the Join button. 100 people in the room is enough for now.
 - The Prayer Room is to get its own Zoom login later.
