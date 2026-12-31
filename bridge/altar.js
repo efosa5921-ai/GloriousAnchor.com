@@ -17,6 +17,7 @@
 import { Problem, getDoc, load, change } from './store.js';
 import { RULES, begun, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
 import { allowancesFor, forgetAllowance } from './allowances.js';
+import { claimsFor, forgetClaim } from './claims.js';
 
 const HOUR = 3600e3;
 const LENGTHS = [1, 2, 3, 4, 6];
@@ -126,8 +127,8 @@ async function isAdmin(env, who) {
   try { return Boolean(await getDoc(env, `admins/${encodeURIComponent(String(who.profile.email).toLowerCase())}`, who.token)); } catch { return false; }
 }
 
-/** Who sees the timetable: everybody once it is open, pastors when it is open to them, and always anyone named to lead. */
-const sees = (book, { uid, profile, admin }) => admin || book.open || (book.leadersOpen && isPastor(profile)) || Object.values(book.slots).some((s) => s.leader === uid);
+/** Who sees the timetable: everybody once it is open, pastors when it is open to them, and always anyone who has been given a time. */
+const sees = (book, { uid, profile, admin }) => admin || book.open || (book.leadersOpen && isPastor(profile)) || Object.values(book.slots).some((s) => s.leader === uid) || Boolean(book.people[uid]?.slots.length);
 
 /** What one person may see: the timetable without names, their own watches, and the people in a watch they lead. */
 function view(book, notices, { uid, profile, admin }, now) {
@@ -269,6 +270,24 @@ const ADMIN = {
   },
   alert(book, { uid }, { on }) { book.alert = [...book.alert.filter((x) => x !== uid), ...(on ? [uid] : [])]; },
 };
+
+/** Give somebody one time, to lead or to pray, in place of any they have: an administrator has confirmed what they asked for. */
+function place(book, admin, { uid, profile, slot, days, leads }, now) {
+  const ids = watches(slot, days);
+  for (const [id, s] of Object.entries(book.slots)) if (s.leader === uid && !(leads && ids.includes(id))) { delete s.leader; delete s.leaderName; }
+  const p = person(book, uid, profile); const had = p.slots;
+  p.wants = []; p.slots = leads ? [] : [...ids].sort(); for (const id of Object.keys(p.away)) if (!ids.includes(id)) delete p.away[id];
+  if (leads) ADMIN.leader(book, admin, { slot, days }, now, { uid, name: profile.name });
+  else if (ids.some((id) => !had.includes(id))) tell(book, uid, { kind: 'placed', slot, days });
+  for (const m of settle(book)) tell(book, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to });
+  tidy(book);
+}
+
+/** POST /claims */
+export async function claims(env, who, body, now = new Date()) {
+  who.admin = await isAdmin(env, who);
+  return claimsFor(env, who, body, { BOOK, isSlot, watches, place }, now);
+}
 
 /** POST /altar */
 export async function altar(env, who, body, now = new Date()) {
@@ -461,6 +480,7 @@ function words(item, tz, now) {
   if (item.kind === 'empty') return { title: 'The Prayer Room is empty', body: `Nobody has come in for the watch that began at ${at(item.at, tz)}.`, url: '/members/', tag: 'empty' };
   if (item.kind === 'moved') return { title: 'You have your new prayer watch', body: `A place came free: ${when}, every week.`, url: page, tag: 'moved' };
   if (item.kind === 'leader') return { title: 'You are leading a prayer watch', body: `${when}, every week. See who is in your group.`, url: page, tag: 'leader' };
+  if (item.kind === 'placed') return { title: 'You are on a prayer watch', body: `${when}, every week. Thank you for serving.`, url: page, tag: 'placed' };
   if (item.kind === 'removed') return { title: 'Your prayer watch has changed', body: `You are no longer in the watch on ${when}. Please choose another.`, url: page, tag: 'removed' };
   if (item.kind === 'request') return { title: 'Your prayer request is up', body: 'Members can now see it and pray with you.', url: '/members/#requests', tag: 'request' };
   return { title: item.title, body: item.text, url: '/members/', tag: 'notice' };
@@ -520,7 +540,7 @@ export async function tick(env, now = new Date()) {
   const first = (await load(env, 'book')).data;
   if (!first) return ['no altar yet'];
   let book = { ...BOOK, ...first };
-  if (book.open || book.leadersOpen) {
+  if (book.open || book.leadersOpen || Object.keys(book.marked).length) { // those on the register are expected, whoever else may see the timetable
     const len = book.length * HOUR; const start = begun(book, now); const next = new Date(+start + len);
     if (next - now <= 30 * 60e3 && book.reminded !== next.toISOString()) {
       const id = slotAt(next); const key = next.toISOString();
@@ -576,6 +596,7 @@ export async function forgetAltar(env, uid) {
   });
   await forgetRegister(env, uid);
   await forgetAllowance(env, uid);
+  await forgetClaim(env, uid);
   await change(env, 'devices', { all: {} }, (d) => { let any = false; for (const [id, x] of Object.entries(d.all)) if (x.uid === uid) { delete d.all[id]; any = true; } return any; });
   await change(env, 'requests', PRAYERS, (all) => {
     const before = JSON.stringify(all.list);

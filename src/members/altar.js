@@ -2,6 +2,8 @@
    notices, reminders and each member's own record. Everything is decided by the bridge (bridge/altar.js); this page
    asks, and shows the answer. Page markup: scripts/lib/altar.js. */
 
+import { startClaims, showClaims, lengthOf } from './claims.js';
+
 const $ = (id) => document.getElementById(id);
 const HOUR = 3600e3;
 let kit = null; // what members.js lends us: { ask, say, explain, user, admin, people, record }
@@ -29,16 +31,18 @@ const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 // ---- times: watches are fixed in universal time and shown in the visitor's own ------------------------------------
 
+const lasts = () => V?.length || lengthOf();
+const minute = (g) => { const d = startOf(g.slot); return d.getHours() * 60 + d.getMinutes(); };
 /** The start of this week's (or the running) turn of a watch. */
 function startOf(id, now = Date.now()) {
   const d = new Date(now); d.setUTCHours(Number(id.slice(2)), 0, 0, 0);
   d.setUTCDate(d.getUTCDate() + ((Number(id[0]) - d.getUTCDay() + 7) % 7) - 7); // last week's may still be going on, past midnight
-  while (+d + V.length * HOUR <= now) d.setUTCDate(d.getUTCDate() + 7);
+  while (+d + lasts() * HOUR <= now) d.setUTCDate(d.getUTCDate() + 7);
   return d;
 }
 const clock = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const weekday = (d, style = 'long') => d.toLocaleDateString([], { weekday: style });
-const range = (id) => { const a = startOf(id); return `${clock(a)} – ${clock(new Date(+a + V.length * HOUR))}`; };
+const range = (id) => { const a = startOf(id); return `${clock(a)} – ${clock(new Date(+a + lasts() * HOUR))}`; };
 const named = (id) => `${weekday(startOf(id))}, ${range(id)}`;
 const running = (id) => +startOf(id) <= Date.now();
 function until(d) {
@@ -121,7 +125,7 @@ function open(tab, scroll = true) {
   if (scroll) $('mTabs').scrollIntoView({ block: 'start', behavior: 'smooth' });
   if (tab === 'requests') requests({ do: 'see' });
   if (tab === 'guide') guide();
-  if (tab === 'altar' && V.admin) { register(); allowances(); }
+  if (tab === 'altar' && V.admin) { showClaims(); register(); allowances(); }
 }
 const shown = () => Object.keys(TABS).find((k) => !$(TABS[k]).hidden) || 'home';
 
@@ -151,6 +155,7 @@ function newsLine(n) {
   const when = V.slots.some((s) => s.id === n.slot) ? said({ slot: n.slot, days: n.days || (n.daily ? 'daily' : undefined) }) : 'a watch';
   if (n.kind === 'moved') return n.from ? `Your watch has been changed. You are now on ${when}.` : `A place came free. You are now on ${when}.`;
   if (n.kind === 'leader') return `You have been asked to lead the prayer watch: ${when}. Your group is listed below.`;
+  if (n.kind === 'placed') return `You are confirmed on the prayer watch: ${when}. Thank you for serving.`;
   return `You are no longer on the watch: ${when}. Please choose another below.`;
 }
 
@@ -172,6 +177,7 @@ function drawMine() {
   const offered = grouped(V.slots.filter((s) => s.offered).map((s) => s.id));
   for (const g of offered) bits.push(h('p', { class: 'altar__flag' }, `You have offered to lead: ${said(g)}. An administrator will confirm it. `, link('Withdraw', () => altar({ do: 'offer', slot: g.slot, days: g.days, on: false }, 'Your offer is withdrawn.'))));
   if (!V.mine.length && !V.leads.length && !offered.length) bits.push(h('p', {}, V.joining ? 'You have not chosen a time yet. Choose one below that you can keep every week.' : 'You have no prayer time yet. Offer to lead one below.'));
+  const may = V.joining; // until the altar is open, only an administrator changes who prays when
   const list = h('ul', { class: 'altar__mine' });
   for (const g of grouped(V.leads.map((l) => l.id))) {
     const next = soonest(g.ids); const away = g.ids.filter((id) => V.leads.find((l) => l.id === id).away); const missable = soonest(g.ids.filter((id) => !away.includes(id)));
@@ -190,9 +196,9 @@ function drawMine() {
       ...away.map((m) => missing(m.id)),
       ...wants.map((want) => h('span', { class: 'altar__flag' }, `Waiting to change to ${named(want.to)}. You keep this watch until a place comes free. `, link('Stop waiting', () => altar({ do: 'unwait', slot: want.to }, 'You have stopped waiting. Your watch is unchanged.')))),
       h('span', { class: 'members__tools' },
-        now ? link('Keep this time', () => { changing = null; draw(); }) : link('Change', () => { changing = { slot: g.slot, days: g.days }; mode = g.days === 'weekend' || g.days === 'weekdays' ? g.days : g.days ? 'weekdays' : 'one'; draw(); $('aBoard').scrollIntoView({ block: 'start', behavior: 'smooth' }); }),
+        !may ? null : now ? link('Keep this time', () => { changing = null; draw(); }) : link('Change', () => { changing = { slot: g.slot, days: g.days }; mode = g.days === 'weekend' || g.days === 'weekdays' ? g.days : g.days ? 'weekdays' : 'one'; draw(); $('aBoard').scrollIntoView({ block: 'start', behavior: 'smooth' }); }),
         missable ? link(`I cannot make ${g.days ? weekday(startOf(missable)) : 'the next one'}`, () => altar({ do: 'away', slot: missable, on: true }, 'Thank you for telling us. Your leader can see it.')) : null,
-        link('Give up', () => { if (confirm(`Give up your prayer time, ${said(g)}? Someone else may take the place.`)) { if (now) changing = null; altar({ do: 'leave', slot: g.slot, days: g.days }, 'You have given up that time.'); } }))));
+        may && link('Give up', () => { if (confirm(`Give up your prayer time, ${said(g)}? Someone else may take the place.`)) { if (now) changing = null; altar({ do: 'leave', slot: g.slot, days: g.days }, 'You have given up that time.'); } }))));
   }
   if (list.children.length) bits.push(list);
   for (const w of V.wants.filter((x) => !x.from)) bits.push(h('p', { class: 'altar__flag' }, `Waiting for a place on ${named(w.to)}. `, link('Stop waiting', () => altar({ do: 'unwait', slot: w.to }, 'You have stopped waiting.'))));
@@ -211,6 +217,7 @@ const missing = (id) => h('span', { class: 'altar__flag' }, `You have told us yo
 const nextLine = (id) => (running(id) ? 'On now' : `Next: ${weekday(startOf(id))}, ${until(startOf(id))}`);
 
 function drawBoard() {
+  $('aBoard').hidden = !V.joining && !V.pastor; // somebody confirmed on a watch before the altar is open sees their own time only
   $('aChanging').hidden = !changing;
   if (changing) $('aChanging').replaceChildren(`Choose your new time in place of ${said(changing)}. `, link('Keep the one I have', () => { changing = null; draw(); }));
   $('aBoardTitle').textContent = V.joining ? 'Choose your prayer time' : 'Offer to lead a prayer time';
@@ -218,7 +225,6 @@ function drawBoard() {
   $('aCover').replaceChildren(h('strong', {}, `${kept} of ${V.slots.length}`), ` watches this week have someone praying; ${led} ${led === 1 ? 'has' : 'have'} a leader.`);
   $('aBar').style.width = `${Math.round((100 * kept) / V.slots.length)}%`;
   for (const b of $('aModes').children) { const on = b.dataset.mode === mode; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-  const minute = (g) => { const d = startOf(g.slot); return d.getHours() * 60 + d.getMinutes(); };
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   $('aZone').textContent = `Times and days are your own${zone ? ` (${zone.split('/').pop().replace(/_/g, ' ')})` : ''}. Watches are fixed in universal time (GMT), so yours may move by an hour when the clocks change where you live.`;
   $('aDays').hidden = $('aDayName').hidden = mode !== 'one';
@@ -653,6 +659,7 @@ export async function startAltar(lent) {
   kit = lent; V = null; R = null; G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true;
   wire();
   $('mTabs').hidden = true;
+  startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id)}, ${dayNames(id, days, 'short')}`, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });
   for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== 'home';
   try { V = await kit.ask('/altar', { do: 'see' }); } catch (err) {
     // Members lose nothing they had: the rest of the page works. An administrator is told why.
@@ -663,5 +670,6 @@ export async function startAltar(lent) {
   draw();
   if (wanted !== 'home') open(wanted);
   if (V.slots) { drawReminders(); drawRecord().catch(() => {}); }
+  return { serving: Boolean(V.mine?.length || V.leads?.length) };
 }
 export const altarTab = shown;

@@ -46,6 +46,8 @@ _Last updated 30 December 2026._
    watches a member (a weekday team needs 5). By the owner's choice they start at 02:00, 05:00, 08:00 ... GMT, which is
    12, 3, 6 and 9 in New York (in winter) and in Nigeria. The owner wants one set of people for Monday to Friday and another for
    Saturday and Sunday. Still to do: name the leaders with the owner (or press "Open to pastors first", when they say so), and try reminders on a real phone.
+   People who serve choose their own role and watch with a private link, and an administrator confirms each one
+   ("Waiting for you to confirm" on the altar). Update the Data safety form (step 4) before sending the link to anyone.
 3. **Prayer Room test** by the owner: join from the members' page on a device where Zoom is not signed in as the host,
    stay three minutes (put out or not?), leave, reopen the same Zoom link without pressing Join (refused or not?). Then
    run the "Prayer Room bridge" workflow and read the log. If switching a link off puts people out, set `LINK_OFF` to

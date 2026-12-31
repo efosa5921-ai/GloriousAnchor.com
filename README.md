@@ -292,6 +292,12 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
   unit, the rate and everybody's units are typed on the page and kept in `altar/allowances`; no amount belongs in this
   repository. Everyone with units belongs to one watch: the page warns when
   somebody has none, more than one, or other days than their full month. A finished month can be approved, which keeps its figures as they stood. Nothing is paid from the site.
+- **Serving on a watch** (`bridge/claims.js`, `src/members/claims.js`, `POST /claims`): an administrator sends a private link
+  (`/members/#serve=...`). Whoever has it chooses a role and one watch and agrees to the record; an administrator presses
+  Confirm, which puts them on the watch, on the register and among those with units, in place of any other watch they
+  had. The roles, their units and the link's code are typed on the page and kept in `altar/claims`; none of them belongs
+  in this repository. Somebody confirmed sees their own time and the Prayer Room's Join button even before the altar
+  and the room are open to every member, and those on the register get reminders.
 - **Changing:** with room, a change happens at once. When the watch is full the member keeps theirs and waits; they
   are moved, and told, when a place comes free or when somebody wants to change the other way.
 - **Where it is kept:** single JSON documents under `/altar` in Firestore (`book`, `requests`, `notices`, `devices`,

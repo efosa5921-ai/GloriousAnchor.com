@@ -12,8 +12,24 @@ export const altarTabs = () => `        <section class="altar__times" id="mTimes
         </nav>
 `;
 
+/** Above the sign-in, for somebody who has opened a private invitation. */
+export const altarInvite = () => `      <p class="altar__flag" id="cInvite" hidden>You have been invited to serve on the prayer watch. Sign in and fill in your profile first; then choose your role and your time. If we email you a sign-in link, and you do not see your invitation afterwards, open the invitation once more.</p>
+`;
+
 /** At the top of the first tab: notices and, for administrators, a form for a new notice. */
 export const altarHome = () => `          <div id="hNotices"></div>
+          <div class="members__card" id="cCard" hidden>
+            <h2>Serve on the prayer watch</h2>
+            <p id="cState"></p>
+            <form id="cForm" novalidate>
+              <label for="cRole">Your role</label>
+              <select id="cRole" name="role" required></select>
+              <label for="cTime">Your prayer watch <span class="members__opt">(in your own time today)</span></label>
+              <select id="cTime" name="time" required></select>
+              <label class="members__check"><input type="checkbox" name="agree"> <span>I understand that a record is kept of whether I keep each of my prayer times, as the <a href="../privacy/#prayer-altar" target="_blank" rel="noopener">privacy notice</a> says. Only the administrators see it.</span></label>
+              <button class="btn" type="submit">Send to an administrator</button>
+            </form>
+          </div>
 `;
 
 export const altarNoticeForm = () => `          <form class="members__card" id="hNoticeForm" hidden novalidate>
@@ -65,6 +81,36 @@ export const altarSections = () => `        <div id="tAltar" hidden>
             <h2>My record</h2>
             <p id="aRecordText"></p>
             <p class="members__small">Only you and the administrators can see this.</p>
+          </div>
+          <div class="members__card" id="aClaims" hidden>
+            <h2>Waiting for you to confirm</h2>
+            <p class="members__small">Only administrators see this card. People you invite with the private link choose their role and one prayer watch. Nothing happens until you confirm.</p>
+            <ul class="members__people" id="cRows"></ul>
+            <p id="cNone">Nobody is waiting.</p>
+            <details class="altar__more"><summary id="cDone">Confirmed</summary><ul class="members__people" id="cConfirmed"></ul></details>
+            <details class="altar__more"><summary>The private link</summary>
+              <p id="cLinkText"></p>
+              <p class="members__tools" id="cLinkTools"></p>
+            </details>
+            <details class="altar__more"><summary>The roles to choose from</summary>
+              <p class="members__small">Those you invite see the names of the roles. They do not see the units.</p>
+              <form id="cRoles" novalidate>
+                <label for="cWhich">Role</label>
+                <select id="cWhich" name="which"></select>
+                <label for="cTitle">Name of the role</label>
+                <input id="cTitle" name="title" type="text" maxlength="60" required>
+                <label for="cPray">Units for a full month of weekday prayer times</label>
+                <input id="cPray" name="pray" type="number" min="0" max="1000" step="0.01">
+                <label for="cWeekend">Units for a full month of weekend prayer times</label>
+                <input id="cWeekend" name="weekend" type="number" min="0" max="1000" step="0.01">
+                <label for="cFixed">Units always given, whatever the attendance</label>
+                <input id="cFixed" name="fixed" type="number" min="0" max="1000" step="0.01">
+                <label class="members__check"><input type="checkbox" name="leads"> <span>Leads the watch</span></label>
+                <label class="members__check"><input type="checkbox" name="single"> <span>Only one person with this role at each time</span></label>
+                <button class="btn" type="submit">Save</button>
+                <button class="members__link" type="button" id="cRemove" hidden>Remove this role</button>
+              </form>
+            </details>
           </div>
           <div class="members__card" id="aRegister" hidden>
             <h2>The register</h2>
@@ -189,6 +235,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
 export const altarPrivacy = (short, mail) => `      <h2 id="prayer-altar">If you take a watch on the prayer altar</h2>
       <p>We keep the watches you choose, any change you are waiting for, and whether you have told us you will miss one. Other members see how many people are on a watch and the name of the pastor who leads it, not who else is on it. The pastor who leads your watch sees your name and country. The administrators of ${short} see every watch.</p>
       <p>Some members are asked to be on a register. For them only, we also keep, for each of their watches, whether they came, when, for how long, and whether they told us beforehand. Only the administrators see it, and they tell a member before putting them on it. It is kept for about thirteen months. When an account is deleted the name is removed from it, and what is left no longer says whose it was.</p>
+      <p>If you are invited to serve on a watch, we keep the role and the time you ask for, and when you agreed to the record, until an administrator removes it or you delete your account.</p>
       <p>Where the ministry gives somebody an allowance, the administrators also keep how it is worked out and what was approved for each month. Only they see it. Approved months are kept for our accounts, without the name once an account is deleted.</p>
 
       <h2 id="prayer-requests">If you ask for prayer</h2>

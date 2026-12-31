@@ -381,10 +381,12 @@ async function showHome(user) {
     if (isAdmin) window.dispatchEvent(new Event('ga-room-admin'));
     if (ROOM.preview) $('mRoom').hidden = !isAdmin; // being tried out: administrators only
     seen = null;
-    await Promise.all([
+    const [, times] = await Promise.all([
       !ROOM.preview || isAdmin ? loadRoom(user) : null,
       startAltar({ ask: askBridge, say, user, admin: isAdmin, people: () => people, record: () => record(user) }).catch((err) => console.error('The prayer altar could not be shown', err)), // never in the way of the rest
     ]);
+    // Somebody confirmed on a watch needs the room, even while it is being tried out.
+    if (ROOM.preview && !isAdmin && times?.serving) { $('mPreview').hidden = true; $('mRoom').hidden = false; await loadRoom(user); }
   }
 }
 

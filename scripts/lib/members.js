@@ -7,7 +7,7 @@
  * That config is not a secret: it only says which project the page talks to.
  */
 
-import { altarTabs, altarHome, altarNoticeForm, altarSections, altarPrivacy } from './altar.js';
+import { altarInvite, altarTabs, altarHome, altarNoticeForm, altarSections, altarPrivacy } from './altar.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const base = (site) => String(site.url || '').replace(/\/+$/, '');
@@ -111,7 +111,7 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
       <p class="digest__kicker">${esc(short)} members</p>
       <h1 class="members__h1">Members' area</h1>
       <p class="members__status" id="mStatus" role="status" aria-live="polite">Loading…</p>
-      <noscript><p class="members__status">The members' area needs JavaScript switched on in your browser.</p></noscript>
+${room ? altarInvite() : ''}      <noscript><p class="members__status">The members' area needs JavaScript switched on in your browser.</p></noscript>
 
       <div class="members__card members__signin" id="mSignedOut" hidden>
         <h2>Sign in</h2>
@@ -180,7 +180,7 @@ ${masthead(site, '<a href="../pray/">Prayer times</a>')}
 ${room ? `${altarTabs()}        <div id="tHome">
 ${altarHome()}        <div class="members__card members__room" id="mRoom"${preview ? ' hidden' : ''}>
           <h2>The Prayer Room</h2>${preview ? `
-          <p class="members__small members__preview">Being tried out: only administrators see this card until the room is opened to every member.</p>` : ''}
+          <p class="members__small members__preview" id="mPreview">Being tried out: only administrators see this card until the room is opened to every member.</p>` : ''}
           <p class="members__roomstate" id="mRoomState" role="status" aria-live="polite"></p>
           <p><button class="btn members__join" type="button" id="mJoin">Join the Prayer Room</button></p>
           <p class="members__small" id="mJoinNote">Opens in Zoom with your name already filled in. Always come in from this button: your link is switched on for a few minutes when you press it and off again once you are in, so a saved or forwarded link will not open the room. Zoom receives your name and email address, and we keep a record of when you come in and leave: see the <a href="../privacy/#prayer-room">privacy notice</a>.</p>
