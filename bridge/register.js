@@ -30,8 +30,9 @@ export function judge(p, len, rules) {
 }
 
 /** What the Prayer Room's records say of one person during one watch: overlapping stays are counted once. */
+// Unsure: the "left" message was lost, or somebody who came in long before the watch has still not been seen to leave.
 export function presence(visits, start, end, now) {
-  const stays = visits.filter((v) => v.joinAt).map((v) => [Math.max(+start, +new Date(v.joinAt)), Math.min(+end, v.open || !v.leaveAt ? +now : +new Date(v.leaveAt)), v.lost]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+  const stays = visits.filter((v) => v.joinAt).map((v) => [Math.max(+start, +new Date(v.joinAt)), Math.min(+end, v.leaveAt ? +new Date(v.leaveAt) : +now), v.lost || (!v.leaveAt && start - new Date(v.joinAt) > HOUR)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
   if (!stays.length) return { mins: 0 };
   let ms = 0; let until = 0;
   for (const [a, b] of stays) { ms += Math.max(0, b - Math.max(a, until)); until = Math.max(until, b); }
@@ -39,7 +40,7 @@ export function presence(visits, start, end, now) {
 }
 
 /** Who on the register is expected at the watch that began at `start`. */
-function expected(book, start) {
+export function expected(book, start) {
   const id = slotAt(start); const key = start.toISOString(); const who = {};
   for (const [uid, since] of Object.entries(book.marked)) {
     const lead = book.slots[id]?.leader === uid; const p = book.people[uid];
@@ -50,8 +51,8 @@ function expected(book, start) {
   return who;
 }
 
-/** Part of the run every two minutes. `BOOK` is the empty timetable. */
-export async function keepRegister(env, book, BOOK, now) {
+/** Every two minutes, before anything is sent: it cannot wait until a long notice has gone out. `BOOK` is the empty timetable. */
+export async function noteExpected(env, book, BOOK, now) {
   const did = [];
   const start = begun(book, now); const key = start.toISOString();
   if (book.frozen !== key && Object.keys(book.marked).length) {
@@ -62,6 +63,12 @@ export async function keepRegister(env, book, BOOK, now) {
       if (Object.keys(who).length) { b.closing.push({ at: key, len: b.length, who }); did.push(`register: ${Object.keys(who).length} expected`); }
     }));
   }
+  return { book, did };
+}
+
+/** Every two minutes when nothing is being sent: write up one watch that has ended. */
+export async function keepRegister(env, book, BOOK, now) {
+  const did = [];
   const item = book.closing.find((c) => +new Date(c.at) + c.len * HOUR + WAIT <= +now);
   if (!item) return did;
   const from = new Date(item.at); const end = new Date(+from + item.len * HOUR);
@@ -69,7 +76,7 @@ export async function keepRegister(env, book, BOOK, now) {
   const visits = (await Promise.all([...new Set([+from - 24 * HOUR, +from, +end - 1].map((d) => new Date(d).toISOString().slice(0, 10)))].map((day) => find(env, 'attendance', { day })))).flat();
   const people = {};
   for (const [uid, { name, country, ...p }] of Object.entries(item.who)) people[uid] = { ...p, ...presence(visits.filter((v) => v.uid === uid), from, end, now) };
-  await change(env, dayOf(item.at), { turns: {} }, (d) => { if (d.turns[item.at]) return false; d.turns[item.at] = { len: item.len, people }; });
+  await change(env, dayOf(item.at), { turns: {} }, (d) => { if (d.turns[item.at]) return false; d.turns[item.at] = { len: item.len, people, ...(item.skip ? { skip: true } : {}) }; });
   await change(env, 'register-names', { all: {} }, (n) => {
     let any = false;
     for (const [uid, { name, country }] of Object.entries(item.who)) if (name && (n.all[uid]?.name !== name || (country && n.all[uid]?.country !== country))) { n.all[uid] = { name, country: country || n.all[uid]?.country || '' }; any = true; }
@@ -107,7 +114,7 @@ export async function registerFor(env, who, body, BOOK, now) {
     if (!/^[A-Za-z0-9]{6,128}$/.test(body.uid)) throw new Problem(409, 'not-possible', 'Please choose somebody from the list.');
     if (body.on === true && !(await getDoc(env, `members/${body.uid}`, who.token))) throw new Problem(409, 'not-possible', 'That member has deleted their profile.');
     await change(env, 'book', BOOK, (b) => {
-      if (body.on === true) { if (b.marked[body.uid]) return false; b.marked[body.uid] = now.toISOString(); } else { if (!b.marked[body.uid]) return false; delete b.marked[body.uid]; }
+      if (body.on === true) { if (b.marked[body.uid]) return false; b.marked[body.uid] = now.toISOString(); if (b.people[body.uid]) b.people[body.uid].wants = []; } else { if (!b.marked[body.uid]) return false; delete b.marked[body.uid]; }
       return true;
     });
   } else if (what === 'rules') {

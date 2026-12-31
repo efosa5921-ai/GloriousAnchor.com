@@ -13,7 +13,7 @@ export const altarTabs = () => `        <section class="altar__times" id="mTimes
 `;
 
 /** Above the sign-in, for somebody who has opened a private invitation. */
-export const altarInvite = () => `      <p class="altar__flag" id="cInvite" hidden>You have been invited to serve on the prayer watch. Sign in and fill in your profile first; then choose your role and your time. If we email you a sign-in link, and you do not see your invitation afterwards, open the invitation once more.</p>
+export const altarInvite = () => `      <p class="altar__flag" id="cInvite" hidden>You have been invited to serve on the prayer watch. Sign in and fill in your profile first; then choose your role and your time. If you do not see your invitation after signing in, press and hold the invitation link in your message, copy it, and paste it into the browser where you signed in.</p>
 `;
 
 /** At the top of the first tab: notices and, for administrators, a form for a new notice. */
@@ -21,6 +21,7 @@ export const altarHome = () => `          <div id="hNotices"></div>
           <div class="members__card" id="cCard" hidden>
             <h2>Serve on the prayer watch</h2>
             <p id="cState"></p>
+            <button class="btn" type="button" id="cRetry" hidden>Try again</button>
             <form id="cForm" novalidate>
               <label for="cRole">Your role</label>
               <select id="cRole" name="role" required></select>
@@ -51,6 +52,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
             <h2>The prayer altar</h2>
             <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week: the weekdays, the weekend, or single days. Weekdays and weekend are kept by different people, so choose one or the other.</p>
             <div id="aGate" hidden></div>
+            <p class="altar__jump" id="aJump" hidden>Go to: <button type="button" class="members__link" data-to="aBoard">The times</button> <button type="button" class="members__link" data-to="aClaims" id="aJumpClaims">To confirm</button> <button type="button" class="members__link" data-to="aRegister">Register</button> <button type="button" class="members__link" data-to="aAllow">Allowances</button> <button type="button" class="members__link" data-to="aSetup">Set up</button></p>
             <h3>My prayer times</h3>
             <div id="aMine"></div>
             <div id="aRemind" class="altar__remind"></div>
@@ -228,7 +230,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
           <div class="members__card">
             <h2>Pray for these</h2>
             <ul class="altar__prayers" id="rList"></ul>
-            <p class="members__small" id="rNone">There are no requests just now.</p>
+            <p class="members__small" id="rNone" hidden>There are no requests just now.</p>
             <p class="members__small">Requests come down after thirty days. If you or someone else is in danger, please call your local emergency number first.</p>
           </div>
         </div>

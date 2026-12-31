@@ -138,7 +138,15 @@ ${room ? altarInvite() : ''}      <noscript><p class="members__status">The membe
         <label for="mConfirm">Your email address</label>
         <input id="mConfirm" name="email" type="email" autocomplete="email" inputmode="email" required>
         <button class="btn" type="submit">Finish signing in</button>
+        <button class="btn btn--ghost" type="button" id="mConfirmBack">Sign in another way</button>
       </form>
+
+      <div class="members__card" id="mRetry" hidden>
+        <h2>Your page did not load</h2>
+        <p>You are signed in, but we could not fetch your profile. Please check your internet connection.</p>
+        <button class="btn" type="button" id="mRetryAgain">Try again</button>
+        <button class="btn btn--ghost" type="button" id="mRetrySignOut">Sign out</button>
+      </div>
 
       <form class="members__card" id="mProfile" hidden novalidate>
         <h2 id="mProfileTitle">Your profile</h2>
@@ -163,6 +171,7 @@ ${room ? altarInvite() : ''}      <noscript><p class="members__status">The membe
         <div class="members__actions">
           <button class="btn" type="submit" id="mSave">Save my profile</button>
           <button class="btn btn--ghost" type="button" id="mCancel" hidden>Cancel</button>
+          <button class="btn btn--ghost" type="button" id="mSwitch" hidden>Use a different account</button>
         </div>
       </form>
 
@@ -263,6 +272,7 @@ ${room ? `        </div>\n${altarSections()}` : ''}      </div>
 ${footer(site)}
   <script>window.MEMBERS=${json({ config, emulator: emulator || undefined, home: `${base(site)}/members/`, room: room ? { bridge: room, preview: preview || undefined } : undefined, contact: site.contactEmail || '', teams: TEAMS.map(([key, label, approval]) => ({ key, label, approval: approval && gated })) })};</script>
   <script type="module" src="members.js"></script>
+  <script>setTimeout(function () { var s = document.getElementById('mStatus'); if (s.textContent === 'Loading…') s.textContent = 'This page is taking too long to load. Please check your internet connection, then reload the page.'; }, 20000);</script>
 </body>
 </html>
 `;

@@ -17,7 +17,7 @@ const EMAIL_KEY = 'ga-signin-email';
 const TEAMS = M.teams || [];
 const TEAM_LABELS = Object.fromEntries(TEAMS.map((t) => [t.key, t.label]));
 const NEEDS_APPROVAL = TEAMS.filter((t) => t.approval).map((t) => t.key); // teams whose links only approved people see
-const PANELS = ['mSignedOut', 'mLinkSent', 'mConfirmEmail', 'mProfile', 'mHome'];
+const PANELS = ['mSignedOut', 'mLinkSent', 'mConfirmEmail', 'mProfile', 'mRetry', 'mHome'];
 
 const app = initializeApp(M.config);
 const auth = getAuth(app);
@@ -38,7 +38,7 @@ let handlingLink = false;
 let after = null; // what to tell the visitor once they are signed out: { text, bad }
 
 function show(id, message = '') {
-  for (const p of PANELS) $(p).hidden = p !== id;
+  for (const p of PANELS) if ($(p)) $(p).hidden = p !== id;
   $('members').classList.toggle('is-home', id === 'mHome'); // the welcome banner takes the place of the page heading
   say(message);
   // A panel that has just appeared starts at its heading, not wherever the last one was scrolled to.
@@ -73,7 +73,9 @@ const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 $('mGoogle').addEventListener('click', async () => {
   say('Opening Google…');
   try {
-    await signInWithPopup(auth, new GoogleAuthProvider());
+    const was = auth.currentUser?.uid;
+    const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
+    if (was === user.uid) await signedIn(user); // the same account as before: Firebase does not announce that
   } catch (err) {
     say(explain(err), true);
   }
@@ -100,6 +102,9 @@ $('mEmailForm').addEventListener('submit', async (e) => {
 $('mOtherEmail').addEventListener('click', () => { localStorage.removeItem(EMAIL_KEY); show('mSignedOut'); $('mEmail').focus(); });
 
 async function finishLink(email) {
+  const button = $('mConfirmEmail').querySelector('button[type="submit"]');
+  if (button.disabled) return; // the link works once, so a second tap would spoil the first
+  button.disabled = true;
   say('Signing you in…');
   try {
     await signInWithEmailLink(auth, email, location.href);
@@ -108,11 +113,18 @@ async function finishLink(email) {
     handlingLink = false;
     if (auth.currentUser) await signedIn(auth.currentUser);
   } catch (err) {
-    history.replaceState(null, '', location.pathname);
-    handlingLink = false;
-    show('mSignedOut');
-    say(explain(err), true);
+    if (/invalid-email|network-request-failed|too-many-requests/.test(String(err?.code))) { // the link is still good: they can try again
+      show('mConfirmEmail');
+      $('mConfirm').value = $('mConfirm').value || email;
+      say(String(err.code).includes('invalid-email') ? 'That is not the email address the link was sent to. Please check it and try again.' : explain(err), true);
+    } else {
+      history.replaceState(null, '', location.pathname);
+      handlingLink = false;
+      if (auth.currentUser) await signedIn(auth.currentUser); // an old link, opened by somebody already signed in
+      else { show('mSignedOut'); say(explain(err), true); }
+    }
   }
+  button.disabled = false;
 }
 
 $('mConfirmEmail').addEventListener('submit', (e) => {
@@ -123,6 +135,10 @@ $('mConfirmEmail').addEventListener('submit', (e) => {
 });
 
 $('mSignOut').addEventListener('click', () => signOut(auth));
+$('mRetrySignOut').addEventListener('click', () => signOut(auth));
+$('mSwitch').addEventListener('click', () => signOut(auth));
+$('mRetryAgain').addEventListener('click', () => { if (auth.currentUser) signedIn(auth.currentUser); });
+$('mConfirmBack').addEventListener('click', () => { location.replace(location.pathname); }); // without the link
 
 // ---- profile -------------------------------------------------------------------------------------------------------
 
@@ -144,6 +160,7 @@ function fillProfileForm(user) {
   $('mAgreeRow').hidden = !!profile; // agreed once, when the profile was first saved
   $('mAgree').checked = !!profile;
   $('mCancel').hidden = !profile;
+  $('mSwitch').hidden = !!profile; // the wrong account, chosen by mistake
   $('mSave').textContent = profile ? 'Save changes' : 'Save my profile';
 }
 
@@ -176,8 +193,7 @@ $('mProfile').addEventListener('submit', async (e) => {
     const ref = doc(db, 'members', user.uid);
     await setDoc(ref, data);
     profile = (await getDoc(ref)).data();
-    await showHome(user);
-    say('Saved.');
+    await showHome(user, 'Saved.');
   } catch (err) {
     say(explain(err), true);
   }
@@ -355,13 +371,14 @@ async function loadPeople() {
   renderPeople();
 }
 
-async function showHome(user) {
+async function showHome(user, message = '') {
   $('mWelcome').textContent = `Welcome, ${profile.name.split(' ')[0]}`;
   const words = profile.name.trim().split(/\s+/);
   $('mInitials').textContent = [words[0], words.length > 1 ? words[words.length - 1] : ''].map((w) => [...w][0] || '').join('').toUpperCase();
   $('mHeroLine').textContent = [profile.role === 'Other' ? '' : profile.role, profile.church].filter(Boolean).join(' · ');
   renderFacts();
-  show('mHome');
+  $('mMyTime')?.setAttribute('hidden', ''); // never the last person's
+  show('mHome', message);
   try {
     isAdmin = (await getDoc(doc(db, 'admins', String(user.email).toLowerCase()))).exists();
   } catch { isAdmin = false; }
@@ -386,7 +403,7 @@ async function showHome(user) {
       startAltar({ ask: askBridge, say, user, admin: isAdmin, people: () => people, record: () => record(user) }).catch((err) => console.error('The prayer altar could not be shown', err)), // never in the way of the rest
     ]);
     // Somebody confirmed on a watch needs the room, even while it is being tried out.
-    if (ROOM.preview && !isAdmin && times?.serving) { $('mPreview').hidden = true; $('mRoom').hidden = false; await loadRoom(user); }
+    if (ROOM.preview && !isAdmin && times?.serving) { $('mPreview').hidden = true; $('mRoom').hidden = false; times.redraw?.(); await loadRoom(user); }
   }
 }
 
@@ -409,8 +426,12 @@ const rows = (snap) => snap.docs.map((d) => {
 }).filter((a) => a.joinAt);
 
 async function askBridge(path, body) {
-  const token = await auth.currentUser.getIdToken();
-  const res = await fetch(`${ROOM.bridge}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const stop = new AbortController(); const timer = setTimeout(() => stop.abort(), 25e3); // on a weak line, say so instead of waiting for ever
+  let res;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    res = await fetch(`${ROOM.bridge}${path}`, { method: 'POST', signal: stop.signal, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  } catch { throw Object.assign(new Error('We could not reach the Prayer Room. Please check your internet connection and try again.'), { code: 'offline' }); } finally { clearTimeout(timer); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.message || 'The Prayer Room did not answer. Please try again in a minute.'), { code: data.error });
   return data;
@@ -456,6 +477,7 @@ if (ROOM) {
     } catch (err) {
       $('mJoinNote').textContent = err.message;
       $('mJoinNote').classList.add('is-bad');
+      say(err.message, true); // the button at the top of the page may be the one they pressed
     }
     button.disabled = false;
     button.textContent = 'Join the Prayer Room';
@@ -504,7 +526,7 @@ $('mDelete').addEventListener('click', async () => {
     if (ROOM) {
       // First the Prayer Room record and the Zoom registration, while the bridge can still tell who is asking.
       try { await askBridge('/forget'); } catch {
-        say(`We could not remove your Prayer Room record just now, so nothing has been deleted. Please try again in a minute${M.contact ? `, or write to ${M.contact}` : ''}.`, true);
+        say(`We could not remove all of your Prayer Room record just now, so your account is still here. Please try again in a minute${M.contact ? `, or write to ${M.contact}` : ''}.`, true);
         return;
       }
     }
@@ -531,7 +553,7 @@ async function signedIn(user) {
     const snap = await getDoc(doc(db, 'members', user.uid));
     profile = snap.exists() ? snap.data() : null;
   } catch (err) {
-    show('mSignedOut');
+    show('mRetry');
     say(explain(err), true);
     return;
   }

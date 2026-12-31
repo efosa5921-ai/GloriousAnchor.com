@@ -37,7 +37,7 @@ test('the members page is kept out of search and loads only our own scripts', ()
 
 test('a config value cannot break out of the script element', () => {
   const html = renderMembersPage({ ...site, firebase: { ...site.firebase, appId: '</script><script>alert(1)</script>' } });
-  assert.equal((html.match(/<script/g) || []).length, 2);
+  assert.equal((html.match(/<script/g) || []).length, 3);
 });
 
 test('the privacy notice says what is kept, who sees it and how to delete it', () => {

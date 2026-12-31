@@ -77,6 +77,17 @@ export async function deleteDoc(env, path) {
   const r = await store(env, 'DELETE', `${docsUrl(env)}/${path}`);
   if (!r.ok && r.status !== 404) throw storeFailed(`Deleting ${path.split('/')[0]}`, r);
 }
+/** Many documents of one collection at once, so that a long list never meets the limit on outside requests: `data(doc)` gives the fields to set, or null to delete. */
+export async function writeAll(env, collection, docs, data) {
+  const url = docsUrl(env); const base = `${url.slice(url.indexOf('projects/'))}/${collection}/`;
+  for (let i = 0; i < docs.length; i += 200) {
+    const r = await store(env, 'POST', `${url}:commit`, { writes: docs.slice(i, i + 200).map((d) => {
+      const fields = data(d);
+      return fields ? { update: { name: base + d.id, fields: toFields(fields) }, updateMask: { fieldPaths: Object.keys(fields) } } : { delete: base + d.id };
+    }) });
+    if (!r.ok) throw storeFailed(`Writing ${collection}`, r);
+  }
+}
 const equals = (field, value) => ({ fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toValue(value) } });
 const where = (collection, filters) => ({ from: [{ collectionId: collection }], where: filters.length === 1 ? filters[0] : { compositeFilter: { op: 'AND', filters } } });
 /** The documents of a collection whose fields equal the given values: [{ id, ...fields }]. */

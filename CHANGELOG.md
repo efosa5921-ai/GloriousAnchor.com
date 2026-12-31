@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 31 December 2026
+
+- **Easier sign-in for members.** In the [members' area](/members/), messages now stay in view while you fill in your profile, a mistyped email address no longer uses up your sign-in link, and a weak connection gets a plain message and a "Try again" button.
+
 ## 28 December 2026
 
 - **Privacy notice, ahead of the prayer altar.** The [privacy notice](/privacy/) now explains what we will keep when members take a prayer watch, ask for prayer or turn on reminders. These open to members soon.

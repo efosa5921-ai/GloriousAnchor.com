@@ -30,10 +30,11 @@ function hindrance(book, claims, t, role, { slot, days }, uid) {
   if (role.leads && ids.some((id) => book.slots[id]?.leader && book.slots[id].leader !== uid)) return 'Somebody else leads that time.';
   if (!role.leads && ids.some((id) => !book.people[uid]?.slots.includes(id) && Object.values(book.people).filter((p) => p.slots.includes(id)).length >= (book.slots[id]?.places || book.places))) return 'That time is full.';
   for (const [other, c] of Object.entries(claims.all)) {
-    const r = claims.roles.find((x) => x.id === c.role);
-    if (other === uid || !r || !(role.leads ? r.leads : role.single && r.id === role.id)) continue;
-    const theirs = c.state === 'waiting' ? t.watches(c.slot, c.days) : c.state === 'confirmed' ? holds(book, other) : [];
-    if (theirs.some((id) => ids.includes(id))) return c.state === 'waiting' ? 'Somebody has already asked for that time.' : 'Somebody already serves at that time.';
+    if (other === uid) continue;
+    const clash = (id) => { const r = claims.roles.find((x) => x.id === id); return Boolean(r) && (role.leads ? Boolean(r.leads) : Boolean(role.single) && r.id === role.id); };
+    // `kept`: the role somebody has until their new choice is confirmed.
+    if (clash(c.state === 'confirmed' ? c.role : c.kept) && holds(book, other).some((id) => ids.includes(id))) return 'Somebody already serves at that time.';
+    if (c.state === 'waiting' && clash(c.role) && t.watches(c.slot, c.days).some((id) => ids.includes(id))) return 'Somebody has already asked for that time.';
   }
   return '';
 }
@@ -41,7 +42,7 @@ function hindrance(book, claims, t, role, { slot, days }, uid) {
 /** For somebody with the link, or who has asked before. */
 function forMember(book, claims, t, uid, code) {
   const mine = claims.all[uid]; const invited = Boolean(claims.code) && code === claims.code;
-  const own = mine && { title: claims.roles.find((r) => r.id === mine.role)?.title || '', slot: t.isSlot(book, mine.slot) ? mine.slot : undefined, days: mine.days, state: mine.state };
+  const own = !mine || mine.state === 'again' ? undefined : { title: claims.roles.find((r) => r.id === mine.role)?.title || '', slot: t.isSlot(book, mine.slot) ? mine.slot : undefined, days: mine.days, state: mine.state };
   if (!invited) return { invited, mine: own, length: book.length };
   const hours = Array.from({ length: 24 / book.length }, (_, i) => String(i * book.length + book.first).padStart(2, '0'));
   const times = DAYS.flatMap((days) => hours.map((x) => ({ slot: `${days === 'weekend' ? 6 : 1}-${x}`, days })));
@@ -75,9 +76,12 @@ export async function claimsFor(env, who, body, t, now) {
       const role = c.roles.find((r) => r.id === body.role); if (!role) throw no('Please choose your role.');
       const wrong = hindrance(book, c, t, role, body, uid); if (wrong) throw no(`${wrong} Please choose another.`, 'full');
       if (!c.all[uid] && Object.keys(c.all).length >= 400) throw no('The list is full. Please speak to an administrator.');
-      c.all[uid] = { name: plain(who.profile.name, 80), country: plain(who.profile.country, 60), role: role.id, slot: body.slot, days: body.days, at: now.toISOString(), agreed: now.toISOString(), state: 'waiting' };
+      c.all[uid] = { name: plain(who.profile.name, 80), country: plain(who.profile.country, 60), role: role.id, slot: body.slot, days: body.days, at: now.toISOString(), agreed: now.toISOString(), state: 'waiting', ...(c.all[uid]?.kept ? { kept: c.all[uid].kept } : {}) };
     });
-    if (what === 'withdraw') await save((c) => (c.all[uid] && c.all[uid].state !== 'confirmed' ? delete c.all[uid] : false));
+    if (what === 'withdraw') await save((c) => {
+      const x = c.all[uid]; if (!x || x.state === 'confirmed' || x.state === 'again') return false;
+      if (x.kept) Object.assign(x, { state: 'again', role: x.kept }); else delete c.all[uid];
+    });
     return forMember(book, claims, t, uid, code);
   }
 
@@ -95,7 +99,7 @@ export async function claimsFor(env, who, body, t, now) {
   });
   else if (what === 'refuse' || what === 'again') await save((c) => {
     const x = Object.hasOwn(c.all, String(body.uid)) && c.all[body.uid]; if (!x) return false;
-    if (what === 'refuse') { if (x.state !== 'waiting') return false; x.state = 'refused'; } else delete c.all[body.uid];
+    if (what === 'refuse') { if (x.state !== 'waiting') return false; x.state = 'refused'; } else { if (x.state !== 'confirmed') return false; x.state = 'again'; x.kept = x.role; }
     return true;
   });
   else if (what === 'confirm') {
@@ -112,8 +116,12 @@ export async function claimsFor(env, who, body, t, now) {
     }));
     // Each step can safely be done again: if one of these fails, pressing Confirm once more finishes the work.
     const pray = c.days === 'weekend' ? role.weekend : role.pray;
-    if (pray || role.fixed) await change(env, 'allowances', BLANK, (a) => { a.people[body.uid] = { pray, fixed: role.fixed, group: c.days, name: plain(profile.name, 80) }; });
-    await save((x) => { if (x.all[body.uid]?.at !== c.at) return false; Object.assign(x.all[body.uid], { state: 'confirmed', by: uid, done: now.toISOString() }); });
+    await change(env, 'allowances', BLANK, (a) => {
+      if (pray || role.fixed) a.people[body.uid] = { pray, fixed: role.fixed, group: c.days, name: plain(profile.name, 80) };
+      else if (a.people[body.uid]) delete a.people[body.uid]; // a role without units: those of an earlier role do not stay
+      else return false;
+    });
+    await save((x) => { if (x.all[body.uid]?.at !== c.at) return false; Object.assign(x.all[body.uid], { state: 'confirmed', by: uid, done: now.toISOString() }); delete x.all[body.uid].kept; });
   } else if (what !== 'list') throw new Problem(400, 'unknown', 'That is not something this page can do.');
   return forAdmin(latest, claims, t);
 }

@@ -46,7 +46,7 @@ function drawTimesFor() {
 let changing = false;
 function drawMine() {
   const box = $('cCard'); const mine = C?.mine; const { h, link } = t;
-  $('cInvite').hidden = true;
+  $('cInvite').hidden = true; $('cRetry').hidden = true;
   if (mine?.state === 'confirmed') { forget(); box.hidden = true; return; }
   box.hidden = !mine && !C?.invited && !code();
   if (box.hidden) return;
@@ -58,7 +58,7 @@ function drawMine() {
     : mine.state === 'refused' ? [`Your request (${what}) was not confirmed. Please speak to an administrator${C.invited ? ', or choose again below' : ''}.`]
       : [h('strong', {}, what), h('br'), 'Waiting for an administrator to confirm it. Your time will then appear at the top of this page. ',
         C.invited && !changing ? link('Change it', () => { changing = true; drawMine(); }) : null, ' ',
-        link('Take it back', async () => { if (await call({ do: 'withdraw' }, 'Taken back.')) { changing = false; drawMine(); } })].filter(Boolean)));
+        link('Take it back', async () => { if (confirm('Take back your request? You can choose again afterwards.') && await call({ do: 'withdraw' }, 'Taken back.')) { changing = false; drawMine(); } })].filter(Boolean)));
   if (!asking) return;
   const pick = $('cRole'); const was = pick.value;
   pick.replaceChildren(h('option', { value: '' }, 'Choose your role'), ...C.roles.map((r) => h('option', { value: r.id }, `${r.title}${r.leads ? ' (leads the watch)' : ''}`)));
@@ -78,7 +78,7 @@ function drawAdmin() {
     p.problem ? h('span', { class: 'altar__flag' }, `${p.problem} Ask them to choose again.`) : null,
     h('span', { class: 'members__tools' }, p.problem ? null : button('Confirm', act({ do: 'confirm', uid: p.uid, at: p.at }, `${p.name} is confirmed.`), false, { 'aria-label': `Confirm ${p.name}` }),
       link('Do not confirm', () => { if (confirm(`Tell ${p.name} that this was not confirmed? They can choose again.`)) act({ do: 'refuse', uid: p.uid }, 'Not confirmed.')(); })))));
-  $('cNone').hidden = L.waiting.length > 0;
+  $('cNone').hidden = L.waiting.length > 0; $('aJumpClaims').textContent = L.waiting.length ? `To confirm (${L.waiting.length})` : 'To confirm';
   $('cDone').parentElement.hidden = !L.confirmed.length; $('cDone').textContent = `Confirmed (${L.confirmed.length})`;
   $('cConfirmed').replaceChildren(...L.confirmed.map((p) => h('li', {}, ...line(p), h('span', { class: 'members__tools' }, link('Let them choose again', () => { if (confirm(`Let ${p.name} choose again with the link? They keep what they have until you confirm the new choice.`)) act({ do: 'again', uid: p.uid }, 'They can choose again.')(); })))));
   const url = L.code ? `${location.origin}${location.pathname}#serve=${L.code}` : '';
@@ -99,6 +99,7 @@ function pickRole() {
 let wired = false;
 function wire() {
   if (wired) return; wired = true;
+  $('cRetry').addEventListener('click', loadMine);
   $('cRole').addEventListener('change', drawTimesFor);
   $('cForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target.elements; const [days, slot] = f.time.value.split('|');
@@ -124,7 +125,19 @@ export const lengthOf = () => C?.length || L?.length || 3;
 
 /** Each time a member's home is shown. Asks only when there is a link, so that nobody else waits for it. */
 export async function startClaims(lent) {
-  t = lent; C = null; L = null; changing = false; $('cCard').hidden = true; $('aClaims').hidden = true; $('cInvite').hidden = true; wire();
+  t = lent; C = null; L = null; changing = false; $('cForm').reset(); $('cCard').hidden = true; $('aClaims').hidden = true; $('cInvite').hidden = true; wire();
   if (!code()) return;
-  try { C = await t.kit.ask('/claims', { do: 'see', code: code() }); drawMine(); } catch (err) { t.kit.say(`Your invitation did not load: ${err.message}`, true); }
+  await loadMine();
+}
+async function loadMine() {
+  $('cRetry').disabled = true;
+  try { C = await t.kit.ask('/claims', { do: 'see', code: code() }); drawMine(); } catch (err) {
+    $('cCard').hidden = false; $('cForm').hidden = true; $('cRetry').hidden = false; $('cState').textContent = `Your invitation did not load. ${err.message}`;
+  }
+  $('cRetry').disabled = false;
+}
+/** Coming back to a page left open: has an administrator confirmed it since? */
+export async function refreshClaims() {
+  if (!t || C?.mine?.state !== 'waiting' || changing) return;
+  try { C = await t.kit.ask('/claims', { do: 'see', code: code() }); drawMine(); } catch { /* the page keeps what it had */ }
 }

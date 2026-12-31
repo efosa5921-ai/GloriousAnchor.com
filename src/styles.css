@@ -683,7 +683,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 :root[data-theme="dark"] .altar__tabs button.is-on { background: var(--gold); border-color: var(--gold); color: #1a1405; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .altar__tabs button.is-on { background: var(--gold); border-color: var(--gold); color: #1a1405; } }
 /* What just happened stays in sight wherever on the page the button was. */
-.members.is-home .members__status { position: sticky; top: 72px; z-index: 15; box-shadow: var(--shadow); border: 1px solid var(--gold); }
+.members .members__status { position: sticky; top: 72px; z-index: 15; box-shadow: var(--shadow); border: 1px solid var(--gold); }
 .members__card .altar__dayname { margin: 0 0 8px; padding: 0; border: 0; }
 .altar__cover { height: 10px; margin: 0 0 16px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .altar__cover i { display: block; height: 100%; width: 0; border-radius: inherit; background: #2e9e5b; transition: width .4s; }
@@ -694,7 +694,11 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .altar__slots, .altar__mine, .altar__prayers { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
 .altar__slot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
 .altar__slot.is-mine { border-color: var(--gold); }
-.altar__slot em { font-style: normal; color: #2e9e5b; font-size: .86rem; }
+.altar__slot em { display: block; font-style: normal; color: #1c7a41; font-size: .86rem; }
+:root[data-theme="dark"] .altar__slot em { color: #5cc98a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .altar__slot em { color: #5cc98a; } }
+.altar__jump { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
+.members__card .altar__jump .members__link, #cState .members__link { min-height: 44px; margin-right: 14px; font-size: .95rem; font-weight: 600; color: var(--text); }
 .altar__what, .altar__mine li { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .altar__do { max-width: 9.5em; text-align: right; }
 .members__card .altar__btn { margin-top: 0; padding: 9px 16px; }
@@ -754,6 +758,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .members__card input[type="text"], .members__card input[type="password"], .members__card input[type="email"], .members__card input[type="tel"], .members__card input[type="url"], .members__card input[type="number"], .members__card input[type="date"], .members__card select, .members__card textarea {
   width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px; }
 .members__card input:focus-visible, .members__card select:focus-visible, .members__card textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.members__card :is(input, select, textarea), .members .members__card { scroll-margin-top: 150px; } /* clear of the heading and of the message under it */
 .members__card .btn { cursor: pointer; font: inherit; font-weight: 600; min-height: 44px; margin-top: 14px; text-decoration: none; display: inline-block; }
 .members__card .btn[disabled] { opacity: .6; cursor: default; }
 .members__signin .btn { width: 100%; }
@@ -783,6 +788,8 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .members__join { font-size: 1.05rem; padding: 12px 22px; }
 .members__preview { border-left: 3px solid var(--gold); padding-left: 10px; }
 .members__small.is-bad { color: #b3261e; }
+:root[data-theme="dark"] .members__small.is-bad { color: #ffb4ab; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .members__small.is-bad { color: #ffb4ab; } }
 .members__attday { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .members__card .members__attday input { width: auto; }
 .members__tablewrap { overflow-x: auto; }

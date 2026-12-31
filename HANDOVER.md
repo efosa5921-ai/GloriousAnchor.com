@@ -47,7 +47,7 @@ _Last updated 30 December 2026._
    12, 3, 6 and 9 in New York (in winter) and in Nigeria. The owner wants one set of people for Monday to Friday and another for
    Saturday and Sunday. Still to do: name the leaders with the owner (or press "Open to pastors first", when they say so), and try reminders on a real phone.
    People who serve choose their own role and watch with a private link, and an administrator confirms each one
-   ("Waiting for you to confirm" on the altar). Update the Data safety form (step 4) before sending the link to anyone.
+   ("Waiting for you to confirm" on the altar).
 3. **Prayer Room test** by the owner: join from the members' page on a device where Zoom is not signed in as the host,
    stay three minutes (put out or not?), leave, reopen the same Zoom link without pressing Join (refused or not?). Then
    run the "Prayer Room bridge" workflow and read the log. If switching a link off puts people out, set `LINK_OFF` to
@@ -56,13 +56,20 @@ _Last updated 30 December 2026._
    people (the owner's choice; the room is on the ministry's Zoom account). "Request permission to unmute" is on "for now" (owner,
    31 Dec 2026), so hosts can unmute those who agreed. Still to try with a real leader: claiming
    host, and handing over from one leader to the next.
-4. **Data safety form** in Google Play: add watches, prayer requests, reminder addresses and Prayer Room attendance
-   before members can use them. The owner makes the declaration.
+4. **Data safety form** in Google Play: sent to Google with the owner's yes on 31 December 2026 (watches, prayer requests,
+   reminder addresses, Prayer Room attendance). Waiting for Google's review; wait for it before sending the invitation to everyone.
 5. **Open to members**, only when the owner says so: the altar's parts with the link on each, and the Prayer Room by
    removing `"preview": true`, on the same day. Then add the CHANGELOG entry and update the welcome article.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.
+
+## Checked from end to end, 31 December 2026
+
+The members' area and the bridge were gone through for faults, and what was found was put right: see the tests in
+`test/faults.test.js` and `test/clocks.test.js`. Known limits: when Zoom loses a "left" message, that one watch may show the person as present
+to its end (the record is closed after twelve hours, and a longer stay is marked as not certain). Not yet tried by
+real people: the invitation link, claiming host and handing over, and reminders on a phone.
 
 ## Decisions already made by the owner
 

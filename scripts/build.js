@@ -718,7 +718,12 @@ async function main() {
   // The members' area and the privacy notice exist only once the owner's Firebase project is named in feeds.json.
   if (firebaseConfig(site)) {
     await mkdir(path.join(DIST, 'members'), { recursive: true });
-    await writeFile(path.join(DIST, 'members', 'index.html'), renderMembersPage(site));
+    // The page, its scripts and its styles must be of one age: a phone may have kept some of them from before this build.
+    const parts = ['members.js', 'altar.js', 'claims.js']; const inside = (name) => path.join(DIST, 'members', name);
+    const code = await Promise.all(parts.map((name) => readFile(inside(name), 'utf8')));
+    const age = createHash('sha256').update(code.join('')).update(await readFile(path.join(DIST, 'styles.css'))).digest('hex').slice(0, 10);
+    await Promise.all(parts.map((name, i) => writeFile(inside(name), code[i].replace(/(from ')\.\/(altar|claims)\.js'/g, `$1./$2.js?v=${age}'`))));
+    await writeFile(inside('index.html'), renderMembersPage(site).replace('src="members.js"', `src="members.js?v=${age}"`).replace('href="../styles.css"', `href="../styles.css?v=${age}"`));
     await mkdir(path.join(DIST, 'privacy'), { recursive: true });
     await writeFile(path.join(DIST, 'privacy', 'index.html'), renderPrivacyPage(site));
   } else {

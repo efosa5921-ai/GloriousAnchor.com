@@ -2,7 +2,7 @@
    notices, reminders and each member's own record. Everything is decided by the bridge (bridge/altar.js); this page
    asks, and shows the answer. Page markup: scripts/lib/altar.js. */
 
-import { startClaims, showClaims, lengthOf } from './claims.js';
+import { startClaims, showClaims, refreshClaims, lengthOf } from './claims.js';
 
 const $ = (id) => document.getElementById(id);
 const HOUR = 3600e3;
@@ -32,7 +32,7 @@ const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 // ---- times: watches are fixed in universal time and shown in the visitor's own ------------------------------------
 
 const lasts = () => V?.length || lengthOf();
-const minute = (g) => { const d = startOf(g.slot); return d.getHours() * 60 + d.getMinutes(); };
+const minute = (g) => { const d = startOf(soonest(watches(g.slot, g.days))); return d.getHours() * 60 + d.getMinutes(); };
 /** The start of this week's (or the running) turn of a watch. */
 function startOf(id, now = Date.now()) {
   const d = new Date(now); d.setUTCHours(Number(id.slice(2)), 0, 0, 0);
@@ -42,7 +42,8 @@ function startOf(id, now = Date.now()) {
 }
 const clock = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const weekday = (d, style = 'long') => d.toLocaleDateString([], { weekday: style });
-const range = (id) => { const a = startOf(id); return `${clock(a)} – ${clock(new Date(+a + lasts() * HOUR))}`; };
+/** The hours, in the visitor's own time: for a team, those of its soonest day, because clocks may change within the week. */
+const range = (id, days) => { const a = startOf(soonest(watches(id, days))); return `${clock(a)} – ${clock(new Date(+a + lasts() * HOUR))}`; };
 const named = (id) => `${weekday(startOf(id))}, ${range(id)}`;
 const running = (id) => +startOf(id) <= Date.now();
 function until(d) {
@@ -62,10 +63,17 @@ const soonest = (ids) => [...ids].sort((a, b) => startOf(a) - startOf(b))[0];
 /** The days in the visitor's own time: a watch at 00:00 GMT on Monday is on Sunday evening in New York. */
 function dayNames(id, days, style = 'long') {
   if (days === 'daily') return 'Every day';
-  const ids = watches(id, days); const first = weekday(startOf(ids[0]), style);
-  return ids.length === 1 ? first : `${first} ${days === 'weekend' ? 'and' : 'to'} ${weekday(startOf(ids[ids.length - 1]), style)}`;
+  const ids = watches(id, days); const near = soonest(ids);
+  const shift = startOf(near).getDay() - Number(near[0]) + 7; // the same for all of them, so that a change of the clocks cannot split a team
+  const name = (x) => weekday(new Date(2027, 0, 3 + ((Number(x[0]) + shift) % 7)), style); // 3 January 2027 is a Sunday
+  return ids.length === 1 ? name(ids[0]) : `${name(ids[0])} ${days === 'weekend' ? 'and' : 'to'} ${name(ids[ids.length - 1])}`;
 }
-const said = ({ slot: id, days }) => `${dayNames(id, days)}, ${range(id)}`;
+const said = ({ slot: id, days }) => `${dayNames(id, days)}, ${range(id, days)}`;
+/** In the week the clocks change where the visitor lives: from when the watch starts at another hour. */
+function clocksChange(ids) {
+  const next = [...ids].sort((a, b) => startOf(a) - startOf(b)); const other = next.find((id) => clock(startOf(id)) !== clock(startOf(next[0])));
+  return other ? h('span', { class: 'altar__flag' }, `The clocks change where you are: from ${weekday(startOf(other))} this watch starts at ${clock(startOf(other))}.`) : null;
+}
 /** Put watches together again as teams, so that five days read as one line: [{ slot, days, ids }], the soonest first. */
 function grouped(ids) {
   const out = [];
@@ -91,7 +99,7 @@ function ledBy(ids) {
 // ---- asking the bridge --------------------------------------------------------------------------------------------
 
 async function act(path, body, done = '') {
-  if (busy) return false;
+  if (busy) { kit.say('One moment, please. The last thing you pressed is still being saved.'); return false; }
   busy = true;
   document.body.classList.add('is-busy');
   let ok = false;
@@ -180,19 +188,19 @@ function drawMine() {
   const may = V.joining && !V.settled; // until the altar is open, only an administrator changes who prays when
   const list = h('ul', { class: 'altar__mine' });
   for (const g of grouped(V.leads.map((l) => l.id))) {
-    const next = soonest(g.ids); const away = g.ids.filter((id) => V.leads.find((l) => l.id === id).away); const missable = soonest(g.ids.filter((id) => !away.includes(id)));
-    list.append(h('li', {}, h('strong', {}, said(g)), h('span', { class: 'members__small' }, `You lead this · ${nextLine(next)}`),
+    const next = soonest(g.ids); const away = g.ids.filter((id) => V.leads.find((l) => l.id === id).away); const missable = soonest(g.ids.filter((id) => !away.includes(id) && !running(id))); // not the one going on now
+    list.append(h('li', {}, h('strong', {}, said(g)), h('span', { class: 'members__small' }, `You lead this · ${nextLine(next)}`), clocksChange(g.ids),
       ...away.map(missing),
       missable ? h('span', { class: 'members__tools' }, link(`I cannot make ${g.days ? weekday(startOf(missable)) : 'the next one'}`, () => altar({ do: 'away', slot: missable, on: true }, 'Thank you for telling us. The administrators can see it. Please ask somebody to lead in your place.'))) : null));
   }
   for (const g of grouped(V.mine.map((m) => m.id))) {
     const mine = g.ids.map((id) => V.mine.find((m) => m.id === id));
     const wants = V.wants.filter((w) => w.from && g.ids.includes(w.from));
-    const away = mine.filter((m) => m.away); const next = soonest(g.ids); const missable = soonest(mine.filter((m) => !m.away).map((m) => m.id)); const leader = ledBy(g.ids);
+    const away = mine.filter((m) => m.away); const next = soonest(g.ids); const missable = soonest(mine.filter((m) => !m.away && !running(m.id)).map((m) => m.id)); const leader = ledBy(g.ids);
     const now = changing && key(changing) === key(g);
     list.append(h('li', { class: now ? 'is-changing' : '' },
       h('strong', {}, said(g)),
-      h('span', { class: 'members__small' }, `${nextLine(next)} · ${leader ? `led by ${leader}` : 'leader to be named'}`),
+      h('span', { class: 'members__small' }, `${nextLine(next)} · ${leader ? `led by ${leader}` : 'leader to be named'}`), clocksChange(g.ids),
       ...away.map((m) => missing(m.id)),
       ...wants.map((want) => h('span', { class: 'altar__flag' }, `Waiting to change to ${named(want.to)}. You keep this watch until a place comes free. `, link('Stop waiting', () => altar({ do: 'unwait', slot: want.to }, 'You have stopped waiting. Your watch is unchanged.')))),
       h('span', { class: 'members__tools' },
@@ -215,7 +223,7 @@ function drawMine() {
   }));
 }
 const missing = (id) => h('span', { class: 'altar__flag' }, `You have told us you will miss ${weekday(startOf(id))}. `, link('I can make it after all', () => altar({ do: 'away', slot: id, on: false }, 'Thank you. You are expected as usual.')));
-const nextLine = (id) => (running(id) ? 'On now' : `Next: ${weekday(startOf(id))}, ${until(startOf(id))}`);
+const nextLine = (id) => (running(id) ? 'On now' : `Next: ${weekday(startOf(id))} at ${clock(startOf(id))}, ${until(startOf(id))}`);
 
 function drawBoard() {
   $('aBoard').hidden = V.settled || (!V.joining && !V.pastor); // somebody confirmed on a watch keeps that one, and sees no others
@@ -235,11 +243,12 @@ function drawBoard() {
     return;
   }
   // Watches grouped by the visitor's own weekday, starting with today.
-  const days = Array.from({ length: 7 }, (_, i) => weekday(new Date(Date.now() + i * 24 * HOUR)));
+  const dayAhead = (i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; }; // from noon, so that a change of the clocks skips no day
+  const days = Array.from({ length: 7 }, (_, i) => weekday(dayAhead(i)));
   if (!days.includes(day)) day = days[0];
   const byDay = Object.fromEntries(days.map((d) => [d, []]));
   for (const s of V.slots) byDay[weekday(startOf(s.id))].push(s);
-  $('aDays').replaceChildren(...days.map((d, i) => h('button', { type: 'button', class: `altar__day${d === day ? ' is-on' : ''}`, 'aria-pressed': d === day ? 'true' : 'false', onclick: () => { day = d; managing = ''; draw(); } }, h('span', {}, weekday(new Date(Date.now() + i * 24 * HOUR), 'short')), h('small', {}, `${byDay[d].filter((s) => s.n || s.leader).length}/${byDay[d].length}`))));
+  $('aDays').replaceChildren(...days.map((d, i) => h('button', { type: 'button', class: `altar__day${d === day ? ' is-on' : ''}`, 'aria-pressed': d === day ? 'true' : 'false', onclick: () => { day = d; managing = ''; draw(); } }, h('span', {}, weekday(dayAhead(i), 'short')), h('small', {}, `${byDay[d].filter((s) => s.n || s.leader).length}/${byDay[d].length}`))));
   $('aDayName').textContent = day === days[0] ? `Today, ${day}` : day;
   $('aSlots').replaceChildren(...byDay[day].map((s) => ({ slot: s.id, days: undefined, ids: [s.id] })).sort((a, b) => minute(a) - minute(b)).map(row));
 }
@@ -251,6 +260,8 @@ function row(g) {
   const weekend = (id) => id[0] === '0' || id[0] === '6'; // weekdays and weekend are kept by different people
   const others = [...V.mine, ...V.leads].map((m) => m.id).filter((id) => !(changing && watches(changing.slot, changing.days).includes(id)));
   const barred = others.some((id) => weekend(id) !== weekend(g.slot));
+  const held = grouped(V.mine.map((m) => m.id)); // with no room for another, the one time they have is changed instead of refusing
+  const instead = held.length === 1 && V.mine.length + g.ids.length - have.length > V.most ? held[0] : null;
   const waiting = !team && V.wants.some((w) => w.to === g.slot);
   const open = all.filter((s) => !have.includes(s.id) && !lead.includes(s.id)); // the days there is still something to take
   const full = open.some((s) => s.n >= s.places); const fullest = [...all].sort((a, b) => (a.places - a.n) - (b.places - b.n))[0];
@@ -268,6 +279,7 @@ function row(g) {
   else if (full && (team || changing)) actions.push(h('span', { class: 'altar__badge altar__badge--wait' }, 'Full'));
   else if (changing) actions.push(button('Change to this', async () => { const from = changing; if (await altar({ do: 'join', slot: g.slot, days: g.days, from: from.slot, fromDays: from.days }, `Done. You are now on ${what}.`)) { changing = null; draw(); } }, false, { 'aria-label': `Change to ${what}` }));
   else if (full) actions.push(button('Wait for a place', () => altar({ do: 'wait', slot: g.slot }, 'You are on the waiting list. We will move you in when a place comes free.'), true, { 'aria-label': `Wait for a place on ${what}` }));
+  else if (instead) actions.push(button('Change to this', () => { if (confirm(`Change your prayer time from ${said(instead)} to ${what}?`)) altar({ do: 'join', slot: g.slot, days: g.days, from: instead.slot, fromDays: instead.days }, `Done. You are now on ${what}.`); }, true, { 'aria-label': `Change to ${what}` }));
   else actions.push(button('Choose', () => altar({ do: 'join', slot: g.slot, days: g.days }, done), false, { 'aria-label': `Choose ${what}` }));
   const extra = [];
   if (V.pastor && unled.length && (V.joining || offered)) extra.push(offer(false));
@@ -276,7 +288,7 @@ function row(g) {
   const leader = ledBy(g.ids); const names = [...new Set(all.map((s) => s.name).filter(Boolean))]; const on = g.ids.some(running);
   return h('li', { class: `altar__slot${on ? ' is-now' : ''}${have.length || lead.length ? ' is-mine' : ''}`, 'data-slot': g.slot, 'data-days': g.days || 'one' },
     h('div', { class: 'altar__what' },
-      h('strong', {}, range(g.slot), on ? h('em', {}, ' on now') : null),
+      h('strong', {}, range(g.slot, g.days), on ? h('em', {}, ' on now') : null),
       team ? h('span', {}, dayNames(g.slot, g.days)) : null,
       names.length ? h('span', {}, names.join(', ')) : null,
       h('span', { class: 'members__small' }, leader ? `Led by ${leader}` : 'Leader to be named'),
@@ -331,7 +343,6 @@ function drawHome() {
     h('p', { class: 'members__small' }, new Date(n.at).toLocaleDateString([], { day: 'numeric', month: 'long' }), V.admin ? ' · ' : null, V.admin ? link('Take this notice down', () => { if (confirm('Take this notice down?')) altar({ do: 'unnotice', id: n.id }, 'Taken down.'); }) : null))));
 }
 
-/** The member's own times, above the tabs, so that they are in view on every one of them. */
 /** The host key, for the leader of the watch going on now or starting within ten minutes; gone from the page afterwards. */
 function drawKey() {
   const box = $('mKey'); if (!box) return;
@@ -354,6 +365,7 @@ async function keyState(body = { do: 'state' }, done = '') {
   } catch (err) { if (done) kit.say(err.message, true); }
 }
 
+/** The member's own times, above the tabs, so that they are in view on every one of them. */
 function drawTimes() {
   drawKey();
   const box = $('mTimes'); const ids = V.slots ? [...new Set([...V.mine.map((m) => m.id), ...V.leads.map((l) => l.id)])] : [];
@@ -636,6 +648,13 @@ function allowanceSheet() {
 
 function draw() {
   if (!V) return;
+  // Everything is drawn afresh, so whoever uses a keyboard or a screen reader is put back on the button they were on.
+  const was = document.activeElement; const spot = was?.matches?.('button') && was.closest('#tAltar [id], #tRequests [id], #mTimes'); const label = spot && (was.getAttribute('aria-label') || was.textContent);
+  redraw();
+  if (spot && !was.isConnected) [...($(spot.id)?.querySelectorAll('button') || [])].find((b) => (b.getAttribute('aria-label') || b.textContent) === label)?.focus({ preventScroll: true });
+}
+function redraw() {
+  $('aJump').hidden = !kit.admin;
   for (const b of $('mTabs').children) b.hidden = !allowed(b.dataset.tab);
   $('mTabs').hidden = [...$('mTabs').children].filter((b) => !b.hidden).length < 2;
   drawHome(); drawTimes();
@@ -643,6 +662,20 @@ function draw() {
   drawRequests();
   if (guides) gate('gGate', 'guide', V.guideOpen, 'the daily prayer guide');
 }
+
+/** Coming back to a page left open: what an administrator has changed since, and the guide of the new day. */
+let asked = 0; let seenOn = new Date().getDate();
+async function refresh() {
+  const now = new Date().getDate(); if (now !== seenOn) { seenOn = now; guideDay = now; if (shown() === 'guide') guide(); }
+  if (Date.now() - asked < 5 * 60e3 || changing || managing) return;
+  asked = Date.now(); const who = kit;
+  try { const v = await kit.ask('/altar', { do: 'see' }); if (kit === who && !busy) { V = v; remember(); draw(); } } catch { /* the page keeps what it had */ }
+  refreshClaims();
+}
+/** Whether this person has a watch, kept on the device, so that a failure to load is never taken for having none. */
+const SERVES = 'ga-watch';
+function remember() { try { if (V.mine?.length || V.leads?.length) localStorage.setItem(SERVES, kit.user.uid); else if (localStorage.getItem(SERVES) === kit.user.uid) localStorage.removeItem(SERVES); } catch { /* private browsing */ } }
+const serves = () => { try { return localStorage.getItem(SERVES) === kit.user.uid; } catch { return false; } };
 
 let wired = false;
 function wire() {
@@ -654,7 +687,8 @@ function wire() {
   $('kForm').addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); keyState({ do: 'save', key: $('kKey').value }, 'The host key is saved.'); });
   $('kRemove').addEventListener('click', () => { if (confirm('Remove the host key? Leaders will not be able to use it until you enter it again.')) keyState({ do: 'remove' }, 'The host key is removed.'); });
   setInterval(() => { if (V && !document.hidden && !busy) drawTimes(); }, 30e3); // "in 25 minutes" keeps counting
-  document.addEventListener('visibilitychange', () => { if (V && !document.hidden && !busy) drawTimes(); });
+  document.addEventListener('visibilitychange', () => { if (V && !document.hidden && !busy) { drawTimes(); refresh(); } });
+  $('aJump').addEventListener('click', (e) => { const to = e.target.dataset.to; if (to) $(to).scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   $('aSettings').addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target.elements; const length = Number(f.hours.value); const first = Number(f.first.value);
     if (length !== V.length && !confirm(`Change every watch to ${many(length, 'hour')}? Members keep the watch that covers the hour they have now.`)) return;
@@ -687,21 +721,26 @@ function wire() {
 
 /** Called each time a member's home is shown. */
 export async function startAltar(lent) {
-  kit = lent; V = null; R = null; G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
+  kit = lent; V = null; R = null; $('rList').replaceChildren(); $('rQueue').replaceChildren(); $('rNone').hidden = true; $('rForm').reset(); asked = Date.now(); G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
   wire();
   $('mTabs').hidden = true;
-  startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id)}, ${dayNames(id, days, 'short')}`, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });
+  startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id, days)}, ${dayNames(id, days, 'short')}`, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });
   for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== 'home';
   try { V = await kit.ask('/altar', { do: 'see' }); } catch (err) {
     // Members lose nothing they had: the rest of the page works. An administrator is told why.
+    if (serves()) {
+      $('mTimes').replaceChildren(h('div', {}, h('h2', {}, 'Your prayer times did not load'), h('p', {}, 'You can still join the Prayer Room below.')), button('Try again', () => location.reload()));
+      $('mTimes').hidden = false;
+    }
     if (kit.admin) kit.say(err.code === 'rules' ? 'The prayer altar is ready, but its access rules still have to be published in Firebase (see the to-do list).' : `The prayer altar did not load: ${err.message}`, true);
-    return;
+    return { serving: serves() };
   }
   const wanted = TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
   draw();
+  remember();
   if (wanted !== 'home') open(wanted);
   if (kit.admin) keyState();
   if (V.slots) { drawReminders(); drawRecord().catch(() => {}); }
-  return { serving: Boolean(V.mine?.length || V.leads?.length) };
+  return { serving: Boolean(V.mine?.length || V.leads?.length), redraw: drawTimes };
 }
 export const altarTab = shown;

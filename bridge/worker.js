@@ -18,7 +18,7 @@
  * ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET, ZOOM_WEBHOOK_SECRET and BRIDGE_PASSWORD.
  */
 
-import { Problem, held, cached, getDoc, setDoc, deleteDoc, find, count } from './store.js';
+import { Problem, held, cached, getDoc, setDoc, deleteDoc, find, count, writeAll } from './store.js';
 import { altar, hostKey, register, allowances, claims, requests, device, forgetAltar, tick } from './altar.js';
 
 const enc = new TextEncoder();
@@ -213,6 +213,9 @@ export async function expireLinks(env, now = new Date()) {
 /** Remove what the room holds about a member who is deleting their account. */
 async function forget(env, request) {
   const { uid } = await member(env, request);
+  await forgetAltar(env, uid).catch((e) => { if (e.code !== 'rules') throw e; }); // before the altar's access rules exist there is nothing to remove
+  const room = await getRoom(env);
+  if (room?.hostUid === uid) await setDoc(env, 'bridge/room', { hostUid: null, hostName: null });
   const link = await getDoc(env, `roomLinks/${uid}`);
   let zoomCleared = true;
   if (link?.registrantId) {
@@ -222,8 +225,7 @@ async function forget(env, request) {
   }
   await deleteDoc(env, `roomLinks/${uid}`);
   const mine = await find(env, 'attendance', { uid });
-  for (const a of mine) await deleteDoc(env, `attendance/${a.id}`);
-  await forgetAltar(env, uid).catch((e) => { if (e.code !== 'rules') throw e; }); // before the altar's access rules exist there is nothing to remove
+  await writeAll(env, 'attendance', mine, () => null);
   return { ok: true, zoom: zoomCleared, attendance: mine.length };
 }
 
@@ -275,10 +277,11 @@ async function record(env, body, o, room) {
   if (body.event === 'meeting.started') {
     await setDoc(env, 'room/state', { open: true, startedAt: when(o.start_time), updatedAt: new Date() });
   } else if (body.event === 'meeting.ended') {
-    const open = await find(env, 'attendance', { meetingId, open: true });
+    // Only the stays of the session that ended: this message can arrive after people have come in to the next one.
+    const open = (await find(env, 'attendance', { meetingId, open: true })).filter((a) => !o.uuid || !a.meetingUuid || a.meetingUuid === String(o.uuid));
     const end = when(o.end_time);
-    for (const a of open) await setDoc(env, `attendance/${a.id}`, { open: false, leaveAt: end, seconds: Math.max(0, Math.round((end - when(a.joinAt)) / 1000)) });
-    await setDoc(env, 'room/state', { open: false, count: 0, endedAt: end, updatedAt: new Date() });
+    await writeAll(env, 'attendance', open, (a) => ({ open: false, leaveAt: end, seconds: Math.max(0, Math.round((end - when(a.joinAt)) / 1000)) }));
+    await restate(env, room, { endedAt: end });
   } else if (body.event === 'meeting.participant_joined' || body.event === 'meeting.participant_left') {
     const p = o.participant || {};
     const id = (await sha(`${o.uuid}|${p.user_id}`)).slice(0, 40); // one record per stay: the same person coming back gets a new one
@@ -304,7 +307,7 @@ async function record(env, body, o, room) {
       }
     } else {
       const leaveAt = when(p.leave_time || p.date_time);
-      await setDoc(env, `attendance/${id}`, { meetingId, open: false, leaveAt, ...(before?.joinAt ? { seconds: Math.max(0, Math.round((leaveAt - when(before.joinAt)) / 1000)) } : {}) });
+      await setDoc(env, `attendance/${id}`, { meetingId, open: false, leaveAt, ...(before?.lost ? { lost: false } : {}), ...(before?.joinAt ? { seconds: Math.max(0, Math.round((leaveAt - when(before.joinAt)) / 1000)) } : {}) });
       if (env.LINK_OFF === 'on-leave' && before?.uid) {
         const link = await getDoc(env, `roomLinks/${before.uid}`);
         if (link?.active && link.registrantId && !(link.activeUntil && new Date(link.activeUntil) > new Date())) await switchOff(env, meetingId, before.uid, link).catch(() => {});
@@ -317,6 +320,7 @@ async function record(env, body, o, room) {
 
 // ---- upkeep -------------------------------------------------------------------------------------------------------
 
+const STUCK = 12 * 3600e3;
 async function createRoom(env) {
   const made = await zoom(env, 'POST', `/users/${encodeURIComponent(env.ZOOM_HOST || 'me')}/meetings`, roomSettings(env));
   if (!made.ok || !made.data.id) throw new Problem(502, 'zoom', `Zoom would not create the room (${made.status}${made.data?.code ? ` code ${made.data.code}` : ''})`);
@@ -387,11 +391,16 @@ export async function upkeep(env, now = new Date()) {
   if (m.data.status !== 'started') {
     // Nobody is in the room, so any record still marked "in the room" lost its "left" message.
     const open = await find(env, 'attendance', { meetingId: String(room.meetingId), open: true });
-    for (const a of open) await setDoc(env, `attendance/${a.id}`, { open: false, leaveAt: now, lost: true });
+    await writeAll(env, 'attendance', open, () => ({ open: false, leaveAt: now, lost: true }));
     if (open.length) did.push(`closed ${open.length} record(s) left open`);
     const state = await getDoc(env, 'room/state');
     if (!state || state.open || state.count) { await setDoc(env, 'room/state', { open: false, count: 0, updatedAt: now }); did.push('marked the room closed'); }
   } else {
+    // The room is meant to run day and night, so it may never be seen empty: nobody stays for half a day, and a record
+    // that says so has lost its "left" message. If they are there after all, their leaving puts it right.
+    const stuck = (await find(env, 'attendance', { meetingId: String(room.meetingId), open: true })).filter((a) => a.joinAt && now - new Date(a.joinAt) > STUCK);
+    await writeAll(env, 'attendance', stuck, () => ({ open: false, leaveAt: now, lost: true }));
+    if (stuck.length) did.push(`closed ${stuck.length} record(s) open for over twelve hours`);
     await restate(env, room, { open: true });
   }
   return did.length ? did : ['nothing to do'];

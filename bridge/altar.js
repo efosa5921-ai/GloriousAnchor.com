@@ -16,7 +16,7 @@
  * A watch is named by its day and hour in universal time: "1-03" is Monday 03:00 GMT. The page shows local time.
  */
 import { Problem, getDoc, load, change } from './store.js';
-import { RULES, begun, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
+import { RULES, begun, expected, noteExpected, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
 import { allowancesFor, forgetAllowance } from './allowances.js';
 import { claimsFor, forgetClaim } from './claims.js';
 
@@ -87,17 +87,20 @@ const swap = (p, from, to) => { p.slots = [...p.slots.filter((s) => s !== from),
  */
 export function settle(book) {
   const moved = [];
+  const leads = (uid) => Object.entries(book.slots).filter(([, s]) => s.leader === uid).map(([id]) => id);
+  // A place may come free long after it was asked for, so the rules are looked at again: one watch for those on the register, and weekdays or the weekend.
+  const refused = ({ uid, p, from, to }) => { const have = [...p.slots, ...leads(uid)]; return (!from && Boolean(book.marked?.[uid]) && have.length > 0) || mixed([...have.filter((id) => id !== from), to]); };
   for (let again = true; again;) {
     again = false;
     const n = taken(book);
     const waiting = Object.entries(book.people).flatMap(([uid, p]) => p.wants.map((w) => ({ uid, p, ...w }))).sort((a, b) => a.at - b.at);
     for (const w of waiting) {
-      if ((w.from && !w.p.slots.includes(w.from)) || w.p.slots.includes(w.to) || book.slots[w.to]?.leader === w.uid) { w.p.wants = w.p.wants.filter((x) => x.to !== w.to); again = true; break; } // no longer makes sense
+      if ((w.from && !w.p.slots.includes(w.from)) || w.p.slots.includes(w.to) || book.slots[w.to]?.leader === w.uid || refused(w)) { w.p.wants = w.p.wants.filter((x) => x.to !== w.to); again = true; break; } // no longer makes sense
       if ((n[w.to] || 0) < placesIn(book, w.to)) {
         if (!w.from && w.p.slots.length >= book.most) continue;
         swap(w.p, w.from, w.to); moved.push({ uid: w.uid, from: w.from, to: w.to }); again = true; break;
       }
-      const other = w.from && waiting.find((x) => x.uid !== w.uid && x.from === w.to && x.to === w.from && x.p.slots.includes(x.from) && !w.p.slots.includes(x.from) && !x.p.slots.includes(w.from));
+      const other = w.from && waiting.find((x) => x.uid !== w.uid && x.from === w.to && x.to === w.from && x.p.slots.includes(x.from) && !w.p.slots.includes(x.from) && !x.p.slots.includes(w.from) && !refused(x));
       if (other) {
         swap(w.p, w.from, w.to); swap(other.p, other.from, other.to);
         moved.push({ uid: w.uid, from: w.from, to: w.to }, { uid: other.uid, from: other.from, to: other.to }); again = true; break;
@@ -111,14 +114,18 @@ export function settle(book) {
  * Change how long a watch lasts, or the hour the first one starts. A longer or shorter watch takes in the people of the
  * hours it covers; when only the start moves, every watch moves with its people, and stays on its day (in GMT).
  */
-function relength(book, length, first) {
+function relength(book, length, first, now) {
   const old = book.first;
   const to = (id) => `${id[0]}-${String(Math.floor((Number(id.slice(2)) - old) / length) * length + first).padStart(2, '0')}`;
-  const slots = {};
+  const slots = {}; const heads = {};
+  for (const [id, s] of Object.entries(book.slots)) if (s.leader) (heads[to(id)] = heads[to(id)] || new Set()).add(s.leader);
+  if (Object.values(heads).some((x) => x.size > 1)) throw bad('Some watches that would become one have different leaders. Please take one of the two leaders off first, then change the length.');
   for (const [id, s] of Object.entries(book.slots).sort()) { const t = to(id); slots[t] = slots[t] ? { ...s, ...slots[t] } : s; }
   book.slots = slots; book.length = length; book.first = first;
   for (const [uid, p] of Object.entries(book.people)) {
-    p.slots = [...new Set(p.slots.map(to))].filter((id) => slots[id]?.leader !== uid); p.away = {};
+    p.slots = [...new Set(p.slots.map(to))].filter((id) => slots[id]?.leader !== uid);
+    const told = Object.entries(p.away).filter(([, at]) => new Date(at) > now); const noted = p.noted || {}; p.away = {}; p.noted = {}; // what they have told us still stands
+    for (const [id, at] of told) { const d = new Date(at); d.setUTCHours(Number(to(id).slice(2))); p.away[to(id)] = d.toISOString(); if (noted[id]) p.noted[to(id)] = noted[id]; }
     p.wants = p.wants.map((w) => ({ ...w, from: w.from && to(w.from), to: to(w.to) })).filter((w, i, all) => w.from !== w.to && !p.slots.includes(w.to) && all.findIndex((x) => x.to === w.to) === i);
   }
 }
@@ -136,11 +143,11 @@ const settled = (book, { uid, admin }) => !admin && Boolean(book.marked[uid]) &&
 
 /** One set of people keeps Monday to Friday and another Saturday and Sunday (days of universal time): does this person choose both? */
 const weekend = (id) => id[0] === '0' || id[0] === '6';
+const mixed = (ids) => ids.some(weekend) && !ids.every(weekend);
 function bothSets(book, uid) {
   const p = book.people[uid]; if (!p) return false;
   const have = [...p.slots, ...Object.entries(book.slots).filter(([, s]) => s.leader === uid).map(([id]) => id)];
-  const mixed = (ids) => ids.some(weekend) && !ids.every(weekend);
-  return mixed(have) || p.wants.some((w) => mixed([...have.filter((id) => id !== w.from), w.to])); // what they are waiting for counts as if it had come
+  return mixed(have) || mixed([...have.filter((id) => !p.wants.some((w) => w.from === id)), ...p.wants.map((w) => w.to)]) || p.wants.some((w) => mixed([...have.filter((id) => id !== w.from), w.to])); // what they are waiting for counts as if it had come
 }
 
 /** What one person may see: the timetable without names, their own watches, and the people in a watch they lead. */
@@ -242,8 +249,16 @@ const ADMIN = {
     const start = first === undefined ? book.first % hours : Number(first);
     if (!Number.isInteger(start) || start < 0 || start >= hours) throw bad('Please choose when the watches start from the list.');
     if (hours !== book.length || start !== book.first) {
-      relength(book, hours, start);
-      book.closing = book.closing.filter((c) => +new Date(c.at) + c.len * HOUR <= +now); book.frozen = begun(book, now).toISOString(); // the watch going on now is left out of the register
+      const was = begun(book, now); const key = was.toISOString();
+      if (book.frozen !== key) book.closing.push({ at: key, len: book.length, who: expected(book, was) });
+      relength(book, hours, start, now);
+      // The watch going on now counts for nobody, and is taken out of their full month too.
+      const cut = book.closing.filter((c) => +new Date(c.at) + c.len * HOUR > +now); for (const c of cut) c.skip = true;
+      const begins = begun(book, now); book.frozen = begins.toISOString();
+      const who = expected(book, begins); for (const c of cut) for (const uid of Object.keys(c.who)) delete who[uid];
+      const same = cut.find((c) => c.at === book.frozen);
+      if (same) Object.assign(same.who, who); else if (Object.keys(who).length) book.closing.push({ at: book.frozen, len: hours, who, skip: true });
+      book.closing = book.closing.filter((c) => Object.keys(c.who).length);
     }
     book.places = whole(places, 1, 100, book.places); book.most = whole(most, 1, 14, book.most);
   },
@@ -512,8 +527,11 @@ const at = (d, tz, long) => { const o = { hour: 'numeric', minute: '2-digit', ..
 /** The days of a team where the phone is: Monday 00:00 GMT is still Sunday evening in New York. */
 function teamDays({ slot, days }, tz, now) {
   if (days === 'daily') return 'Every day';
-  const name = (id) => { const o = { weekday: 'long' }; try { return nextStart(id, now).toLocaleDateString('en-US', { ...o, timeZone: tz || 'UTC' }); } catch { return nextStart(id, now).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' }); } };
-  const ids = watches(slot, days);
+  const ids = watches(slot, days); const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  // By the soonest day, and the same for all of them, so that a change of the clocks within the week cannot split a team.
+  const near = ids.map((id) => [id, nextStart(id, now)]).sort((a, b) => a[1] - b[1])[0]; const day = (zone) => names.indexOf(near[1].toLocaleDateString('en-US', { weekday: 'long', timeZone: zone }));
+  let local; try { local = day(tz || 'UTC'); } catch { local = day('UTC'); }
+  const name = (id) => names[(Number(id[0]) + local - Number(near[0]) + 7) % 7];
   return `${name(ids[0])} ${days === 'weekend' ? 'and' : 'to'} ${name(ids[ids.length - 1])}`;
 }
 /** A waiting message in plain words, with times in the time zone of the phone it is going to. */
@@ -551,7 +569,7 @@ export async function device(env, who, body) {
   return { ok: true, sent: sent === 'sent' };
 }
 
-const BATCH = 35; // Cloudflare's free plan allows fifty outside requests for each run
+const BATCH = 30; // Cloudflare's free plan allows fifty outside requests for each run
 
 /** Send what is waiting. A message leaves the queue before it is sent, so a fault can lose one but never repeat one. */
 async function send(env, now) {
@@ -561,7 +579,7 @@ async function send(env, now) {
   await change(env, 'book', BOOK, (b) => {
     batch = [];
     const left = [];
-    for (const item of b.out) {
+    for (const item of [...b.out].sort((x, y) => (y.kind === 'watch') - (x.kind === 'watch'))) { // a reminder is of no use once the watch has begun
       if (new Date(item.until) <= now) continue;
       const todo = ids.filter((id) => id > (item.after || '') && (item.to === 'all' || item.to.includes(devices[id].uid)));
       const some = todo.slice(0, BATCH - batch.length);
@@ -602,8 +620,9 @@ export async function tick(env, now = new Date()) {
     }
     if (now - start >= 10 * 60e3 && book.alerted !== start.toISOString() && (book.alert.length || book.slots[slotAt(start)]?.leader)) {
       const state = await getDoc(env, 'room/state');
-      if (!state?.count) {
-        const key = start.toISOString();
+      const key = start.toISOString();
+      if (state?.count) ({ data: book } = await change(env, 'book', BOOK, (b) => { if (b.alerted === key) return false; b.alerted = key; })); // somebody came: it is not asked again when they have left
+      else {
         ({ data: book } = await change(env, 'book', BOOK, (b) => {
           if (b.alerted === key) return false;
           b.alerted = key;
@@ -614,6 +633,7 @@ export async function tick(env, now = new Date()) {
       }
     }
   }
+  { const noted = await noteExpected(env, book, BOOK, now); book = noted.book; did.push(...noted.did); }
   if (book.cleaned !== now.toISOString().slice(0, 10)) {
     const old = now - KEEP_DAYS * 24 * HOUR;
     const { result } = await change(env, 'requests', PRAYERS, (all) => { const n = all.list.length; all.list = all.list.filter((r) => new Date(r.answer?.at || r.shownAt || r.at) > old); return all.list.length !== n; });
