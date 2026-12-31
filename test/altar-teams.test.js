@@ -103,3 +103,12 @@ test('the watches can start at another hour: each moves with its people, and the
   assert.deepEqual(mine(await act(boss, { do: 'settings', length: 6, first: 2, places: 2, most: 5 })), []);
   assert.deepEqual(mine(await act(ama, { do: 'see' })), ['1-14', '2-14', '3-14', '4-14', '5-14']);
 });
+
+test('a member keeps weekdays or the weekend, not both, and can go over from one to the other', async () => {
+  await fresh(); await open();
+  await act(ama, { do: 'take', slot: '1-06' }); for (const body of [{ do: 'take', slot: '6-06' }, { do: 'wait', slot: '0-06' }, { do: 'join', slot: '6-06', days: 'weekend' }]) await no(act(ama, body), /different people/);
+  await act(ama, { do: 'take', slot: '2-06' }); await no(act(ama, { do: 'move', from: '1-06', slot: '6-06' }), /different people/); assert.deepEqual(mine(await act(ama, { do: 'see' })), ['1-06', '2-06']);
+  await act(ama, { do: 'leave', slot: '2-06' }); assert.deepEqual(mine(await act(ama, { do: 'move', from: '1-06', slot: '6-06' })), ['6-06']);
+  assert.deepEqual(mine(await act(ama, { do: 'join', slot: '1-09', days: 'weekdays', from: '6-06' })).length, 5);
+  await act(boss, { do: 'leader', slot: '6-03', days: 'weekend', uid: john.uid }); await no(act(john, { do: 'take', slot: '1-03' }), /different people/);
+});

@@ -49,7 +49,7 @@ export const altarNoticeForm = () => `          <form class="members__card" id="
 export const altarSections = () => `        <div id="tAltar" hidden>
           <div class="members__card">
             <h2>The prayer altar</h2>
-            <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week: the weekdays, the weekend, or single days.</p>
+            <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week: the weekdays, the weekend, or single days. Weekdays and weekend are kept by different people, so choose one or the other.</p>
             <div id="aGate" hidden></div>
             <h3>My prayer times</h3>
             <div id="aMine"></div>

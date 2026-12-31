@@ -133,6 +133,15 @@ const sees = (book, { uid, profile, admin }) => admin || book.open || (book.lead
 /** Somebody on the register who has their watch keeps that one only: an administrator gave it, and an administrator changes it. */
 const settled = (book, { uid, admin }) => !admin && Boolean(book.marked[uid]) && (Boolean(book.people[uid]?.slots.length) || Object.values(book.slots).some((s) => s.leader === uid));
 
+/** One set of people keeps Monday to Friday and another Saturday and Sunday (days of universal time): does this person choose both? */
+const weekend = (id) => id[0] === '0' || id[0] === '6';
+function bothSets(book, uid) {
+  const p = book.people[uid]; if (!p) return false;
+  const have = [...p.slots, ...Object.entries(book.slots).filter(([, s]) => s.leader === uid).map(([id]) => id)];
+  const mixed = (ids) => ids.some(weekend) && !ids.every(weekend);
+  return mixed(have) || p.wants.some((w) => mixed([...have.filter((id) => id !== w.from), w.to])); // what they are waiting for counts as if it had come
+}
+
 /** What one person may see: the timetable without names, their own watches, and the people in a watch they lead. */
 function view(book, notices, { uid, profile, admin }, now) {
   const base = { admin, open: book.open, requestsOpen: book.requestsOpen, guideOpen: book.guideOpen, leadersOpen: book.leadersOpen, notices: (notices?.list || []).filter((x) => new Date(x.until) > now).map(({ id, title, text: t, at }) => ({ id, title, text: t, at })) };
@@ -327,6 +336,7 @@ export async function altar(env, who, body, now = new Date()) {
       for (const key of ['slot', 'from']) if (body[key] !== undefined && !isSlot(b, body[key])) throw bad('The timetable has changed. Please reload the page and choose again.');
       if (body.slot === undefined && ['take', 'join', 'leave', 'move', 'wait', 'unwait', 'away', 'offer', 'slot', 'leader', 'refuse', 'drop'].includes(what)) throw bad('Please choose a watch.');
       if (act(b, who, body, now, chosen) === false) return false;
+      if (['take', 'join', 'move', 'wait'].includes(what) && bothSets(b, who.uid)) throw bad('Weekday watches and weekend watches are kept by different people, so you can choose one or the other. To go over to the other, change or give up the time you have first.');
       for (const m of settle(b)) if (!(m.uid === who.uid && (what === 'move' || what === 'wait') && m.to === body.slot)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to });
       tidy(b);
       return true;

@@ -248,6 +248,9 @@ function drawBoard() {
 function row(g) {
   const all = g.ids.map(slot); const team = Boolean(g.days); const what = said(g);
   const have = g.ids.filter((id) => V.mine.some((m) => m.id === id)); const lead = g.ids.filter((id) => V.leads.some((l) => l.id === id));
+  const weekend = (id) => id[0] === '0' || id[0] === '6'; // weekdays and weekend are kept by different people
+  const others = [...V.mine, ...V.leads].map((m) => m.id).filter((id) => !(changing && watches(changing.slot, changing.days).includes(id)));
+  const barred = others.some((id) => weekend(id) !== weekend(g.slot));
   const waiting = !team && V.wants.some((w) => w.to === g.slot);
   const open = all.filter((s) => !have.includes(s.id) && !lead.includes(s.id)); // the days there is still something to take
   const full = open.some((s) => s.n >= s.places); const fullest = [...all].sort((a, b) => (a.places - a.n) - (b.places - b.n))[0];
@@ -260,6 +263,7 @@ function row(g) {
   else if (!open.length) actions.push(h('span', { class: 'altar__badge' }, 'Your time'));
   else if (waiting) actions.push(h('span', { class: 'altar__badge altar__badge--wait' }, 'Waiting'));
   else if (!V.joining) actions.push(unled.length && !offered ? offer(true) : h('span', { class: 'altar__badge altar__badge--wait' }, offered ? 'Offered' : 'Has a leader'));
+  else if (barred) actions.push(h('span', { class: 'altar__badge altar__badge--wait' }, weekend(g.slot) ? 'You pray on weekdays' : 'You pray at the weekend'));
   else if (changing && !changing.days && !team) actions.push(button(full ? 'Ask to change' : 'Change to this', async () => { const from = changing.slot; if (await altar({ do: 'move', from, slot: g.slot }, () => (V.mine.some((m) => m.id === g.slot) ? `Done. You are now on ${what}.` : `That watch is full, so you are on the waiting list. You keep your present watch until a place comes free.`))) { changing = null; draw(); } }, full, { 'aria-label': `${full ? 'Ask to change to' : 'Change to'} ${what}` }));
   else if (full && (team || changing)) actions.push(h('span', { class: 'altar__badge altar__badge--wait' }, 'Full'));
   else if (changing) actions.push(button('Change to this', async () => { const from = changing; if (await altar({ do: 'join', slot: g.slot, days: g.days, from: from.slot, fromDays: from.days }, `Done. You are now on ${what}.`)) { changing = null; draw(); } }, false, { 'aria-label': `Change to ${what}` }));

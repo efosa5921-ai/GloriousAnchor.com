@@ -275,6 +275,8 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
   on several days (`TEAMS` in both `altar.js` files) and is taken, changed or given up as a whole. "Weekdays" are Monday
   to Friday in GMT; the page shows the days as they fall for the visitor (Sunday to Thursday evenings in New York for
   a watch between 00:00 and 05:00 GMT).
+- **Weekdays or weekend, not both:** one set of people keeps Monday to Friday and another Saturday and Sunday (in GMT). A member
+  cannot choose, or wait for, a watch of the other set; an administrator naming a leader still can.
 - **"Your prayer times"** stands above the tabs, so a member sees their days, times and next watch on every tab.
 - **Setting up:** choose the length of a watch (1, 2, 3, 4 or 6 hours), the hours at which watches start (`first`, the hour in
   GMT of the first watch of a day, so the last one may run past midnight GMT; moving it moves everyone's watch with it), the places in each and how many one member may
