@@ -830,11 +830,13 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .invite p { margin: 0; }
 .invite .invite__step { font-size: .85rem; font-weight: 700; color: var(--muted); }
 .invite .invite__title { font-family: var(--serif); font-size: 1.35rem; font-weight: 700; margin: 2px 0 6px; }
-.invite__later { display: none; margin: 14px 0 0; }
-.is-invited .invite__later { display: block; }
+.invite p.invite__later { margin: 14px 0 0; }
+.invite form { margin-top: 14px; }
+.invite label { display: block; font-weight: 600; margin-bottom: 6px; }
+.invite input { box-sizing: border-box; width: 100%; font: inherit; padding: 11px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
 .is-invited .members__h1, .is-invited > .digest__kicker, .is-invited .members__optional, .is-invited #mProfileTitle, .is-invited #mSignedOut h2, .is-invited #mSignedOut h2 + p, .is-invited #cCard h2,
 .is-invited #mHome > :not(#tHome), .is-invited #tHome > :not(#cCard) { display: none !important; }
-/* Signed in where the invitation was never opened: the one thing to do is press it again. */
+/* Signed in where the invitation was never opened: the one thing to do is paste it. */
 .is-lost #mProfile, .is-lost #mHome { display: none; }
 /* The public WhatsApp hours are not a leader's own watch: no link to them while choosing one, or once it is theirs. */
 .is-guided a[href="../pray/"], .has-watch a[href="../pray/"] { display: none; }

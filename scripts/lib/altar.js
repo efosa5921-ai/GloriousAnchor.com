@@ -15,8 +15,14 @@ export const altarTabs = () => `        <section class="altar__times" id="mTimes
 /** Above the sign-in, for somebody who has opened a private invitation. */
 export const altarInvite = () => `      <div class="invite" id="cInvite" hidden>
         <p class="invite__step" id="cStep"></p>
-        <p class="invite__title" id="cStepTitle"></p>
+        <h2 class="invite__title" id="cStepTitle"></h2>
         <p id="cStepHelp"></p>
+        <form id="cPaste" hidden novalidate>
+          <label for="cPasted">Your invitation link</label>
+          <input id="cPasted" name="link" type="url" autocomplete="off" placeholder="Paste it here">
+          <button class="btn" type="submit">Carry on</button>
+        </form>
+        <p class="invite__later" id="cLaterRow" hidden><button type="button" class="members__link" id="cLater">Not now. Take me to the members' area</button></p>
       </div>
 `;
 
@@ -34,9 +40,8 @@ export const altarHome = () => `          <div id="hNotices"></div>
               <label for="cTime">Your prayer watch <span class="members__opt">(in your own time today)</span></label>
               <select id="cTime" name="time" required></select>
               <label class="members__check"><input type="checkbox" name="agree"> <span>I understand that a record is kept of whether I keep each of my prayer times, as the <a href="../privacy/#prayer-altar" target="_blank" rel="noopener">privacy notice</a> says. Only the administrators see it.</span></label>
-              <button class="btn" type="submit">Send to an administrator</button>
+              <button class="btn" type="submit" id="cSend">Send to an administrator</button>
             </form>
-            <p class="invite__later"><button type="button" class="members__link" id="cLater">Not now. Take me to the members' area</button></p>
           </div>
 `;
 

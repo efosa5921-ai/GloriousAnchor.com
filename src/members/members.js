@@ -141,7 +141,7 @@ $('mSignOut').addEventListener('click', () => signOut(auth));
 $('mRetrySignOut').addEventListener('click', () => signOut(auth));
 $('mSwitch').addEventListener('click', () => signOut(auth));
 $('mRetryAgain').addEventListener('click', () => { if (auth.currentUser) signedIn(auth.currentUser); });
-$('mConfirmBack').addEventListener('click', () => { location.replace(location.pathname); }); // without the link
+$('mConfirmBack').addEventListener('click', () => { location.replace(`${location.pathname}${new URLSearchParams(location.search).has('invited') ? '?invited=1' : ''}`); }); // without the link
 
 // ---- profile -------------------------------------------------------------------------------------------------------
 
@@ -385,6 +385,7 @@ async function showHome(user, message = '') {
   try {
     isAdmin = (await getDoc(doc(db, 'admins', String(user.email).toLowerCase()))).exists();
   } catch { isAdmin = false; }
+  if (isAdmin) window.dispatchEvent(new Event('ga-admin')); // their page is never put away for an invitation
   approval = { teams: [], declined: [] };
   try {
     const mine = await getDoc(doc(db, 'approvals', user.uid));
