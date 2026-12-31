@@ -16,7 +16,7 @@ _Last updated 30 December 2026._
 | **Prayer altar**: members choose, change and swap weekly prayer times; pastors lead each one; waiting lists; "I will miss the next one" | Deployed, administrators only | `bridge/altar.js`, `src/members/altar.js` |
 | Prayer requests, notices, 31-day prayer guide, phone reminders, empty-room alert, own prayer record | Deployed, administrators only (notices appear as soon as one is put up) | the same files |
 | Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Deployed, administrators only (`prayerRoom.preview` in `feeds.json`) | `bridge/worker.js` |
-| Android app | Internal test live; closed test approved and live since 28 December; change of tester group sent for review 30 December | `android/`, `.github/workflows/android.yml` |
+| Android app | Internal test live; closed test approved and live since 28 December; tester group approved 30 December. New store name chosen 31 December, `GAIN: Christian News & Prayer`: saved as a draft in Play Console, not yet sent to Google | `android/`, `.github/workflows/android.yml` |
 | iPhone app | Not started | |
 
 ## Articles, films and posts
@@ -50,7 +50,7 @@ _Last updated 30 December 2026._
    before members can use them. The owner makes the declaration.
 5. **Open to members**, only when the owner says so: the altar's parts with the link on each, and the Prayer Room by
    removing `"preview": true`, on the same day. Then add the CHANGELOG entry and update the welcome article.
-6. **Android closed test**: once Google approves the tester group, send testers the join link. 12 testers must join and stay
+6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.
 

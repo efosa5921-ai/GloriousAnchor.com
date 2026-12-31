@@ -21,8 +21,8 @@ Bible's store work is done), not a cloud session.
 
 - Package name `com.gloriousanchor.app`. It can never be changed after the app is created.
 - Same Play developer account as Evangelism Bible (that project's `CLAUDE.md` says which account to choose first).
-- Name: the owner chose "Glorious Anchor: Christian News & Prayer"; if the store title allows only 30 characters, use
-  `Glorious Anchor: News & Prayer`.
+- Name: `GAIN: Christian News & Prayer` (owner's decision, 31 December 2026; it was `Glorious Anchor: News & Prayer`).
+  Use it for the App Store too.
 - Free, no ads, category News & Magazines, privacy policy `https://gloriousanchor.com/privacy/`.
 
 ## Steps in the Play Console

@@ -4,9 +4,10 @@ Package: `com.gloriousanchor.app` · Category: News & Magazines · Privacy polic
 
 ## App name (Google Play allows 30 characters)
 
-Glorious Anchor: News & Prayer
+GAIN: Christian News & Prayer
 
-(The longer "Glorious Anchor: Christian News & Prayer" is the app's name inside Android, where there is no such limit.)
+(29 characters. Chosen by the owner on 31 December 2026 in place of "Glorious Anchor: News & Prayer". The app's name inside
+Android becomes the same with the next version. The label under the icon is still "Glorious Anchor".)
 
 ## Short description (80 characters at most)
 
