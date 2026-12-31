@@ -67,3 +67,12 @@ test('refused, taken back, asked again, and forgotten with the account', async (
   await go('boss', { do: 'again', uid: P.ama.uid }); await ask('ama', 'Captain'); assert.equal((await confirm('ama')).confirmed[0].title, 'Captain');
   await forgetAltar(s.env, P.ama.uid); const l = await go('boss', { do: 'list' }); assert.deepEqual([l.waiting, l.confirmed], [[], []]);
 });
+
+test('somebody confirmed keeps their one watch when the altar is open, and those who only pray choose freely', async () => {
+  await fresh(); await ask('ama', 'Mate'); await confirm('ama'); await altar(s.env, P.boss, { do: 'open', part: 'altar', on: true }, now);
+  const act = (who, body) => altar(s.env, P[who], body, now);
+  for (const body of [{ do: 'take', slot: '6-05' }, { do: 'join', slot: '6-05', days: 'weekend' }, { do: 'wait', slot: '6-05' }, { do: 'move', from: '1-14', slot: '1-05' }, { do: 'leave', slot: '1-14', days: 'weekdays' }]) await no(act('ama', body), /one watch/);
+  const v = await act('ama', { do: 'away', slot: '2-14', on: true }); assert.equal(v.settled, true); assert.equal(v.mine.length, 5);
+  assert.equal((await act('kofi', { do: 'take', slot: '6-05' })).settled, undefined); assert.equal((await act('kofi', { do: 'take', slot: '0-05' })).mine.length, 2);
+  await register(s.env, P.boss, { do: 'mark', uid: P.esi.uid, on: true }, now); assert.equal((await act('esi', { do: 'join', slot: '6-05', days: 'weekend' })).mine.length, 2); await no(act('esi', { do: 'take', slot: '1-05' }), /one watch/);
+});

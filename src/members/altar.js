@@ -177,7 +177,7 @@ function drawMine() {
   const offered = grouped(V.slots.filter((s) => s.offered).map((s) => s.id));
   for (const g of offered) bits.push(h('p', { class: 'altar__flag' }, `You have offered to lead: ${said(g)}. An administrator will confirm it. `, link('Withdraw', () => altar({ do: 'offer', slot: g.slot, days: g.days, on: false }, 'Your offer is withdrawn.'))));
   if (!V.mine.length && !V.leads.length && !offered.length) bits.push(h('p', {}, V.joining ? 'You have not chosen a time yet. Choose one below that you can keep every week.' : 'You have no prayer time yet. Offer to lead one below.'));
-  const may = V.joining; // until the altar is open, only an administrator changes who prays when
+  const may = V.joining && !V.settled; // until the altar is open, only an administrator changes who prays when
   const list = h('ul', { class: 'altar__mine' });
   for (const g of grouped(V.leads.map((l) => l.id))) {
     const next = soonest(g.ids); const away = g.ids.filter((id) => V.leads.find((l) => l.id === id).away); const missable = soonest(g.ids.filter((id) => !away.includes(id)));
@@ -202,6 +202,7 @@ function drawMine() {
   }
   if (list.children.length) bits.push(list);
   for (const w of V.wants.filter((x) => !x.from)) bits.push(h('p', { class: 'altar__flag' }, `Waiting for a place on ${named(w.to)}. `, link('Stop waiting', () => altar({ do: 'unwait', slot: w.to }, 'You have stopped waiting.'))));
+  if (V.settled) bits.push(h('p', { class: 'members__small' }, 'You serve on this one watch. To change it, please speak to an administrator.'));
   if (V.mine.length || V.leads.length) bits.push(h('p', { class: 'members__small' }, link('Add my times to my calendar', calendar)));
   box.replaceChildren(...bits);
 
@@ -217,7 +218,7 @@ const missing = (id) => h('span', { class: 'altar__flag' }, `You have told us yo
 const nextLine = (id) => (running(id) ? 'On now' : `Next: ${weekday(startOf(id))}, ${until(startOf(id))}`);
 
 function drawBoard() {
-  $('aBoard').hidden = !V.joining && !V.pastor; // somebody confirmed on a watch before the altar is open sees their own time only
+  $('aBoard').hidden = V.settled || (!V.joining && !V.pastor); // somebody confirmed on a watch keeps that one, and sees no others
   $('aChanging').hidden = !changing;
   if (changing) $('aChanging').replaceChildren(`Choose your new time in place of ${said(changing)}. `, link('Keep the one I have', () => { changing = null; draw(); }));
   $('aBoardTitle').textContent = V.joining ? 'Choose your prayer time' : 'Offer to lead a prayer time';
@@ -344,7 +345,7 @@ function drawTimes() {
   box.replaceChildren(h('div', {}, h('h2', {}, 'Your prayer times'),
     h('ul', {}, grouped(ids).map((g) => h('li', {}, h('strong', {}, said(g)), g.ids.some((id) => V.leads.some((l) => l.id === id)) ? h('span', { class: 'altar__badge' }, 'You lead') : null))),
     h('p', {}, !next ? 'You have told us you will miss the next ones.' : running(next) ? 'Your watch is on now.' : `Next: ${named(next)}, ${until(startOf(next))}.`)),
-  soon && room ? button('Join the Prayer Room', () => { open('home'); join.click(); }) : go('See or change', true));
+  soon && room ? button('Join the Prayer Room', () => { open('home'); join.click(); }) : go(V.settled ? 'See my watch' : 'See or change', true));
 }
 
 /** The hours at which the watches can start, in the administrator's own time: "12 AM, 3 AM, 6 AM ...". */

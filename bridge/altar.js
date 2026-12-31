@@ -130,6 +130,9 @@ async function isAdmin(env, who) {
 /** Who sees the timetable: everybody once it is open, pastors when it is open to them, and always anyone who has been given a time. */
 const sees = (book, { uid, profile, admin }) => admin || book.open || (book.leadersOpen && isPastor(profile)) || Object.values(book.slots).some((s) => s.leader === uid) || Boolean(book.people[uid]?.slots.length);
 
+/** Somebody on the register who has their watch keeps that one only: an administrator gave it, and an administrator changes it. */
+const settled = (book, { uid, admin }) => !admin && Boolean(book.marked[uid]) && (Boolean(book.people[uid]?.slots.length) || Object.values(book.slots).some((s) => s.leader === uid));
+
 /** What one person may see: the timetable without names, their own watches, and the people in a watch they lead. */
 function view(book, notices, { uid, profile, admin }, now) {
   const base = { admin, open: book.open, requestsOpen: book.requestsOpen, guideOpen: book.guideOpen, leadersOpen: book.leadersOpen, notices: (notices?.list || []).filter((x) => new Date(x.until) > now).map(({ id, title, text: t, at }) => ({ id, title, text: t, at })) };
@@ -141,7 +144,7 @@ function view(book, notices, { uid, profile, admin }, now) {
   const inSlot = (id) => Object.entries(book.people).filter(([, p]) => p.slots.includes(id)).map(([who, p]) => ({ ...(admin ? { uid: who } : {}), name: p.name, country: p.country, away: awayFrom(p, id) || undefined })).sort((a, b) => a.name.localeCompare(b.name));
   const ids = slotIds(book);
   return {
-    ...base, length: book.length, first: book.first, places: book.places, most: book.most, pastor: isPastor(profile), joining: book.open || admin,
+    ...base, length: book.length, first: book.first, places: book.places, most: book.most, pastor: isPastor(profile), joining: book.open || admin, settled: settled(book, { uid, admin }) || undefined,
     slots: ids.map((id) => {
       const s = book.slots[id] || {};
       return { id, n: n[id] || 0, places: placesIn(book, id), waiting: waits[id] || undefined, leader: s.leaderName || undefined, name: s.name || undefined, offered: s.offers?.some((o) => o.uid === uid) || undefined, ...(admin ? { own: s.places, leaderId: s.leader || undefined, offers: s.offers?.length ? s.offers : undefined, people: inSlot(id) } : {}) };
@@ -320,6 +323,7 @@ export async function altar(env, who, body, now = new Date()) {
     }
     ({ data: book } = await change(env, 'book', BOOK, (b) => {
       if (!b.open && !who.admin && !(['offer', 'seen', 'away'].includes(what) && sees(b, who))) throw bad('The prayer altar is not open yet.');
+      if (settled(b, who) && (['take', 'join', 'move', 'wait', 'leave'].includes(what) || (what === 'offer' && body.on))) throw bad('You serve on one watch, given by an administrator. To change it, please speak to them.');
       for (const key of ['slot', 'from']) if (body[key] !== undefined && !isSlot(b, body[key])) throw bad('The timetable has changed. Please reload the page and choose again.');
       if (body.slot === undefined && ['take', 'join', 'leave', 'move', 'wait', 'unwait', 'away', 'offer', 'slot', 'leader', 'refuse', 'drop'].includes(what)) throw bad('Please choose a watch.');
       if (act(b, who, body, now, chosen) === false) return false;

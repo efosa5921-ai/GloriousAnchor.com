@@ -37,7 +37,7 @@ test('each marked person is present, late, absent or excused, and those who only
 
 test('changing a watch once it has begun, or being marked later, does not change who was expected', async () => {
   await fresh(); await run(T('02:41'), T('03:03'));
-  await altar(s.env, P.yaw, { do: 'leave', slot: '1-03' }, T('03:10')); await register(s.env, P.boss, { do: 'mark', uid: P.guest.uid, on: true }, T('03:10'));
+  await altar(s.env, P.boss, { do: 'drop', slot: '1-03', uid: P.yaw.uid }, T('03:10')); await register(s.env, P.boss, { do: 'mark', uid: P.guest.uid, on: true }, T('03:10'));
   await altar(s.env, P.ama, { do: 'away', slot: '1-03', on: true }, T('03:10'));
   await run(T('06:11'), T('06:15'));
   assert.deepEqual(states(await see()), { ama: 'absent', Boss: 'absent', esi: 'absent', kofi: 'absent', yaw: 'absent' });
@@ -55,7 +55,9 @@ test('the rules can change, an administrator can put one entry right, and a whol
 
 test('a watch that runs past midnight is kept as one, with those who came in after midnight', async () => {
   await fresh(); await altar(s.env, P.boss, { do: 'settings', length: 3, first: 2, places: 20, most: 5 }, T('00:00', '02'));
-  for (const n of ['ama', 'kofi', 'yaw']) await altar(s.env, P[n], { do: 'take', slot: '1-23' }, T('00:10', '02'));
+  for (const n of ['ama', 'kofi', 'yaw']) { // somebody on the register cannot take a second watch, so they take it first
+    await register(s.env, P.boss, { do: 'mark', uid: P[n].uid, on: false }, T('00:10', '02')); await altar(s.env, P[n], { do: 'take', slot: '1-23' }, T('00:10', '02')); await register(s.env, P.boss, { do: 'mark', uid: P[n].uid, on: true }, T('00:10', '02'));
+  }
   await altar(s.env, P.boss, { do: 'leader', slot: '1-23', uid: P.boss.uid }, T('00:10', '02'));
   s.visit('b', P.boss.uid, iso('22:58'), iso('02:00', '05')); s.visit('a', P.ama.uid, iso('23:00'), iso('01:30', '05')); s.visit('k', P.kofi.uid, iso('00:10', '05'), iso('02:00', '05'));
   await run(T('22:31'), T('02:15', '05'));

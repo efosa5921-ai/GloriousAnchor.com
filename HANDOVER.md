@@ -52,6 +52,9 @@ _Last updated 30 December 2026._
    stay three minutes (put out or not?), leave, reopen the same Zoom link without pressing Join (refused or not?). Then
    run the "Prayer Room bridge" workflow and read the log. If switching a link off puts people out, set `LINK_OFF` to
    `"on-leave"` in `bridge/wrangler.toml`.
+   The owner wants the pastor who leads to be able to mute and unmute people in the room. Zoom gives this only to a host or
+   co-host. Waiting for the owner's choice between the host key, given to the leader for their own watch only (best after
+   the room has its own Zoom login), and a Zoom licence for each pastor. Zoom lets nobody be unmuted without agreeing.
 4. **Data safety form** in Google Play: add watches, prayer requests, reminder addresses and Prayer Room attendance
    before members can use them. The owner makes the declaration.
 5. **Open to members**, only when the owner says so: the altar's parts with the link on each, and the Prayer Room by
@@ -63,7 +66,7 @@ _Last updated 30 December 2026._
 ## Decisions already made by the owner
 
 - Prayer never stops: the aim is 24 hours a day, seven days a week, led by pastors.
-- Everyone who receives an allowance belongs to one prayer watch, and to one only. Those who only come to pray are free.
+- Everyone who receives an allowance belongs to one prayer watch, and to one only; they cannot take another. Those who only come to pray are free.
 - First name and last name are both required. Every group link is for every member (`membersApproval: false`).
 - Members get their Zoom link only from the Join button. 100 people in the room is enough for now.
 - The Prayer Room is to get its own Zoom login later.

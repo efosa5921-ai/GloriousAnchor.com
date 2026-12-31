@@ -295,7 +295,8 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
 - **Serving on a watch** (`bridge/claims.js`, `src/members/claims.js`, `POST /claims`): an administrator sends a private link
   (`/members/#serve=...`). Whoever has it chooses a role and one watch and agrees to the record; an administrator presses
   Confirm, which puts them on the watch, on the register and among those with units, in place of any other watch they
-  had. The roles, their units and the link's code are typed on the page and kept in `altar/claims`; none of them belongs
+  had. From then on they cannot take, change or give up a watch themselves (nor can anyone else on the register who has
+  one); an administrator does it. The roles, their units and the link's code are typed on the page and kept in `altar/claims`; none of them belongs
   in this repository. Somebody confirmed sees their own time and the Prayer Room's Join button even before the altar
   and the room are open to every member, and those on the register get reminders.
 - **Changing:** with room, a change happens at once. When the watch is full the member keeps theirs and waits; they
