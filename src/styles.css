@@ -604,7 +604,7 @@ mark { background: var(--gold-soft); color: inherit; border-radius: 2px; padding
 .pray__join .btn { display: inline-block; background: #f6c453; color: #0b1f3a; font-weight: 800; padding: 12px 24px; line-height: 1.25; text-align: center; }
 .pray__check { margin: 18px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .pray__check label { font-weight: 700; }
-.pray__check select { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--text); max-width: 100%; }
+.pray__check select { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); max-width: 100%; }
 .pray__other { background: var(--gold-soft); color: #16202e; border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 14px; margin: 4px 0 0; }
 .pray__set { color: var(--muted); font-size: .95rem; margin-top: 14px; }
 .about__local { background: var(--gold-soft); color: #16202e; border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 14px; }

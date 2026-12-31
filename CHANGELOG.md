@@ -7,6 +7,7 @@ summary: A running list of what has been added to the site, newest first.
 ## 31 December 2026
 
 - **Easier sign-in for members.** In the [members' area](/members/), messages now stay in view while you fill in your profile, a mistyped email address no longer uses up your sign-in link, and a weak connection gets a plain message and a "Try again" button.
+- **Easier to read at night.** On the [prayer times page](/pray/), the "Check another time zone" box can now be read when your phone is in dark mode.
 
 ## 28 December 2026
 
