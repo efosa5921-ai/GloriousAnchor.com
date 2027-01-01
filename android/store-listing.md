@@ -56,6 +56,6 @@ Glorious Anchor is the website and app of the Glorious Anchor International Netw
 
 - Ads: none.
 - Sign-in: optional; needed only for the members' area. Reviewers can read everything else without an account.
-- Data safety: for members only, we collect name, email address, country and (optional) church, role, teams and phone number, to run the membership and the prayer room. Nothing is sold or shared for advertising. Members can delete their account in the app. Readers who do not sign in give us nothing.
+- Data safety: for members only, we collect name, email address, country and (optional) church, role, teams and phone number, to run the membership and the prayer room. Nothing is sold or shared for advertising. Members can delete their account in the app. Readers who do not sign in give us nothing unless they choose to write to us (since 1 January 2027: ask for prayer, tell us of a decision for Christ, or send a testimony), when we keep what they type in the form; see the privacy notice, `#visitors`.
 - News app declaration: the app gathers links to other publishers' stories and publishes its own articles; contact details are on gloriousanchor.com/about.
 - Target age: adults (18 and over).

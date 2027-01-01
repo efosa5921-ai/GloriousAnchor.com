@@ -18,7 +18,7 @@ _Last updated 1 January 2027._
 | **Register**: for the people an administrator puts on it, each prayer time present, late, absent or excused; corrections, rules, monthly download. Everybody else simply prays and is never marked | Live; only administrators see it | `bridge/register.js`, `src/members/altar.js` |
 | **Allowances**: a month of the register worked out in units, with approval and download. Amounts are kept in the database only, never in this repository | Live; only administrators see it | `bridge/allowances.js`, `src/members/altar.js` |
 | Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Live, open to every member since 1 January 2027 (`"preview": true` under `prayerRoom` in `feeds.json` would hide it again) | `bridge/worker.js` |
-| **Four new public pages** (1 January 2027): Know Jesus with a form for visitors, the 24-hour prayer clock, testimonies, events | **Built, as unlisted previews** at `/drafts/new-pages/`. Waiting for the owner to read them and say "publish" | `scripts/lib/outreach.js`, `scripts/lib/know-jesus-text.js`, `src/outreach.js`, `bridge/care.js`, `events.json` |
+| **Four new public pages** (1 January 2027): Know Jesus with a form for visitors, the 24-hour prayer clock, testimonies, events | **Know Jesus (English), testimonies and events are live since 1 January 2027**, at the owner's word. The clock and the six other languages are still unlisted previews at `/drafts/new-pages/` | `scripts/lib/outreach.js`, `scripts/lib/know-jesus-text.js`, `src/outreach.js`, `bridge/care.js`, `events.json` |
 | Android app | Internal test live; closed test approved and live since 28 December; tester group approved 30 December. New store name chosen 31 December, `GAIN: Christian News & Prayer`: sent for review the same day with a short description that gives the full name | `android/`, `.github/workflows/android.yml` |
 | iPhone app | Not started | |
 
@@ -77,6 +77,10 @@ _Last updated 1 January 2027._
    copied exactly from free-to-use Bibles; never translate one by hand. Then do the CHANGELOG and the welcome article, and check that the Google Play Data safety
    form still covers what visitors send. What visitors send is under Requests, "From visitors", for administrators only; info@ gets an email that says only that somebody has written.
    Publish the clock after the leaders have chosen their times: until then it is mostly empty.
+   **Site refused on a Nigerian mobile phone** (reported 1 January 2027, `ERR_CONNECTION_REFUSED` and `ERR_FAILED` on mobile data): DNS is right everywhere
+   asked, all four GitHub Pages addresses answer, also from hosting networks in Lagos, and the offline code leaves `/members/` alone. Mobile networks
+   themselves were not tested. Others report the same for single sites on Glo, MTN and Airtel, with no confirmed cause. First find out which network it is and
+   whether Wi-Fi or another network works. If it is the network, a second address on another host is the lasting answer to look at.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.

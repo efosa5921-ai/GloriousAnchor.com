@@ -6,12 +6,15 @@ summary: A running list of what has been added to the site, newest first.
 
 ## 1 January 2027
 
+- **Know Jesus.** A [new page](/know-jesus/) explains the good news of Jesus in four short steps, with a prayer, what to do next and 21 days in the Gospel of John. You can tell us you have given your life to Christ, or ask us to pray for you, without joining or signing in.
+- **Testimonies.** Tell others what God has done for you on the [testimonies page](/testimonies/). We read each one before it appears.
+- **Events.** The [events page](/events/) lists what is coming up, and adds it to your calendar with one tap. It begins with the fiftieth anniversary of FESTAC 77.
 - **The prayer altar is open to members.** In the [members' area](/members/), choose a prayer time you can keep every week, with the times shown on your own clock. You can change it whenever you need to, say when you will miss one, and ask for a reminder on your phone.
 - **The Prayer Room has its own button.** Press **Join the Prayer Room** in the [members' area](/members/) and you are taken straight in on Zoom with a link made for you. You do not need to have chosen a time to come in and pray.
 - **Prayer requests and a prayer guide.** Members can now ask others to pray for them, and find a prayer guide for each day of the month, both in the [members' area](/members/).
 - **Never miss your prayer time.** If you have a prayer time, the [members' area](/members/) now offers, at the top of the page, to remind you on your phone half an hour before. Press **Remind me**, then **Allow**. You also get a reminder by email, without doing anything. Turn off either one, or both, under **Prayer altar**. The [privacy notice](/privacy/#reminders) says what we keep for this.
 - **A new picture when you share our links.** Links to Glorious Anchor now show our gold anchor with light breaking over a stormy sea on WhatsApp, Facebook, X and elsewhere, and links to the [members' area](/members/) have one of their own.
-- **Privacy notice, ahead of some new pages.** The [privacy notice](/privacy/) now explains what we will keep when somebody asks for prayer or sends a testimony without signing in.
+- **Privacy notice.** The [privacy notice](/privacy/#visitors) now explains what we keep when somebody asks for prayer or sends a testimony without signing in.
 
 ## 31 December 2026
 
