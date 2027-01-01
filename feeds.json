@@ -32,7 +32,7 @@
     },
     "membersOpen": true,
     "membersApproval": false,
-    "prayerRoom": { "bridge": "https://gain-prayer-room.cold-dream-a66f.workers.dev", "preview": true }
+    "prayerRoom": { "bridge": "https://gain-prayer-room.cold-dream-a66f.workers.dev" }
   },
   "categories": [
     {

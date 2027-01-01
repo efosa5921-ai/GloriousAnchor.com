@@ -13,11 +13,11 @@ _Last updated 30 December 2026._
 |---|---|---|
 | News site, articles, church finder, quizzes, digest | Live, refreshed every hour | `scripts/build.js`, `src/` |
 | Members' sign-in, profiles, group links | Live, open to all | `src/members/members.js`, `scripts/lib/members.js` |
-| **Prayer altar**: members choose, change and swap weekly prayer times, for the weekdays, the weekend or single days; "Your prayer times" on every tab; pastors lead each one and can be let in first to offer; waiting lists; "I will miss the next one" | Deployed, administrators only | `bridge/altar.js`, `src/members/altar.js` |
-| Prayer requests, notices, 31-day prayer guide, phone reminders, empty-room alert, own prayer record | Deployed, administrators only (notices appear as soon as one is put up) | the same files |
-| **Register**: for the people an administrator puts on it, each prayer time present, late, absent or excused; corrections, rules, monthly download. Everybody else simply prays and is never marked | Deployed, administrators only; nobody is on it yet | `bridge/register.js`, `src/members/altar.js` |
-| **Allowances**: a month of the register worked out in units, with approval and download. Amounts are kept in the database only, never in this repository | Deployed, administrators only | `bridge/allowances.js`, `src/members/altar.js` |
-| Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Deployed, administrators only (`prayerRoom.preview` in `feeds.json`) | `bridge/worker.js` |
+| **Prayer altar**: members choose, change and swap weekly prayer times, for the weekdays, the weekend or single days; "Your prayer times" on every tab; pastors lead each one and can be let in first to offer; waiting lists; "I will miss the next one" | Live, open to every member since 1 January 2027 | `bridge/altar.js`, `src/members/altar.js` |
+| Prayer requests, notices, 31-day prayer guide, phone reminders, empty-room alert, own prayer record | Live, open to every member since 1 January 2027 | the same files |
+| **Register**: for the people an administrator puts on it, each prayer time present, late, absent or excused; corrections, rules, monthly download. Everybody else simply prays and is never marked | Live; only administrators see it | `bridge/register.js`, `src/members/altar.js` |
+| **Allowances**: a month of the register worked out in units, with approval and download. Amounts are kept in the database only, never in this repository | Live; only administrators see it | `bridge/allowances.js`, `src/members/altar.js` |
+| Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Live, open to every member since 1 January 2027 (`"preview": true` under `prayerRoom` in `feeds.json` would hide it again) | `bridge/worker.js` |
 | Android app | Internal test live; closed test approved and live since 28 December; tester group approved 30 December. New store name chosen 31 December, `GAIN: Christian News & Prayer`: sent for review the same day with a short description that gives the full name | `android/`, `.github/workflows/android.yml` |
 | iPhone app | Not started | |
 
@@ -58,8 +58,9 @@ _Last updated 30 December 2026._
    host, and handing over from one leader to the next.
 4. **Data safety form** in Google Play: sent to Google with the owner's yes on 31 December 2026 (watches, prayer requests,
    reminder addresses, Prayer Room attendance). Published the same day; nothing is waiting for review.
-5. **Open to members** once the founder has registered and the owner has confirmed him (owner's decision, 31 December 2026): the altar's parts with the link on each, and the Prayer Room by
-   removing `"preview": true`, on the same day. Then add the CHANGELOG entry and update the welcome article.
+5. **Done 1 January 2027: opened to members.** The founder registered with the private link and the owner confirmed him, so the altar,
+   prayer requests, the daily guide and the Prayer Room were opened the same day. Next: invite the other leaders, after pressing
+   "Make a new link" so that the founder's link stops working.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.
@@ -69,7 +70,7 @@ _Last updated 30 December 2026._
 The members' area and the bridge were gone through for faults, and what was found was put right: see the tests in
 `test/faults.test.js` and `test/clocks.test.js`. Known limits: when Zoom loses a "left" message, that one watch may show the person as present
 to its end (the record is closed after twelve hours, and a longer stay is marked as not certain). Not yet tried by
-real people: the invitation link, claiming host and handing over, and reminders on a phone.
+real people: claiming host and handing over, and reminders on a phone.
 
 The same evening every button on every page was pressed by a script at phone size, and every page measured for size of buttons, contrast,
 overflow and names. Pressed and busy looks are in `src/styles.css` ("Pressing things"), `working()` in `src/members/members.js`. Pages name

@@ -4,6 +4,12 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 1 January 2027
+
+- **The prayer altar is open to members.** In the [members' area](/members/), choose a prayer time you can keep every week, with the times shown on your own clock. You can change it whenever you need to, say when you will miss one, and ask for a reminder on your phone.
+- **The Prayer Room has its own button.** Press **Join the Prayer Room** in the [members' area](/members/) and you are taken straight in on Zoom with a link made for you. You do not need to have chosen a time to come in and pray.
+- **Prayer requests and a prayer guide.** Members can now ask others to pray for them, and find a prayer guide for each day of the month, both in the [members' area](/members/).
+
 ## 31 December 2026
 
 - **Easier sign-in for members.** In the [members' area](/members/), messages now stay in view while you fill in your profile, a mistyped email address no longer uses up your sign-in link, and a weak connection gets a plain message and a "Try again" button.
