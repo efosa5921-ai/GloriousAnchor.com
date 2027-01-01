@@ -9,7 +9,7 @@
 import Parser from 'rss-parser';
 import { channelIdFromHtml, feedLinksFromHtml, YT_FEED } from './lib/sources.js';
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+const UA = 'GloriousAnchorBot/1.0 (+https://gloriousanchor.com/about/)';
 let target = process.argv[2];
 if (!target) { console.error('usage: node scripts/probe.js <url | @youtubehandle | podcast:<search terms>> [more targets...]'); process.exit(1); }
 

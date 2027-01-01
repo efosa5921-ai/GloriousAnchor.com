@@ -75,6 +75,7 @@ The same evening every button on every page was pressed by a script at phone siz
 overflow and names. Pressed and busy looks are in `src/styles.css` ("Pressing things"), `working()` in `src/members/members.js`. Pages name
 their stylesheet as `site.css?v=…` (made by the build from `styles.css`) so that a returning visitor never gets a new page in old styles.
 
+Our robot gives its own name, `GloriousAnchorBot/1.0 (+https://gloriousanchor.com/about/)`, never a browser's.
 Sources that refuse our robot (31 December): we do not go round the block. Endtime, WORLD and Prophecy Watchers come in through their open
 podcasts. Premier, Evangelical Focus, Harbingers Daily and Baptist Press are to be asked for permission by letter; the owner reads and sends
 the letters. Desiring God asks robots not to take its feeds, so only its YouTube channel is used.

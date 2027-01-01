@@ -51,9 +51,10 @@ function argValue(flag) {
   return i === -1 ? null : path.resolve(ROOT, args[i + 1]);
 }
 
-// A real browser user agent: several publishers (Substack, Desiring God, ...) answer 403 to anything that says "bot".
+// We say who we are, so that a publisher can let us in, or turn us away, by name. Never a browser's name: that would be going round their
+// checks. Tried on every feed on 31 Dec 2026: none was lost, and Endtime, which refused the browser's name, opened.
 const HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+  'User-Agent': 'GloriousAnchorBot/1.0 (+https://gloriousanchor.com/about/)',
   Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, text/html;q=0.8, application/json;q=0.8, */*;q=0.7',
   'Accept-Language': 'en-US,en;q=0.9',
 };

@@ -6,7 +6,7 @@ const PORT = Number(process.env.PORT) || 8080;
 const KEY = process.env.RELAY_KEY || '';
 const TIMEOUT = Number(process.env.RELAY_TIMEOUT_MS) || 20000;
 const MAX_BYTES = 5 * 1024 * 1024;
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+const UA = 'GloriousAnchorBot/1.0 (+https://gloriousanchor.com/about/)';
 
 function isPrivateHost(host) {
   return /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1\]?$|\[?fc|\[?fd)/i.test(host);
