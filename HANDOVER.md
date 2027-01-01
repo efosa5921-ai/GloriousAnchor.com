@@ -14,7 +14,7 @@ _Last updated 30 December 2026._
 | News site, articles, church finder, quizzes, digest | Live, refreshed every hour | `scripts/build.js`, `src/` |
 | Members' sign-in, profiles, group links | Live, open to all | `src/members/members.js`, `scripts/lib/members.js` |
 | **Prayer altar**: members choose, change and swap weekly prayer times, for the weekdays, the weekend or single days; "Your prayer times" on every tab; pastors lead each one and can be let in first to offer; waiting lists; "I will miss the next one" | Live, open to every member since 1 January 2027 | `bridge/altar.js`, `src/members/altar.js` |
-| Prayer requests, notices, 31-day prayer guide, phone reminders, empty-room alert, own prayer record | Live, open to every member since 1 January 2027 | the same files |
+| Prayer requests, notices, 31-day prayer guide, phone and email reminders, empty-room alert, own prayer record | Live, open to every member since 1 January 2027 | the same files |
 | **Register**: for the people an administrator puts on it, each prayer time present, late, absent or excused; corrections, rules, monthly download. Everybody else simply prays and is never marked | Live; only administrators see it | `bridge/register.js`, `src/members/altar.js` |
 | **Allowances**: a month of the register worked out in units, with approval and download. Amounts are kept in the database only, never in this repository | Live; only administrators see it | `bridge/allowances.js`, `src/members/altar.js` |
 | Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Live, open to every member since 1 January 2027 (`"preview": true` under `prayerRoom` in `feeds.json` would hide it again) | `bridge/worker.js` |
@@ -64,9 +64,10 @@ _Last updated 30 December 2026._
    then the pastors and heads of ministries, who lead the watches, then the others.
    **Reminders.** Everybody with a prayer time sees a box at the top offering a reminder on their phone (a calendar file on iPhone),
    and has two switches under Prayer altar: phone, and email. Email (`bridge/mail.js`) is on for everybody until they turn it
-   off, but sends nothing until the repository has the secret `RESEND_API_KEY` and the domain `mail.gloriousanchor.com` is
-   verified in Resend (free plan: 100 emails a day, 3,000 a month). Then run the "Prayer Room bridge" workflow, press "Send me a
-   test email now" under Prayer altar, and put a line in the CHANGELOG. Sign-in emails are Firebase's own and cannot carry these.
+   off. **Live since 1 January 2027**: the secret `RESEND_API_KEY` is set (a key that can only send) and `mail.gloriousanchor.com`
+   is verified in Resend (free plan: 100 emails a day, 3,000 a month; move to the paid plan before about 100 people a day have a
+   prayer time). Its three DNS records (TXT `resend._domainkey.mail`, CNAME `send.mail` and `rsend.mail`) are in ResellerClub, where the
+   domain is managed; do not remove them. The test email arrived in the owner's inbox. Sign-in emails are Firebase's own and cannot carry these.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.
