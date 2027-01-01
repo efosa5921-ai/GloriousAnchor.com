@@ -59,8 +59,9 @@ _Last updated 30 December 2026._
 4. **Data safety form** in Google Play: sent to Google with the owner's yes on 31 December 2026 (watches, prayer requests,
    reminder addresses, Prayer Room attendance). Published the same day; nothing is waiting for review.
 5. **Done 1 January 2027: opened to members.** The founder registered with the private link and the owner confirmed him, so the altar,
-   prayer requests, the daily guide and the Prayer Room were opened the same day. Next: invite the other leaders, after pressing
-   "Make a new link" so that the founder's link stops working.
+   prayer requests, the daily guide and the Prayer Room were opened the same day. A new private link
+   was made the same day, so the founder's no longer works. Order of invitations (owner): the leader of the pastors first (weekdays),
+   then the pastors and heads of ministries, who lead the watches, then the others.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.
