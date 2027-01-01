@@ -25,7 +25,7 @@ test('everybody with a prayer time is emailed once, half an hour before, in thei
   await fresh(); await mail(s.env, P.ama, { do: 'see', tz: 'America/New_York' }); await mail(s.env, P.kofi, { do: 'see', tz: 'nonsense' });
   await run(T('04T04:00'), T('04T04:28')); assert.equal(calls.length, 0);
   await run(T('04T04:30'), T('04T05:20')); assert.equal(calls.length, 1); assert.deepEqual(sentTo(), ['amauid1@example.org', 'kofiuid1@example.org']);
-  const [a, k] = calls[0].body; assert.match(a.text, /Monday (at )?12:00.AM\./); assert.match(k.text, /Monday (at )?5:00.AM GMT\./); assert.match(a.html, /stop-email\?k=[0-9a-f]{32}/); assert.ok(!a.text.includes('kofi')); assert.equal(a.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  const [a, k] = calls[0].body; assert.match(a.text, /Monday (at )?12:00.AM your time \(5:00.AM GMT\)\./); assert.match(k.text, /Monday (at )?5:00.AM GMT\./); assert.match(a.html, /stop-email\?k=[0-9a-f]{32}/); assert.ok(!a.text.includes('kofi')); assert.equal(a.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
   assert.deepEqual(s.book().mail, []);
 });
 

@@ -27,8 +27,10 @@ const serving = (book) => new Set([...Object.entries(book?.people || {}).filter(
 /** One reminder, as Resend wants it. The same facts always give the same words, so that a second try is known for one. */
 function letter(env, at, who) {
   const site = home(env); const stop = `${env.BRIDGE_URL}/stop-email?k=${who.key}`;
-  const time = new Date(at).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: who.tz || 'UTC' }) + (who.tz ? '' : ' GMT');
-  const say = `Your prayer time begins in half an hour: ${time}.`;
+  const when = (timeZone) => new Date(at).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone }); const gmt = when('UTC');
+  const time = who.tz ? when(who.tz) : `${gmt} GMT`; const day = (t) => t.split(' ')[0];
+  const also = !who.tz || time === gmt ? '' : ` your time (${day(time) === day(gmt) ? gmt.replace(/^\w+ (at )?/, '') : gmt} GMT)`;
+  const say = `Your prayer time begins in half an hour: ${time}${also}.`;
   return {
     from: env.MAIL_FROM, to: [who.email], reply_to: env.MAIL_REPLY, subject: `Your prayer time begins at ${time.replace(/^\w+ (at )?/, '')}`,
     text: `Shalom.\n\n${say}\n\nTo pray with us, open this page and press "Join the Prayer Room":\n${site}/members/\n\nIf you cannot come, press "Prayer altar" on the same page and tell us.\n\nGod bless you.\nGAIN Prayer Altar\n\n--\nYou get this because you have a prayer time with GAIN. To stop these emails: ${stop}`,

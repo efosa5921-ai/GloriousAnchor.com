@@ -113,7 +113,7 @@ the form on their sites, which has a robot check, so the owner sends those.
 - First name and last name are both required. Every group link is for every member (`membersApproval: false`).
 - Members get their Zoom link only from the Join button. 100 people in the room is enough for now.
 - The Prayer Room is on the ministry's Zoom account (licensed, up to 100 people), not on anybody's personal one.
-- Prayer times are shown in each visitor's own time zone, and kept in GMT.
+- Prayer times are shown in each visitor's own time zone, and kept in GMT. Since 1 January 2027 GMT stands beside the visitor's own time on the altar, the invitation form and the reminder emails. The owner looked at starting the watches at 00:00 GMT and decided to keep 02:00, 05:00, 08:00 ..., so that nobody's chosen time moves.
 - Header icons stay as icons. Articles are about the event, not about what somebody else's post got wrong.
 - Never publish a writer's date of birth or home address. The site is not presented as belonging to one country.
 - No Russian map services. Never get around a site's checks for robots.

@@ -68,7 +68,16 @@ function dayNames(id, days, style = 'long') {
   const name = (x) => weekday(new Date(2027, 0, 3 + ((Number(x[0]) + shift) % 7)), style); // 3 January 2027 is a Sunday
   return ids.length === 1 ? name(ids[0]) : `${name(ids[0])} ${days === 'weekend' ? 'and' : 'to'} ${name(ids[ids.length - 1])}`;
 }
-const said = ({ slot: id, days }) => `${dayNames(id, days)}, ${range(id, days)}`;
+/** The same hours in GMT, which everybody can quote to each other: "5 – 8 AM GMT", with the days when they are not the visitor's own. Nothing for a visitor whose clock is on GMT. */
+function gmt(id, days) {
+  const near = soonest(watches(id, days)); const a = startOf(near); if (!a.getTimezoneOffset()) return '';
+  const at = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/:00(?=\s?[AP]M)/i, '');
+  const ids = watches(id, days); const name = (x) => weekday(new Date(2027, 0, 3 + Number(x[0])));
+  const on = days === 'daily' || a.getDay() === Number(near[0]) ? '' : `${ids.length === 1 ? name(ids[0]) : `${name(ids[0])} ${days === 'weekend' ? 'and' : 'to'} ${name(ids[ids.length - 1])}`}, `;
+  return `${on}${at(a)} – ${at(new Date(+a + lasts() * HOUR))} GMT`;
+}
+const inGmt = (id, days) => { const t = gmt(id, days); return t ? ` (${t})` : ''; };
+const said = ({ slot: id, days }) => `${dayNames(id, days)}, ${range(id, days)}${inGmt(id, days)}`;
 /** In the week the clocks change where the visitor lives: from when the watch starts at another hour. */
 function clocksChange(ids) {
   const next = [...ids].sort((a, b) => startOf(a) - startOf(b)); const other = next.find((id) => clock(startOf(id)) !== clock(startOf(next[0])));
@@ -290,6 +299,7 @@ function row(g) {
     h('div', { class: 'altar__what' },
       h('strong', {}, range(g.slot, g.days), on ? h('em', {}, ' on now') : null),
       team ? h('span', {}, dayNames(g.slot, g.days)) : null,
+      gmt(g.slot, g.days) ? h('span', { class: 'members__small' }, gmt(g.slot, g.days)) : null,
       names.length ? h('span', {}, names.join(', ')) : null,
       h('span', { class: 'members__small' }, leader ? `Led by ${leader}` : 'Leader to be named'),
       h('span', { class: 'members__small' }, fullest.n >= fullest.places ? `Full${team && all.some((s) => s.n < s.places) ? ` on ${joined(all.filter((s) => s.n >= s.places).map((s) => weekday(startOf(s.id))))}` : ` (${fullest.places})`}${!team && fullest.waiting ? `, ${fullest.waiting} waiting` : ''}` : `${fullest.n} of ${fullest.places} places taken`),
@@ -788,7 +798,7 @@ export async function startAltar(lent) {
   kit = lent; V = null; R = null; Q = null; $('vList').replaceChildren(); $('rList').replaceChildren(); $('rQueue').replaceChildren(); $('rNone').hidden = true; $('rForm').reset(); asked = Date.now(); G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; $('mNudge').hidden = true; M = null; mailAsked = ''; phoneOn = null; nudged = false; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
   wire();
   $('mTabs').hidden = true;
-  startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id, days)}, ${dayNames(id, days, 'short')}`, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });
+  startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id, days)}, ${dayNames(id, days, 'short')}${inGmt(id, days)}`, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });
   for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== 'home';
   try { V = await kit.ask('/altar', { do: 'see' }); } catch (err) {
     // Members lose nothing they had: the rest of the page works. An administrator is told why.

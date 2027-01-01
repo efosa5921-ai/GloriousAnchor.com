@@ -77,7 +77,10 @@ function drawTimesFor() {
   })));
   box.replaceChildren(h('option', { value: '' }, !role ? 'Choose your role first' : open('weekdays') || open('weekend') ? 'Choose your prayer watch' : 'All taken: please tell whoever invited you'), ...(role ? [part('weekdays', 'Weekdays'), part('weekend', 'Weekend')].filter(Boolean) : []));
   box.value = was; if (!box.value || box.selectedOptions[0]?.disabled) box.value = '';
+  picked();
 }
+/** The chosen time in full: a closed list on a phone cuts it short. */
+function picked() { const [days, slot] = $('cTime').value.split('|'); $('cPicked').textContent = slot ? `${t.said({ slot, days })}.` : ''; }
 let changing = false;
 function drawMine() {
   const box = $('cCard'); const mine = C?.mine; const { h, link } = t;
@@ -143,7 +146,7 @@ let wired = false;
 function wire() {
   if (wired) return; wired = true;
   $('cRetry').addEventListener('click', loadMine);
-  $('cRole').addEventListener('change', drawTimesFor);
+  $('cRole').addEventListener('change', drawTimesFor); $('cTime').addEventListener('change', picked);
   $('cForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target.elements; const [days, slot] = f.time.value.split('|');
     if (!f.role.value || !slot) { t.kit.say(f.role.value ? 'Please choose your prayer watch.' : 'Please choose your role.', true); return; }

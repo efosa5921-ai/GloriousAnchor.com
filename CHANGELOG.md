@@ -8,6 +8,7 @@ summary: A running list of what has been added to the site, newest first.
 
 - **Know Jesus.** A [new page](/know-jesus/) explains the good news of Jesus in four short steps, with a prayer, what to do next and 21 days in the Gospel of John. You can tell us you have given your life to Christ, or ask us to pray for you, without joining or signing in.
 - **24-hour prayer clock.** See which hours of the day our members are praying, on your own clock, and which still need somebody, on the [prayer clock](/prayer-clock/). No names are shown.
+- **Prayer times in GMT too.** In the [members' area](/members/), and in reminder emails, each prayer time now shows GMT beside your own time, so that people in different countries can quote the same hour. Nobody's prayer time has changed.
 - **Testimonies.** Tell others what God has done for you on the [testimonies page](/testimonies/). We read each one before it appears.
 - **Events.** The [events page](/events/) lists what is coming up, and adds it to your calendar with one tap. It begins with the fiftieth anniversary of FESTAC 77.
 - **The prayer altar is open to members.** In the [members' area](/members/), choose a prayer time you can keep every week, with the times shown on your own clock. You can change it whenever you need to, say when you will miss one, and ask for a reminder on your phone.

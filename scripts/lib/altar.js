@@ -38,8 +38,9 @@ export const altarHome = () => `          <div id="hNotices"></div>
                 <label for="cRole">Your role</label>
                 <select id="cRole" name="role" required></select>
               </div>
-              <label for="cTime">Your prayer watch <span class="members__opt">(in your own time today)</span></label>
-              <select id="cTime" name="time" required></select>
+              <label for="cTime">Your prayer watch <span class="members__opt">(in your own time)</span></label>
+              <select id="cTime" name="time" required aria-describedby="cPicked"></select>
+              <p class="members__small" id="cPicked" aria-live="polite"></p>
               <label class="members__check"><input type="checkbox" name="agree"> <span>I understand that a record is kept of whether I keep each of my prayer times, as the <a href="../privacy/#prayer-altar" target="_blank" rel="noopener">privacy notice</a> says. Only the administrators see it.</span></label>
               <button class="btn" type="submit" id="cSend">Send to an administrator</button>
             </form>
