@@ -10,6 +10,7 @@ summary: A running list of what has been added to the site, newest first.
 - **The Prayer Room has its own button.** Press **Join the Prayer Room** in the [members' area](/members/) and you are taken straight in on Zoom with a link made for you. You do not need to have chosen a time to come in and pray.
 - **Prayer requests and a prayer guide.** Members can now ask others to pray for them, and find a prayer guide for each day of the month, both in the [members' area](/members/).
 - **Never miss your prayer time.** If you have a prayer time, the [members' area](/members/) now offers, at the top of the page, to remind you on your phone half an hour before. Press **Remind me**, then **Allow**. You also get a reminder by email, without doing anything. Turn off either one, or both, under **Prayer altar**. The [privacy notice](/privacy/#reminders) says what we keep for this.
+- **A new picture when you share our links.** Links to Glorious Anchor now show a gold anchor at sunrise on WhatsApp, Facebook, X and elsewhere, and links to the [members' area](/members/) have one of their own.
 
 ## 31 December 2026
 

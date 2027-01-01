@@ -68,6 +68,7 @@ _Last updated 30 December 2026._
    is verified in Resend (free plan: 100 emails a day, 3,000 a month; move to the paid plan before about 100 people a day have a
    prayer time). Its three DNS records (TXT `resend._domainkey.mail`, CNAME `send.mail` and `rsend.mail`) are in ResellerClub, where the
    domain is managed; do not remove them. The test email arrived in the owner's inbox. Sign-in emails are Firebase's own and cannot carry these.
+   **Sharing pictures** (new 1 January 2027): `src/assets/social.jpg` and `social-members.jpg`, drawn by `scripts/social-cards.py`.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.

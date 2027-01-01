@@ -43,7 +43,7 @@ export const membersOpen = (site) => Boolean(firebaseConfig(site)) && site?.memb
 /** JSON that is safe inside a <script> element. */
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
 
-function head(site, { title, description, path, robots }) {
+function head(site, { title, description, path, robots, image = 'social.jpg' }) {
   const b = base(site);
   return `<!doctype html>
 <html lang="en">
@@ -58,7 +58,9 @@ function head(site, { title, description, path, robots }) {
   <meta property="og:type" content="website">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
-  <meta property="og:image" content="${esc(b)}/assets/social.jpg">
+  <meta property="og:image" content="${esc(b)}/assets/${esc(image)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="${esc(b)}/${path}/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../assets/anchor.svg" type="image/svg+xml">
@@ -103,7 +105,7 @@ export function renderMembersPage(site, { emulator = null } = {}) {
   const teams = TEAMS.map(([k, label, approval]) => `<label class="members__check"><input type="checkbox" name="teams" value="${esc(k)}"> <span>${esc(label)}${approval && gated ? ' <span class="members__opt">(an administrator approves this)</span>' : ''}</span></label>`).join('\n          ');
   const audiences = ['<option value="all">Every member</option>', ...TEAMS.filter((t) => t[2]).map(([k, label]) => `<option value="${esc(k)}">Only approved: ${esc(label)}</option>`)].join('');
   const roles = ROLES.map((r) => `<option>${esc(r)}</option>`).join('');
-  return `${head(site, { title, description, path: 'members', robots: 'noindex' })}
+  return `${head(site, { title, description, path: 'members', robots: 'noindex', image: 'social-members.jpg' })}
 <body class="article-page about-page members-page">
 ${masthead(site, '<a href="../pray/">Prayer times</a>')}
   <main class="wrap about">
