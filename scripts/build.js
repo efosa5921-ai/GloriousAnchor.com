@@ -23,6 +23,7 @@ import { computeHealth } from './lib/health.js';
 import { compilePost, postToArticle, renderPostPage, renderIndexPage, renderFeed, seoWarnings, OWN_SOURCE } from './lib/posts.js';
 import { normaliseChurch, geocodeKey, nominatimUrl, parseNominatim } from './lib/churches.js';
 import { renderAboutPage, renderPrayPage } from './lib/about.js';
+import { outreachFiles, outreachUrls, livePages, isLive, validateEvents } from './lib/outreach.js';
 import { renderMembersPage, renderPrivacyPage, firebaseConfig, membersOpen } from './lib/members.js';
 import { validateWriters, renderWriterPage } from './lib/writers.js';
 import { subscribeHtml, followHtml, sitemapXml, homeJsonLd, churchJsonLd, sectionJsonLd, sectionLinksHtml, prerenderCards, metaTags, churchSlug, base as siteBase } from './lib/seo.js';
@@ -254,7 +255,7 @@ function validate(config) {
     if (s.fallbacks !== undefined && !Array.isArray(s.fallbacks)) throw new Error(`feeds.json: "fallbacks" on "${s.id}" must be a list`);
   }
   // Section landing pages live at /<slug>/, so a category's slug may not be one of the site's fixed paths.
-  const reserved = new Set(['articles', 'churches', 'digest', 'quiz', 's', 'data', 'assets', 'admin', 'videos', 'harvest', 'about', 'pray', 'drafts', 'church-finder', 'members', 'privacy']);
+  const reserved = new Set(['articles', 'churches', 'digest', 'quiz', 's', 'data', 'assets', 'admin', 'videos', 'harvest', 'about', 'pray', 'drafts', 'church-finder', 'members', 'privacy', 'know-jesus', 'prayer-clock', 'testimonies', 'events']);
   for (const c of config.categories) {
     const slug = c.slug || c.id;
     if (!['top', 'ours'].includes(c.id) && reserved.has(slug) && !Object.values(config.site?.brands || {}).some((br) => br?.category === c.id)) throw new Error(`feeds.json: category "${c.id}" needs a "slug" that is not a fixed path (${slug} is taken)`);
@@ -326,7 +327,9 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
   const membersOn = membersOpen(site);
   const membersLinks = (page, prefix) => page
     .replace('<!--members-->', membersOn ? `<a class="masthead__about" href="${prefix}members/" title="Members' area" aria-label="Members' area"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Members</span></a>` : '')
-    .replace('<!--memberslink-->', membersOn ? `<a href="${prefix}members/">Members</a> · <a href="${prefix}privacy/">Privacy</a> · ` : '');
+    .replace('<!--memberslink-->', membersOn ? `<a href="${prefix}members/">Members</a> · <a href="${prefix}privacy/">Privacy</a> · ` : '')
+    .replace('<!--newpages-->', livePages(site).map(([id, name]) => `<a href="/${id}/">${name}</a> · `).join(''))
+    .replace('<!--knowjesus-->', isLive(site, 'know-jesus') ? '<section class="know-strip"><p style="margin:0"><strong>Would you like to know Jesus?</strong> Three minutes to read, in plain words.</p><a class="btn" href="/know-jesus/">Start here</a></section>' : '');
   const sectionLinks = (prefix) => sectionLinksHtml([{ slug: 'articles', label: 'Our Articles' }, ...sections], prefix);
   index = index.replace('<!--prerender-->', prerenderCards(articles, 24, site.imageProxy)).replace('<!--subscribe-->', subscribeHtml(site)).replace('<!--followlinks-->', footerFollow)
     .replace('<!--section-->', `<h1 class="visually-hidden">${escHtml(site.name)}: Christian news, teaching and prayer</h1>`).replace('<!--harvest-->', harvestWidget).replace('<!--sections-->', sectionLinks(''));
@@ -413,6 +416,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
     { url: `${b}/`, changefreq: 'hourly', priority: 1.0 },
     { url: `${b}/about/`, changefreq: 'monthly', priority: 0.8 },
     { url: `${b}/pray/`, changefreq: 'monthly', priority: 0.8 },
+    ...outreachUrls(site).map((u) => ({ url: b + u, changefreq: 'weekly', priority: 0.8 })),
     ...(membersOn ? [{ url: `${b}/privacy/`, changefreq: 'yearly', priority: 0.3 }] : []),
     { url: `${b}/articles/`, changefreq: 'weekly', priority: 0.8 },
     ...posts.map((p) => ({ url: p.url, lastmod: p.publishedAt, changefreq: 'monthly', priority: 0.9 })),
@@ -432,7 +436,7 @@ async function finalizeSeo({ site, articles, posts, churches, categories = [], w
   const llms = [`# ${site.name}`, '', `> ${site.tagline || 'Christian news, voices and video, anchored in one place.'}`, '',
     `${site.name} is a Christian news and teaching site published from Nigeria for believers everywhere. It gathers headlines from trusted Christian publishers, publishes its own reported articles and teaching, and keeps a directory of churches.`, '',
     '## Our articles', '', ...posts.map((p) => `- [${p.title}](${p.url}): ${p.summary}`), '',
-    '## Sections', '', `- [Headlines](${b}/)`, `- [All articles](${b}/articles/)`, ...sections.map((s) => `- [${s.label}](${b}/${s.slug}/)`), `- [Church finder](${b}/church-finder/)`, `- [Daily digest](${b}/digest/)`, `- [Prayer times in your time zone](${b}/pray/)`, '',
+    '## Sections', '', `- [Headlines](${b}/)`, `- [All articles](${b}/articles/)`, ...sections.map((s) => `- [${s.label}](${b}/${s.slug}/)`), `- [Church finder](${b}/church-finder/)`, `- [Daily digest](${b}/digest/)`, `- [Prayer times in your time zone](${b}/pray/)`, ...livePages(site).map(([id, name]) => `- [${name}](${b}/${id}/)`), '',
     '## Feeds', '', `- [Articles RSS](${b}/articles/feed.xml)`, `- [Headlines RSS](${b}/feed.xml)`, `- [Sitemap](${b}/sitemap.xml)`, ''].join('\n');
   await writeFile(path.join(DIST, 'llms.txt'), llms);
   // Without somebody listening for touches, an iPhone shows no pressed state (styles.css, "Pressing things").
@@ -727,6 +731,13 @@ async function main() {
   // Prayer times in the visitor's own time zone: the short link to share for the prayer room (see lib/about.js).
   await mkdir(path.join(DIST, 'pray'), { recursive: true });
   await writeFile(path.join(DIST, 'pray', 'index.html'), renderPrayPage(site));
+  // Know Jesus, the prayer clock, testimonies and events: unlisted previews until feeds.json says they are live.
+  const events = validateEvents(await readJson(path.join(ROOT, 'events.json'), []), (m) => console.warn(`  ! ${m}`));
+  const reach = createHash('sha256').update(await readFile(path.join(DIST, 'outreach.js'))).digest('hex').slice(0, 10);
+  for (const [name, text] of outreachFiles(site, events)) {
+    await mkdir(path.dirname(path.join(DIST, name)), { recursive: true });
+    await writeFile(path.join(DIST, name), text.replace('src="/outreach.js"', `src="/outreach.js?v=${reach}"`));
+  }
   // The members' area and the privacy notice exist only once the owner's Firebase project is named in feeds.json.
   if (firebaseConfig(site)) {
     await mkdir(path.join(DIST, 'members'), { recursive: true });

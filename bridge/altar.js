@@ -7,6 +7,8 @@
  *   POST /requests   prayer requests: ask, approve, "I prayed", answered
  *   POST /device     this phone or browser wants reminders, or no longer does
  *   POST /mail       reminders by email: on or off (mail.js)
+ *   GET  /watch      which watches somebody has promised to keep, for the public prayer clock: no names, no numbers
+ *   POST /care-desk  what visitors have sent us, for administrators (care.js)
  *   every 2 minutes  reminders before a watch, the empty-room alert, and sending whatever is waiting to be sent
  *
  * The timetable is ONE document, altar/book, holding a JSON text. Every change reads it, changes it and writes it back
@@ -16,11 +18,12 @@
  *
  * A watch is named by its day and hour in universal time: "1-03" is Monday 03:00 GMT. The page shows local time.
  */
-import { Problem, getDoc, load, change } from './store.js';
+import { Problem, getDoc, load, change, cached } from './store.js';
 import { RULES, begun, expected, noteExpected, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
 import { allowancesFor, forgetAllowance } from './allowances.js';
 import { claimsFor, forgetClaim } from './claims.js';
 import { mailFor, queueMail, sendMail, forgetMail } from './mail.js';
+import { careDesk, tidyCare } from './care.js';
 
 const HOUR = 3600e3;
 const LENGTHS = [1, 2, 3, 4, 6];
@@ -349,6 +352,22 @@ export async function claims(env, who, body, now = new Date()) {
   return claimsFor(env, who, body, { BOOK, isSlot, watches, place }, now);
 }
 
+/** POST /care-desk */
+export async function desk(env, who, body) { who.admin = await isAdmin(env, who); return careDesk(env, who, body); }
+
+/** GET /watch. A watch counts as kept when its leader, or anybody on it, has not said they will miss the next one. */
+export const keptWatches = (book, now) => slotIds(book).filter((id) => {
+  const next = nextStart(id, now, book.length).toISOString(); const comes = (uid) => book.people[uid]?.away?.[id] !== next;
+  const leader = book.slots[id]?.leader;
+  return Boolean(leader && comes(leader)) || Object.entries(book.people).some(([uid, p]) => p.slots.includes(id) && comes(uid));
+});
+export async function watchClock(env, now = new Date()) {
+  return cached('watch', async () => {
+    const book = { ...BOOK, ...((await load(env, 'book')).data || {}) };
+    return { token: book.open ? { open: true, length: book.length, first: book.first, kept: keptWatches(book, now) } : { open: false }, until: Date.now() + 60e3 };
+  });
+}
+
 /** POST /mail */
 export async function mail(env, who, body) {
   who.admin = await isAdmin(env, who);
@@ -650,6 +669,7 @@ export async function tick(env, now = new Date()) {
     if (result) did.push('took down old prayer requests');
     ({ data: book } = await change(env, 'book', BOOK, (b) => { b.cleaned = now.toISOString().slice(0, 10); }));
     await clearRegister(env, now).catch(() => {}); // tomorrow is soon enough
+    did.push(...await tidyCare(env, now).catch(() => []));
   }
   did.push(...await sendMail(env, book, BOOK, now).catch((e) => [`emails failed: ${e?.code || e?.message}`])); // never in the way of the phones
   if (book.out.length) did.push(`sent ${await send(env, now)} message(s)`);

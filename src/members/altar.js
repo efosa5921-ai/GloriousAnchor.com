@@ -131,7 +131,7 @@ function open(tab, scroll = true) {
   for (const b of $('mTabs').children) { const on = b.dataset.tab === tab; b.classList.toggle('is-on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   history.replaceState(null, '', tab === 'home' ? location.pathname : `#${tab}`);
   if (scroll) $('mTabs').scrollIntoView({ block: 'start', behavior: 'smooth' });
-  if (tab === 'requests') requests({ do: 'see' });
+  if (tab === 'requests') { requests({ do: 'see' }); if (kit.admin) desk(); }
   if (tab === 'guide') guide();
   if (tab === 'altar' && V.admin) { showClaims(); register(); allowances(); }
 }
@@ -419,7 +419,7 @@ function drawAdmin() {
 // ---- prayer requests ----------------------------------------------------------------------------------------------
 
 function drawRequests() {
-  gate('rGate', 'requests', V.requestsOpen, 'prayer requests');
+  gate('rGate', 'requests', V.requestsOpen, 'prayer requests'); drawDesk();
   if (!R) return;
   const wait = R.admin ? R.list.filter((r) => r.state === 'waiting' || (r.answer && !r.answer.ok)) : [];
   $('rWaiting').hidden = !wait.length;
@@ -451,6 +451,34 @@ function prayer(r, queue) {
       queue || r.mine || r.answer ? null : button(r.did ? 'You prayed' : 'I prayed', () => requests({ do: 'pray', id: r.id }, 'Thank you for praying.'), r.did, { disabled: r.did }),
       r.prayed ? h('span', { class: 'members__small' }, `${many(r.prayed, 'person', 'people')} prayed`) : null),
     h('span', { class: 'members__tools' }, tools));
+}
+
+/** What visitors have sent from the public pages. Administrators only. */
+let Q = null;
+async function desk(body = { do: 'see' }, done = '') {
+  const who = kit;
+  try { const a = await kit.ask('/care-desk', body); if (kit !== who) return; Q = a.list; if (done) kit.say(done); $('vState').textContent = ''; } catch (err) { if (kit !== who) return; if (body.do === 'see') $('vState').textContent = err.message; else kit.say(err.message, true); }
+  drawDesk();
+}
+const waUrl = (v) => { const n = v.replace(/[ ()-]/g, ''); return /^\+\d{8,15}$/.test(n) ? `https://wa.me/${n.slice(1)}` : ''; };
+function drawDesk() {
+  $('vCard').hidden = !kit.admin; if (!Q) return;
+  const order = { waiting: 0, shown: 1, done: 2 }; const list = [...Q].sort((a, b) => order[a.state] - order[b.state] || b.at.localeCompare(a.at));
+  if (!list.length) $('vState').textContent = 'Nobody has written yet.';
+  $('vList').replaceChildren(...list.map((x) => {
+    const story = x.kind === 'testimony'; const mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.contact); const wa = waUrl(x.contact);
+    const act = (what, done) => () => desk({ do: what, id: x.id }, done);
+    return h('li', { class: `altar__prayer${x.state === 'waiting' ? '' : ' is-answered'}` },
+      h('p', {}, h('strong', {}, { prayer: 'Asks for prayer', decision: 'Gave their life to Jesus', testimony: 'Testimony' }[x.kind])),
+      h('p', { class: 'members__small' }, [x.name, x.country, new Date(x.at).toLocaleDateString([], { day: 'numeric', month: 'short' }), { waiting: 'waiting for you', shown: 'on the public page', done: 'dealt with' }[x.state], x.anon ? 'asked not to be named' : ''].filter(Boolean).join(' · ')),
+      ...x.text.split('\n').filter(Boolean).map((t) => h('p', {}, t)),
+      x.contact ? h('p', { class: 'care__contact' }, mail ? h('a', { href: `mailto:${encodeURIComponent(x.contact).replace('%40', '@')}` }, x.contact) : wa ? h('a', { href: wa, target: '_blank', rel: 'noopener' }, `${x.contact} (WhatsApp)`) : x.contact) : null,
+      h('span', { class: 'members__tools' },
+        story && x.state === 'waiting' ? link('Show it on the public page', () => { if (confirm('Show this testimony to everybody?')) act('approve', 'It is on the testimonies page within a minute or two.')(); }) : null,
+        story && x.state === 'shown' ? link('Take it off the page', act('hide', 'It is off the page within a minute or two.')) : null,
+        !story && x.state === 'waiting' ? link('We have prayed and replied', act('done', 'Marked as dealt with.')) : null,
+        link('Remove', () => { if (confirm('Remove this message? It cannot be brought back.')) act('remove', 'Removed.')(); })));
+  }));
 }
 
 // ---- today's guide ------------------------------------------------------------------------------------------------
@@ -757,7 +785,7 @@ function wire() {
 
 /** Called each time a member's home is shown. */
 export async function startAltar(lent) {
-  kit = lent; V = null; R = null; $('rList').replaceChildren(); $('rQueue').replaceChildren(); $('rNone').hidden = true; $('rForm').reset(); asked = Date.now(); G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; $('mNudge').hidden = true; M = null; mailAsked = ''; phoneOn = null; nudged = false; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
+  kit = lent; V = null; R = null; Q = null; $('vList').replaceChildren(); $('rList').replaceChildren(); $('rQueue').replaceChildren(); $('rNone').hidden = true; $('rForm').reset(); asked = Date.now(); G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; $('mNudge').hidden = true; M = null; mailAsked = ''; phoneOn = null; nudged = false; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
   wire();
   $('mTabs').hidden = true;
   startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id, days)}, ${dayNames(id, days, 'short')}`, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });

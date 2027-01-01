@@ -904,3 +904,82 @@ button[aria-busy="true"]:not(.btn) { opacity: .5; }
 #cLinkTools, .members__actions { flex-wrap: wrap; }
 #cLinkTools .btn { white-space: nowrap; }
 @media (max-width: 400px) { .members__card .btn { padding-inline: 18px; } }
+
+/* ---- Know Jesus, prayer clock, testimonies, events (scripts/lib/outreach.js) ---- */
+.reach__draft { margin: 0; padding: 10px 16px; text-align: center; background: var(--gold-soft); color: var(--text); font-weight: 600; font-size: .92rem; }
+.reach__draft a { text-decoration: underline; }
+.reach h1 { font-family: var(--serif); font-size: clamp(2rem, 7vw, 3.1rem); line-height: 1.12; margin: 6px 0 14px; text-wrap: balance; }
+.reach__hero { background: radial-gradient(120% 130% at 50% 120%, #c9961f 0%, #5d4a2a 26%, #13294a 58%, #0b1f3a 100%); color: #fff; border-radius: 22px; padding: clamp(34px, 8vw, 68px) clamp(22px, 6vw, 56px) clamp(56px, 11vw, 92px); }
+.reach__hero p { margin: 0; font-size: 1.15rem; max-width: 34em; }
+.reach__hero .reach__kicker { color: #f6c453; font-weight: 700; font-size: .95rem; }
+.reach__langs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.reach__langs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-weight: 600; }
+.reach__langs a[aria-current] { background: var(--navy); color: #fff; border-color: var(--gold); }
+.reach__steps { list-style: none; counter-reset: step; margin: 34px 0 0; padding: 0; }
+.reach__steps li { counter-increment: step; position: relative; padding: 0 0 30px 62px; }
+.reach__steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #f6c453; color: #0b1f3a; font: 700 1.2rem var(--serif); }
+.reach__steps li:not(:last-child)::after { content: ''; position: absolute; left: 20px; top: 50px; bottom: 8px; width: 2px; background: var(--line); }
+.reach__steps h2 { font-family: var(--serif); font-size: 1.5rem; line-height: 1.25; margin: 0 0 8px; padding-top: 5px; }
+.reach__steps p { margin: 0 0 10px; font-size: 1.08rem; line-height: 1.65; }
+.reach__verse { margin: 12px 0; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; font-family: var(--serif); }
+.reach__verse p { margin: 0 0 6px !important; font-size: 1.12rem; line-height: 1.6; }
+.reach__verse cite { color: var(--gold-text); font-style: normal; font-weight: 700; font-size: .95rem; }
+.reach__prayer { margin-top: 10px; background: #0b1f3a; color: #fff; border-radius: 22px; padding: clamp(26px, 6vw, 48px); }
+.reach__prayer h2 { font-family: var(--serif); font-size: 1.7rem; margin: 0 0 10px; }
+.reach__prayer > p { margin: 0 0 18px; line-height: 1.6; }
+.reach__words p { margin: 0 0 12px; font-family: var(--serif); font-size: 1.25rem; line-height: 1.55; color: #fdf0cf; }
+.about .reach__gold, .about__section .reach__gold { background: #f6c453; color: #0b1f3a; font-weight: 700; }
+.reach__gold:hover { background: #ffd777; }
+.reach .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.reach__prayer .btn { margin-top: 10px; }
+.about__section .btn--ghost { color: var(--text); }
+.reach__next { padding-left: 1.3em; } .reach__next li { margin: 0 0 8px; }
+.reach__row { display: flex; flex-wrap: wrap; gap: 12px; }
+.reach__plan { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.reach__plan li { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.reach__plan li:has(:checked) { border-color: var(--gold); background: var(--gold-soft); }
+.reach__plan input { appearance: none; flex: 0 0 48px; width: 48px; height: 60px; margin: 0; display: grid; place-items: center; cursor: pointer; }
+.reach__plan input::before { content: ''; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 50%; display: grid; place-items: center; font: 700 14px/1 var(--font); }
+.reach__plan input:checked::before { content: '\2713'; background: #c9961f; border-color: #c9961f; color: #0b1f3a; }
+.reach__plan a { flex: 1; padding: 8px 10px 8px 0; font-weight: 600; line-height: 1.3; }
+.reach__plan span { display: block; color: var(--muted); font-weight: 400; font-size: .88rem; }
+.reach__form { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; max-width: 620px; }
+.reach__form > label:not(.reach__check) { display: block; font-weight: 600; font-size: 1rem; margin: 16px 0 6px; } .reach__form > label:first-child { margin-top: 0; }
+.reach__form label span { font-weight: 400; } .reach__form > label:not(.reach__check) span { color: var(--muted); }
+.reach__form :is(input[type="text"], select, textarea) { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--muted); border-radius: 10px; background: var(--bg); color: var(--text); }
+.reach__form [aria-invalid] { border-color: #c0392b !important; outline: 2px solid #c0392b; }
+.reach__form .about__small { margin: 6px 0 0; }
+.reach__form .reach__check { display: flex; gap: 12px; align-items: flex-start; margin: 16px 0; line-height: 1.45; font-size: 1rem; }
+.reach__check input { flex: 0 0 24px; width: 24px; height: 24px; margin: 0; accent-color: #c9961f; }
+.reach__form .btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; } .reach__form .btn[disabled] { opacity: .6; }
+.reach :is(section, form, .reach__say) { scroll-margin-top: 90px; } .reach__form :is(input, select, textarea) { scroll-margin-top: 130px; }
+.reach__trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.reach__say { margin: 14px 0 0 !important; } .reach__say:empty { display: none; }
+.reach__say.is-good, .reach__say.is-wrong { padding: 12px 14px; border-radius: 10px; font-weight: 600; }
+.reach__say.is-good { background: #1f7a3f; color: #fff; } .reach__say.is-wrong { background: #a93226; color: #fff; }
+.reach__bible { margin-top: 30px; }
+.reach__stories { display: grid; gap: 16px; margin-top: 26px; }
+.reach__story { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; overflow-wrap: anywhere; }
+.reach__story p { margin: 0 0 12px; font-family: var(--serif); font-size: 1.12rem; line-height: 1.65; } .reach__story .reach__by { margin: 0; font: 600 .95rem var(--font); color: var(--gold-text); }
+.reach__empty { padding: 26px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 16px; margin: 0; }
+.events { display: grid; gap: 16px; margin-top: 24px; } .events:not(:has(.event)) { display: none; }
+.event { display: flex; gap: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; scroll-margin-top: 90px; }
+.event > div { min-width: 0; }
+.event__date { flex: 0 0 72px; height: 78px; margin: 0; border-radius: 12px; background: #0b1f3a; color: #f6c453; text-align: center; font-weight: 700; padding-top: 9px; } .event__date span { display: block; font: 700 2rem/1 var(--serif); color: #fff; }
+.event h2 { font-family: var(--serif); font-size: 1.4rem; line-height: 1.25; margin: 0 0 4px; } .event p:not(.event__date) { margin: 0 0 10px; line-height: 1.6; }
+.event__when { font-weight: 600; } .event__in { color: var(--gold-text); } .event__in:not(:empty)::before { content: '· '; }
+.event__links a, .event__add a { display: inline-block; padding: 8px 0; margin-right: 18px; color: var(--link); font-weight: 600; text-decoration: underline; } .event__add { color: var(--muted); font-size: .95rem; margin-bottom: 0 !important; }
+.clock__lead { font-size: 1.1rem; line-height: 1.6; max-width: 38em; }
+.clock__card { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px 36px; background: #0b1f3a; color: #fff; border-radius: 22px; padding: 26px; margin-top: 20px; }
+.clock__face { width: min(100%, 320px); flex: 0 1 320px; }
+.clock__face line { stroke-width: 6; stroke-linecap: round; } .clock__face .is-kept { stroke: #f6c453; } .clock__face .is-free { stroke: #34496b; }
+.clock__face .clock__hand { stroke: #fff; stroke-width: 3; } .clock__face .clock__dot { fill: #fff; }
+.clock__face text { stroke: none; fill: #c3cede; font: 600 13px var(--font); } .clock__face .clock__time { fill: #fff; font: 700 27px var(--serif); }
+.clock__words { flex: 1 1 240px; } .clock__words p { margin: 0 0 10px; line-height: 1.55; } .clock__words .clock__now { font: 700 1.6rem/1.25 var(--serif); } .clock__words .clock__zone { color: #c3cede; font-size: .95rem; margin: 0; }
+.clock__key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); margin: 14px 0 0; } .clock__key span { width: 16px; height: 16px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--muted); } .clock__key .is-kept { background: #e0a92b; border-color: #e0a92b; } .clock__key span:last-of-type { margin-left: 12px; }
+.clock__week { display: grid; gap: 12px; }
+.clock__row { display: grid; grid-template-columns: 7em 1fr 8em; gap: 12px; align-items: center; } .clock__row > span { color: var(--muted); font-size: .95rem; text-align: right; }
+.clock__strip { display: flex; height: 26px; border-radius: 6px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); } .clock__strip i { flex: 1; } .clock__strip .is-kept { background: #e0a92b; }
+@media (max-width: 560px) { .clock__row { grid-template-columns: 1fr auto; gap: 4px 12px; } .clock__strip { grid-column: 1 / -1; grid-row: 2; } .event { flex-direction: column; gap: 14px; } .event__date { flex: none; width: 72px; } .reach__steps li { padding-left: 56px; } }
+.know-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 26px 0; padding: 22px; border-radius: 16px; background: #0b1f3a; color: #fff; } .know-strip strong { display: block; font: 700 1.35rem var(--serif); } .know-strip .btn { background: #f6c453; color: #0b1f3a; }
+.care__contact { font-weight: 600; } .care__contact a { color: var(--link); text-decoration: underline; }

@@ -242,6 +242,12 @@ export const altarSections = () => `        <div id="tAltar" hidden>
               <button class="btn" type="submit">Ask for prayer</button>
             </form>
           </div>
+          <div class="members__card" id="vCard" hidden>
+            <h2>From visitors</h2>
+            <p class="members__small">Only administrators see this card. These people wrote to us on the public pages.</p>
+            <p id="vState"></p>
+            <ul class="altar__prayers" id="vList"></ul>
+          </div>
           <div class="members__card" id="rWaiting" hidden>
             <h2>Waiting for you to read</h2>
             <p class="members__small">Only administrators see this card.</p>

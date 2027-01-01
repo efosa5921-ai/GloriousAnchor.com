@@ -11,6 +11,7 @@ summary: A running list of what has been added to the site, newest first.
 - **Prayer requests and a prayer guide.** Members can now ask others to pray for them, and find a prayer guide for each day of the month, both in the [members' area](/members/).
 - **Never miss your prayer time.** If you have a prayer time, the [members' area](/members/) now offers, at the top of the page, to remind you on your phone half an hour before. Press **Remind me**, then **Allow**. You also get a reminder by email, without doing anything. Turn off either one, or both, under **Prayer altar**. The [privacy notice](/privacy/#reminders) says what we keep for this.
 - **A new picture when you share our links.** Links to Glorious Anchor now show our gold anchor with light breaking over a stormy sea on WhatsApp, Facebook, X and elsewhere, and links to the [members' area](/members/) have one of their own.
+- **Privacy notice, ahead of some new pages.** The [privacy notice](/privacy/) now explains what we will keep when somebody asks for prayer or sends a testimony without signing in.
 
 ## 31 December 2026
 

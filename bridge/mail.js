@@ -46,6 +46,14 @@ async function post(env, letters, key) {
   } catch { return { state: 'later', why: 'no answer' }; }
 }
 
+/** Tell our own mailbox that a visitor has written. What they wrote and who they are stays in the members' area. */
+export async function tellOffice(env, key, waiting = 0) {
+  if (!ready(env) || !env.MAIL_REPLY) return;
+  const say = waiting ? `${waiting} ${waiting === 1 ? 'message is' : 'messages are'} still waiting for an answer.` : 'A visitor has asked for prayer, given their life to Christ or sent a testimony.';
+  const page = `${home(env)}/members/#requests`;
+  await post(env, [{ from: env.MAIL_FROM, to: [env.MAIL_REPLY], subject: waiting ? 'Visitors are waiting for an answer' : 'Somebody has written to us on the website', text: `${say}\n\nRead it in the members' area, under Requests:\n${page}\n\nFor their privacy, this email does not say who it is or what they wrote.`, html: `<div style="font:17px/1.55 system-ui,sans-serif;color:#1b2333;max-width:520px;margin:0 auto;padding:20px"><p><strong>${esc(say)}</strong></p><p><a href="${esc(page)}" style="background:#14284b;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;display:inline-block;font-weight:600">Read it in the members' area</a></p><p style="font-size:14px;color:#5b6475">For their privacy, this email does not say who it is or what they wrote.</p></div>` }], key);
+}
+
 /** Put a watch's reminders in the queue: called while the timetable is being changed. */
 export function queueMail(env, book, to, at) { if (ready(env) && to.length) (book.mail = book.mail || []).push({ to: [...new Set(to)], at }); }
 

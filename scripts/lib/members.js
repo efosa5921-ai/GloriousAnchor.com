@@ -8,6 +8,7 @@
  */
 
 import { altarInvite, altarTabs, altarHome, altarNoticeForm, altarSections, altarPrivacy } from './altar.js';
+import { privacyForVisitors } from './outreach.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const base = (site) => String(site.url || '').replace(/\/+$/, '');
@@ -283,7 +284,7 @@ ${footer(site)}
 }
 
 /** The privacy notice. Built with the members' area, because that is when the site first holds personal details. */
-export function renderPrivacyPage(site, { updated = '28 December 2026' } = {}) {
+export function renderPrivacyPage(site, { updated = '1 January 2027' } = {}) {
   if (!firebaseConfig(site)) return null;
   const network = site.network || site.name;
   const short = (network.match(/\(([^)]+)\)/) || [])[1] || site.name;
@@ -313,7 +314,7 @@ ${masthead(site, '<a href="../members/">Members</a>')}
 ${newsletter ? `      <h2 id="updates">If you sign up for our emails or WhatsApp updates</h2>
       <p>We keep the email address you give and, if you ask for updates on WhatsApp, your WhatsApp number and your name if you give it. They are kept for us by <a href="https://buttondown.com/legal/privacy" rel="noopener">Buttondown</a>, the service that sends our emails. We use them only to send you our own updates. Every email has a link to unsubscribe, and you can ask us to remove your details by writing to ${mail}.</p>
 
-` : ''}      <h2>If you sign in as a member</h2>
+` : ''}${prayerRoomBridge(site) ? privacyForVisitors(esc(short), mail) : ''}      <h2>If you sign in as a member</h2>
       <p>When you sign in to the members' area we keep:</p>
       <ul>
         <li>your email address, and your name and picture if you sign in with Google, so that we know the account is yours;</li>

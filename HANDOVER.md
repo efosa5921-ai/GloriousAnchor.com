@@ -5,7 +5,7 @@ first, with `CLAUDE.md` (rules) and `README.md` (how everything works), and keep
 The owner's own tasks are in GitHub issue #2. This repository is public: no names of members, addresses, keys, meeting
 numbers or private plans in this file.
 
-_Last updated 30 December 2026._
+_Last updated 1 January 2027._
 
 ## Already built. Do not build these again
 
@@ -18,6 +18,7 @@ _Last updated 30 December 2026._
 | **Register**: for the people an administrator puts on it, each prayer time present, late, absent or excused; corrections, rules, monthly download. Everybody else simply prays and is never marked | Live; only administrators see it | `bridge/register.js`, `src/members/altar.js` |
 | **Allowances**: a month of the register worked out in units, with approval and download. Amounts are kept in the database only, never in this repository | Live; only administrators see it | `bridge/allowances.js`, `src/members/altar.js` |
 | Zoom Prayer Room: personal links, attendance (in, out, time in the room) | Live, open to every member since 1 January 2027 (`"preview": true` under `prayerRoom` in `feeds.json` would hide it again) | `bridge/worker.js` |
+| **Four new public pages** (1 January 2027): Know Jesus with a form for visitors, the 24-hour prayer clock, testimonies, events | **Built, as unlisted previews** at `/drafts/new-pages/`. Waiting for the owner to read them and say "publish" | `scripts/lib/outreach.js`, `scripts/lib/know-jesus-text.js`, `src/outreach.js`, `bridge/care.js`, `events.json` |
 | Android app | Internal test live; closed test approved and live since 28 December; tester group approved 30 December. New store name chosen 31 December, `GAIN: Christian News & Prayer`: sent for review the same day with a short description that gives the full name | `android/`, `.github/workflows/android.yml` |
 | iPhone app | Not started | |
 
@@ -70,6 +71,12 @@ _Last updated 30 December 2026._
    domain is managed; do not remove them. The test email arrived in the owner's inbox. Sign-in emails are Firebase's own and cannot carry these.
    **Sharing pictures** (new 1 January 2027): `src/assets/social.jpg` and `social-members.jpg`, drawn by `scripts/social-cards.html`. The owner chose
    the flat logo over a storm sea and turned down the sunrise, so keep the anchor exactly as in `anchor.svg`.
+   **To publish a new page**: add its name to `pages.live` in `feeds.json` (`know-jesus`, `prayer-clock`, `testimonies`, `events`). It moves from
+   `/drafts/` to its own address and is linked from the footer, sitemap and llms.txt; Know Jesus also gets a strip on the front page. The French, Spanish, Portuguese,
+   Yoruba, Igbo and Hausa versions are drafts by Claude: add a code to `pages.languages` only after a fluent speaker has read it. The verses are
+   copied exactly from free-to-use Bibles; never translate one by hand. Then do the CHANGELOG and the welcome article, and check that the Google Play Data safety
+   form still covers what visitors send. What visitors send is under Requests, "From visitors", for administrators only; info@ gets an email that says only that somebody has written.
+   Publish the clock after the leaders have chosen their times: until then it is mostly empty.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.
