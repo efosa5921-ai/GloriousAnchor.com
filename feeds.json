@@ -271,7 +271,7 @@
     {
       "id": "evangelical-focus",
       "name": "Evangelical Focus",
-      "url": "https://evangelicalfocus.com/rss",
+      "url": "https://evangelicalfocus.com/rss/cover-page",
       "category": "news",
       "kind": "news",
       "homepage": "https://evangelicalfocus.com"
@@ -355,7 +355,7 @@
     {
       "id": "desiring-god",
       "name": "Desiring God",
-      "url": "https://www.desiringgod.org/feed",
+      "url": "https://rss.desiringgod.org/",
       "category": "teaching",
       "kind": "article",
       "homepage": "https://www.desiringgod.org"

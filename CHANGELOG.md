@@ -10,6 +10,7 @@ summary: A running list of what has been added to the site, newest first.
 - **Easier to read at night.** On the [prayer times page](/pray/), the "Check another time zone" box can now be read when your phone is in dark mode.
 - **Easier to use everywhere.** Every button now shows when you touch it, and buttons are bigger on phones. Words and buttons are clearer in dark mode and in light mode, the search box opens across the top of the page, and headlines stay on the page when your connection drops.
 - **Three more podcasts.** The Radio tab now carries The Endtime Show, The World and Everything in It, and the Prophecy Watchers podcast. The first and last are in Prophecy in the News too. Episodes from Jesus Image and Billy Graham's "GPS: God. People. Stories.", which had been missing, will show as new ones come out.
+- **Three sources are back.** New stories from Endtime Ministries, Desiring God and Evangelical Focus are on the site again.
 
 ## 28 December 2026
 
