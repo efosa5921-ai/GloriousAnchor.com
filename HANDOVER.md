@@ -77,8 +77,8 @@ their stylesheet as `site.css?v=…` (made by the build from `styles.css`) so th
 
 Our robot gives its own name, `GloriousAnchorBot/1.0 (+https://gloriousanchor.com/about/)`, never a browser's.
 Sources that refuse our robot (31 December): we do not go round the block. WORLD and Prophecy Watchers come in through their open podcasts
-(The Endtime Show was added too; Endtime's own site opened once the robot gave its name). Desiring God and Evangelical Focus only needed
-their real feed addresses. Premier, Harbingers Daily and Baptist Press are to be asked for permission by letter; the owner sends the letters.
+(The Endtime Show was added too; Endtime's own site opened once the robot gave its name). Desiring God only needed
+its real feed address. Evangelical Focus has one too, but refuses GitHub's servers. It, Premier, Harbingers Daily and Baptist Press are to be asked for permission by letter; the owner sends the letters.
 
 ## Decisions already made by the owner
 
