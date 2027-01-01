@@ -51,9 +51,9 @@ The **prayer altar** is there too: choose a weekly prayer time, for the weekdays
 
 Your details are seen only by you and our administrators, and the [privacy notice](/privacy/) says what we keep and how to delete it.
 
-## Know Jesus, testimonies and events
+## Know Jesus, the prayer clock, testimonies and events
 
-If you would like to know Jesus, or know somebody who would, start with the [Know Jesus](/know-jesus/) page: the gospel in four short steps, a prayer, and 21 days of reading in the Gospel of John. You can tell us about your decision or ask for prayer there without joining. The [testimonies](/testimonies/) page is for telling others what God has done; we read each one before it appears. Coming dates are on the [events](/events/) page, each with a link that adds it to your calendar.
+If you would like to know Jesus, or know somebody who would, start with the [Know Jesus](/know-jesus/) page: the gospel in four short steps, a prayer, and 21 days of reading in the Gospel of John. You can tell us about your decision or ask for prayer there without joining. The [prayer clock](/prayer-clock/) shows which hours of the day are covered in prayer and which still need somebody, on your own clock and without names. The [testimonies](/testimonies/) page is for telling others what God has done; we read each one before it appears. Coming dates are on the [events](/events/) page, each with a link that adds it to your calendar.
 
 ## Make it yours
 

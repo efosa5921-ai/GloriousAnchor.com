@@ -30,7 +30,7 @@
       "messagingSenderId": "416498022263",
       "appId": "1:416498022263:web:905882cb0a6a763b2f9372"
     },
-    "pages": { "live": ["know-jesus", "testimonies", "events"], "languages": [] },
+    "pages": { "live": ["know-jesus", "prayer-clock", "testimonies", "events"], "languages": [] },
     "membersOpen": true,
     "membersApproval": false,
     "prayerRoom": { "bridge": "https://gain-prayer-room.cold-dream-a66f.workers.dev" }
