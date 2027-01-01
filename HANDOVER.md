@@ -57,8 +57,8 @@ _Last updated 30 December 2026._
    31 Dec 2026), so hosts can unmute those who agreed. Still to try with a real leader: claiming
    host, and handing over from one leader to the next.
 4. **Data safety form** in Google Play: sent to Google with the owner's yes on 31 December 2026 (watches, prayer requests,
-   reminder addresses, Prayer Room attendance). Waiting for Google's review; wait for it before sending the invitation to everyone.
-5. **Open to members**, only when the owner says so: the altar's parts with the link on each, and the Prayer Room by
+   reminder addresses, Prayer Room attendance). Published the same day; nothing is waiting for review.
+5. **Open to members** once the founder has registered and the owner has confirmed him (owner's decision, 31 December 2026): the altar's parts with the link on each, and the Prayer Room by
    removing `"preview": true`, on the same day. Then add the CHANGELOG entry and update the welcome article.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
