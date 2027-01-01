@@ -75,7 +75,7 @@ _Last updated 1 January 2027._
    `/drafts/` to its own address and is linked from the footer, sitemap and llms.txt; Know Jesus also gets a strip on the front page. The French, Spanish, Portuguese,
    Yoruba, Igbo and Hausa versions are drafts by Claude: add a code to `pages.languages` only after a fluent speaker has read it. The verses are
    copied exactly from free-to-use Bibles; never translate one by hand. Then do the CHANGELOG and the welcome article, and check that the Google Play Data safety
-   form still covers what visitors send. What visitors send is under Requests, "From visitors", for administrators only; info@ gets an email that says only that somebody has written.
+   form still covers what visitors send. On 1 January 2027 "Political or religious beliefs" (collected, optional, app functionality, not shared) was added to that form and saved as a draft: the owner has to save and send it. Both live forms were tried with test messages the same day and arrived. What visitors send is under Requests, "From visitors", for administrators only; info@ gets an email that says only that somebody has written.
    **Site refused on a Nigerian mobile phone** (reported 1 January 2027, `ERR_CONNECTION_REFUSED` and `ERR_FAILED` on mobile data): DNS is right everywhere
    asked, all four GitHub Pages addresses answer, also from hosting networks in Lagos, and the offline code leaves `/members/` alone. Mobile networks
    themselves were not tested. Others report the same for single sites on Glo, MTN and Airtel, with no confirmed cause. First find out which network it is and
