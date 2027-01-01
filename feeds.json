@@ -921,6 +921,38 @@
       "_note": "Paused 23 Oct 2026: the site leans charismatic, Pentecostal and evangelistic; this source is Southern Baptist, cessationist. Re-enable in the admin if wanted."
     },
     {
+      "id": "pod-endtime",
+      "name": "The Endtime Show",
+      "url": "https://feeds.megaphone.fm/END8938426758",
+      "homepage": "https://www.endtime.com",
+      "category": "radio",
+      "kind": "audio",
+      "categories": [
+        "radio",
+        "pitn"
+      ]
+    },
+    {
+      "id": "pod-world",
+      "name": "The World and Everything in It (WORLD)",
+      "url": "https://feeds.blubrry.com/feeds/the_world_and_everything_in_it.xml",
+      "homepage": "https://wng.org",
+      "category": "radio",
+      "kind": "audio"
+    },
+    {
+      "id": "pod-prophecy-watchers",
+      "name": "Prophecy Watchers podcast",
+      "url": "https://podcasts.subsplash.com/03fe243/podcast.rss",
+      "homepage": "https://prophecywatchers.com",
+      "category": "radio",
+      "kind": "audio",
+      "categories": [
+        "radio",
+        "pitn"
+      ]
+    },
+    {
       "id": "pod-bibleproject",
       "name": "BibleProject Podcast",
       "url": "https://feeds.simplecast.com/3NVmUWZO",
