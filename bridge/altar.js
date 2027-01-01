@@ -6,6 +6,7 @@
  *   POST /host-key   the room's host key in Zoom: entered by an administrator, shown to the leader on duty
  *   POST /requests   prayer requests: ask, approve, "I prayed", answered
  *   POST /device     this phone or browser wants reminders, or no longer does
+ *   POST /mail       reminders by email: on or off (mail.js)
  *   every 2 minutes  reminders before a watch, the empty-room alert, and sending whatever is waiting to be sent
  *
  * The timetable is ONE document, altar/book, holding a JSON text. Every change reads it, changes it and writes it back
@@ -19,6 +20,7 @@ import { Problem, getDoc, load, change } from './store.js';
 import { RULES, begun, expected, noteExpected, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
 import { allowancesFor, forgetAllowance } from './allowances.js';
 import { claimsFor, forgetClaim } from './claims.js';
+import { mailFor, queueMail, sendMail, forgetMail } from './mail.js';
 
 const HOUR = 3600e3;
 const LENGTHS = [1, 2, 3, 4, 6];
@@ -38,6 +40,7 @@ export const BOOK = {
   people: {}, // by account: { name, country, slots, wants: [{ from, to, at }], away: { watch: start }, noted: { watch: when they told us }, news: [] }
   alert: [], // accounts to tell when the room is empty
   out: [], // messages waiting to be sent to phones
+  mail: [], // watches whose reminders are waiting to be sent by email: [{ to, at }]
   reminded: '', alerted: '', cleaned: '',
   marked: {}, rules: RULES, frozen: '', closing: [], // the register (register.js): who is on it and since when, its rules, the last watch begun, and those not yet written up
 };
@@ -346,6 +349,12 @@ export async function claims(env, who, body, now = new Date()) {
   return claimsFor(env, who, body, { BOOK, isSlot, watches, place }, now);
 }
 
+/** POST /mail */
+export async function mail(env, who, body) {
+  who.admin = await isAdmin(env, who);
+  return mailFor(env, who, body);
+}
+
 /** POST /altar */
 export async function altar(env, who, body, now = new Date()) {
   const what = String(body?.do || 'see');
@@ -615,6 +624,7 @@ export async function tick(env, now = new Date()) {
         for (const p of Object.values(b.people)) for (const s of Object.keys(p.noted || {})) if (!p.away[s]) delete p.noted[s];
         tidy(b);
         if (to.length) b.out.push({ to, kind: 'watch', at: key, until: new Date(+next + 10 * 60e3).toISOString() });
+        queueMail(env, b, to, key);
         did.push(`reminders for ${to.length}`);
       }));
     }
@@ -641,6 +651,7 @@ export async function tick(env, now = new Date()) {
     ({ data: book } = await change(env, 'book', BOOK, (b) => { b.cleaned = now.toISOString().slice(0, 10); }));
     await clearRegister(env, now).catch(() => {}); // tomorrow is soon enough
   }
+  did.push(...await sendMail(env, book, BOOK, now).catch((e) => [`emails failed: ${e?.code || e?.message}`])); // never in the way of the phones
   if (book.out.length) did.push(`sent ${await send(env, now)} message(s)`);
   else did.push(...await keepRegister(env, book, BOOK, now)); // not in the same run: each may make only fifty outside requests
   return did;
@@ -653,6 +664,7 @@ export async function forgetAltar(env, uid) {
     delete b.people[uid]; delete b.marked[uid]; for (const c of b.closing) delete c.who[uid];
     for (const s of Object.values(b.slots)) { if (s.leader === uid) { delete s.leader; delete s.leaderName; } if (s.offers) s.offers = s.offers.filter((o) => o.uid !== uid); }
     b.alert = b.alert.filter((x) => x !== uid);
+    for (const m of b.mail || []) m.to = m.to.filter((x) => x !== uid);
     b.out = b.out.filter((o) => o.to === 'all' || (o.to = o.to.filter((x) => x !== uid)).length);
     for (const m of settle(b)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to });
     tidy(b);
@@ -661,6 +673,7 @@ export async function forgetAltar(env, uid) {
   await forgetRegister(env, uid);
   await forgetAllowance(env, uid);
   await forgetClaim(env, uid);
+  await forgetMail(env, uid);
   await change(env, 'devices', { all: {} }, (d) => { let any = false; for (const [id, x] of Object.entries(d.all)) if (x.uid === uid) { delete d.all[id]; any = true; } return any; });
   await change(env, 'requests', PRAYERS, (all) => {
     const before = JSON.stringify(all.list);

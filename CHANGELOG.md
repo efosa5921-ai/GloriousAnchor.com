@@ -9,6 +9,7 @@ summary: A running list of what has been added to the site, newest first.
 - **The prayer altar is open to members.** In the [members' area](/members/), choose a prayer time you can keep every week, with the times shown on your own clock. You can change it whenever you need to, say when you will miss one, and ask for a reminder on your phone.
 - **The Prayer Room has its own button.** Press **Join the Prayer Room** in the [members' area](/members/) and you are taken straight in on Zoom with a link made for you. You do not need to have chosen a time to come in and pray.
 - **Prayer requests and a prayer guide.** Members can now ask others to pray for them, and find a prayer guide for each day of the month, both in the [members' area](/members/).
+- **Never miss your prayer time.** If you have a prayer time, the [members' area](/members/) now offers, at the top of the page, to remind you half an hour before. Press **Remind me**, then **Allow**. You can turn it off under **Prayer altar**. The [privacy notice](/privacy/#reminders) also covers reminders by email, which start soon.
 
 ## 31 December 2026
 

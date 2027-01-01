@@ -117,8 +117,9 @@ console.log(`Bridge account id (for firestore.rules): ${account.data.localId}`);
 }
 
 const secrets = { BRIDGE_PASSWORD: password };
-for (const k of [...zoom, 'ZOOM_WEBHOOK_SECRET']) if (env(k)) secrets[k] = env(k);
+for (const k of [...zoom, 'ZOOM_WEBHOOK_SECRET', 'RESEND_API_KEY']) if (env(k)) secrets[k] = env(k);
 if (!env('ZOOM_WEBHOOK_SECRET')) console.log('– ZOOM_WEBHOOK_SECRET is not set yet: the bridge can hand out links, but will not accept attendance messages from Zoom.');
+console.log(env('RESEND_API_KEY') ? '✓ RESEND_API_KEY is set: reminders go out by email too.' : '– RESEND_API_KEY is not set yet: no reminders by email.');
 const cloud = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'];
 for (const k of cloud) console.log(`${env(k) ? '✓' : '✗'} ${k} is ${env(k) ? 'set' : 'not set'}.`);
 if (env('CLOUDFLARE_ACCOUNT_ID') && !/^[0-9a-f]{32}$/.test(env('CLOUDFLARE_ACCOUNT_ID'))) console.log('  CLOUDFLARE_ACCOUNT_ID does not look like an account id (32 letters a to f and digits): it may hold something else.');

@@ -4,6 +4,7 @@
  */
 
 export const altarTabs = () => `        <section class="altar__times" id="mTimes" aria-label="Your prayer times" hidden></section>
+        <section class="altar__times altar__nudge" id="mNudge" aria-label="Reminders" hidden></section>
         <nav class="altar__tabs" id="mTabs" aria-label="Members' area" hidden>
           <button type="button" data-tab="home">Home</button>
           <button type="button" data-tab="altar">Prayer altar</button>
@@ -271,8 +272,9 @@ export const altarPrivacy = (short, mail) => `      <h2 id="prayer-altar">If you
       <h2 id="prayer-requests">If you ask for prayer</h2>
       <p>We keep what you write, your name and how many people have prayed. You choose whether every member may see the request or only administrators and watch leaders, and whether your name is shown to members. An administrator reads a request before members see it. A request may say something about health, family or faith, so please write only what you are content for those people to read. You can remove yours at any time, and requests are deleted after thirty days.</p>
 
-      <h2 id="reminders">If you turn on reminders</h2>
-      <p>Your browser gives us an address for sending messages to that device, and we keep it with your time zone. Messages are encrypted and travel through the service of whoever makes your browser (Google, Apple, Mozilla or Microsoft). Turning reminders off removes the address. We send reminders of your watch, changes to it, news of your own request, and notices from ${short}.</p>
+      <h2 id="reminders">Reminders of your prayer time</h2>
+      <p><strong>By email.</strong> If you have a prayer time, we may email you half an hour before it, at the address in your profile. We keep that address with your time zone for this. You can turn these emails off in the members' area or with the link at the foot of each one. They are sent for us by <a href="https://resend.com/legal/privacy-policy" rel="noopener">Resend</a>, which receives your address and the message.</p>
+      <p><strong>On your phone or computer,</strong> only if you turn them on. Your browser gives us an address for sending messages to that device, and we keep it with your time zone. Messages are encrypted and travel through the service of whoever makes your browser (Google, Apple, Mozilla or Microsoft). Turning reminders off removes the address. We send reminders of your watch, changes to it, news of your own request, and notices from ${short}.</p>
       <p>Deleting your account removes your watches, your requests and your reminders. Questions: ${mail}.</p>
 
 `;

@@ -721,6 +721,10 @@ p > .btn { margin-block: 4px; } /* two that do not fit on one line keep apart */
 .altar__news p { margin: 0 0 6px; }
 .altar__remind { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .altar__remind:empty { display: none; }
+.altar__switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 10px 0; }
+.altar__switch > div { flex: 1 1 15em; min-width: 0; }
+.altar__switch p { margin: 0; }
+.altar__nudge { border-color: #3f9d63; }
 .altar__manage { grid-column: 1 / -1; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
 .members__card .altar__manage .altar__btn { margin-top: 12px; }
 .altar__sub { margin: 18px 0 4px !important; }

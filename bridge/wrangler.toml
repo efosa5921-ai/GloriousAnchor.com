@@ -13,6 +13,9 @@ crons = ["*/10 * * * *", "*/2 * * * *", "1-59/2 * * * *"] # every 10 minutes: up
 enabled = true
 
 [vars]
+BRIDGE_URL = "https://gain-prayer-room.cold-dream-a66f.workers.dev" # this bridge, for the "stop these emails" link
+MAIL_FROM = "GAIN Prayer Altar <reminders@mail.gloriousanchor.com>" # the address must belong to the domain verified in Resend
+MAIL_REPLY = "info@gloriousanchor.com"
 FIREBASE_PROJECT = "gloriousanchor-15b6a"
 FIREBASE_API_KEY = "AIzaSyBk_SL1tADNFFUVwZi8Q5e0JqU1d09n0C4" # the site's public web key, the same one in feeds.json
 SITE_ORIGINS = "https://gloriousanchor.com,https://www.gloriousanchor.com"

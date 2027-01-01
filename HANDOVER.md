@@ -62,6 +62,11 @@ _Last updated 30 December 2026._
    prayer requests, the daily guide and the Prayer Room were opened the same day. A new private link
    was made the same day, so the founder's no longer works. Order of invitations (owner): the leader of the pastors first (weekdays),
    then the pastors and heads of ministries, who lead the watches, then the others.
+   **Reminders.** Everybody with a prayer time sees a box at the top offering a reminder on their phone (a calendar file on iPhone),
+   and has two switches under Prayer altar: phone, and email. Email (`bridge/mail.js`) is on for everybody until they turn it
+   off, but sends nothing until the repository has the secret `RESEND_API_KEY` and the domain `mail.gloriousanchor.com` is
+   verified in Resend (free plan: 100 emails a day, 3,000 a month). Then run the "Prayer Room bridge" workflow, press "Send me a
+   test email now" under Prayer altar, and put a line in the CHANGELOG. Sign-in emails are Firebase's own and cannot carry these.
 6. **Android closed test**: the tester group is approved, so send testers the join link. 12 testers must join and stay
    for 14 days in a row, then apply for production.
 7. **iPhone app.** Apple often refuses apps that only show a website, so plan what it offers beyond that.

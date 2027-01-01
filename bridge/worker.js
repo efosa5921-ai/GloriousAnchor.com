@@ -19,7 +19,8 @@
  */
 
 import { Problem, held, cached, getDoc, setDoc, deleteDoc, find, count, writeAll } from './store.js';
-import { altar, hostKey, register, allowances, claims, requests, device, forgetAltar, tick } from './altar.js';
+import { altar, hostKey, register, allowances, claims, requests, device, forgetAltar, tick, mail } from './altar.js';
+import { stopMail } from './mail.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -425,13 +426,14 @@ export default {
       if (request.method === 'GET' && url.pathname === '/') return reply({ ok: true, service: 'GAIN Prayer Room bridge' }, 200, headers);
       if (request.method === 'POST' && url.pathname === '/join') return reply(await join(env, request), 200, headers);
       if (request.method === 'POST' && url.pathname === '/forget') return reply(await forget(env, request), 200, headers);
-      const part = { '/altar': altar, '/register': register, '/allowances': allowances, '/claims': claims, '/host-key': hostKey, '/requests': requests, '/device': device }[url.pathname];
+      const part = { '/altar': altar, '/register': register, '/allowances': allowances, '/claims': claims, '/host-key': hostKey, '/requests': requests, '/device': device, '/mail': mail }[url.pathname];
       if (request.method === 'POST' && part) {
         const raw = await request.text();
         let body = null; try { body = raw.length <= 8000 ? JSON.parse(raw || '{}') : null; } catch { /* not JSON */ }
         if (!body || typeof body !== 'object') throw new Problem(400, 'unreadable', 'We could not read that. Please reload the page and try again.');
         return reply(await part(env, await member(env, request), body), 200, headers);
       }
+      if ((request.method === 'GET' || request.method === 'POST') && url.pathname === '/stop-email') return await stopMail(env, request);
       if (request.method === 'POST' && url.pathname === '/zoom/webhook') return reply(await webhook(env, request), 200, {});
       return reply({ error: 'not-found' }, 404, headers);
     } catch (e) {

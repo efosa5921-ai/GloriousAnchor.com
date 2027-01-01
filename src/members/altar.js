@@ -475,38 +475,73 @@ const MINE = 'ga-reminders'; // which account this browser's reminders were swit
 const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const worker = async () => { await navigator.serviceWorker.register('../sw.js'); return navigator.serviceWorker.ready; };
 
-async function drawReminders(note = '') {
-  const box = $('aRemind');
-  if (!canPush()) {
-    box.replaceChildren(h('p', { class: 'members__small' }, /iPhone|iPad/.test(navigator.userAgent) ? 'To get reminders on an iPhone or iPad, press Share, then Add to Home Screen, and open Glorious Anchor from there. Or add your watches to your calendar above.' : 'This browser cannot show reminders. You can add your watches to your calendar instead.'));
-    return;
-  }
-  let on = false;
-  try { on = Notification.permission === 'granted' && localStorage.getItem(MINE) === kit.user.uid && Boolean(await (await navigator.serviceWorker.getRegistration('../'))?.pushManager.getSubscription()); } catch { /* treated as off */ }
-  box.replaceChildren(
-    h('p', {}, on ? 'Reminders are on for this device: half an hour before your watch, and when a place comes free.' : 'Get a reminder on this device half an hour before your watch.'),
-    button(on ? 'Turn reminders off' : 'Remind me on this device', on ? off : switchOn, on),
+const LATER = 'ga-reminders-no'; // who said "No, thank you" to the box at the top, on this device
+const isApple = () => /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const hasTime = () => Boolean(V?.mine?.length || V?.leads?.length);
+let M = null; // reminders by email: { ready, on, email }, once asked
+let phoneOn = null; // null: not looked yet
+const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } };
+const turn = (words, on, press, label) => button(words, press, on, { 'aria-label': label });
+const line = (title, words, ...tools) => h('div', { class: 'altar__switch' }, h('div', {}, h('p', {}, h('strong', {}, title)), h('p', { class: 'members__small' }, words)), ...tools);
+
+/** Two switches, phone and email, and for as long as the phone has neither been switched on nor declined, a box at the top of every tab. */
+async function drawReminders(note = '', wrong = false) {
+  let now = false;
+  if (canPush()) try { now = Notification.permission === 'granted' && localStorage.getItem(MINE) === kit.user.uid && Boolean(await (await navigator.serviceWorker.getRegistration('../'))?.pushManager.getSubscription()); } catch { /* treated as off */ }
+  phoneOn = now;
+  $('aRemind').replaceChildren(h('h3', {}, 'Reminders'),
+    canPush() ? line('On this phone or computer', phoneOn ? 'On: half an hour before your prayer time, and when a place comes free.' : 'Off. Turn it on to be told half an hour before your prayer time.', turn(phoneOn ? 'Turn off' : 'Turn on', phoneOn, phoneOn ? off : switchOn, `${phoneOn ? 'Turn off' : 'Turn on'} reminders on this device`))
+      : line('On this phone or computer', isApple() ? 'On an iPhone or iPad, press Share, then Add to Home Screen, and open Glorious Anchor from there. Then you can turn it on here. Or add your times to your calendar.' : 'This browser cannot show reminders. You can add your times to your calendar instead.'),
+    ...(M?.ready && hasTime() ? [line('By email', !M.email ? 'Your profile has no email address we can use.' : M.on ? `On: half an hour before your prayer time, to ${M.email}.` : 'Off.', M.email ? turn(M.on ? 'Turn off' : 'Turn on', M.on, () => setMail(!M.on), `${M.on ? 'Turn off' : 'Turn on'} reminders by email`) : null)] : []),
+    ...(M?.ready && kit.admin && M.email ? [h('p', { class: 'members__small' }, link('Send me a test email now', testMail))] : []),
+    ...(M && !M.ready && kit.admin ? [h('p', { class: 'members__small members__preview' }, 'Reminders by email are built, but the sending service is not connected yet. Only administrators see this line.')] : []),
     ...(note ? [h('p', { class: 'members__small', role: 'status' }, note)] : []));
+  drawNudge(note, wrong);
+}
+let nudged = false; // the box was used: it stays long enough to say what happened
+function drawNudge(note = '', wrong = false) {
+  const box = $('mNudge'); let declined = false; try { declined = localStorage.getItem(LATER) === kit.user.uid; } catch { /* private browsing */ }
+  const say = nudged && note; if (phoneOn || !wrong) nudged = false;
+  box.hidden = phoneOn === null || !hasTime() || (!say && (phoneOn || declined));
+  if (box.hidden) return;
+  if (phoneOn) { box.replaceChildren(h('div', {}, h('h2', {}, 'Your reminder is on'), h('p', { role: 'status' }, note))); return; }
+  const no = link('No, thank you', () => { try { localStorage.setItem(LATER, kit.user.uid); } catch { /* private browsing */ } nudged = false; box.hidden = true; });
+  const push = canPush();
+  box.replaceChildren(h('div', {}, h('h2', {}, 'Be reminded before your prayer time'),
+    h('p', {}, push ? 'Press the button, then press Allow. We will tell you on this device half an hour before.' : 'Press the button, then add it to your calendar. Your calendar will remind you half an hour before, every week.'), say ? h('p', { role: 'status' }, note) : null),
+  h('div', { class: 'members__tools' }, push ? button('Remind me', () => { nudged = true; switchOn(); }) : button('Add to my calendar', () => { calendar(); try { localStorage.setItem(LATER, kit.user.uid); } catch { /* private browsing */ } box.replaceChildren(h('p', { role: 'status' }, 'Open the file that was saved, then press Add. Your calendar will remind you.')); }), no));
+}
+/** Asked once the member has a time, and again when they first choose one. */
+let mailAsked = '';
+async function loadMail() {
+  const who = kit; if (mailAsked === who.user.uid || !(hasTime() || who.admin)) return; mailAsked = who.user.uid;
+  try { const m = await who.ask('/mail', { do: 'see', tz: zone() }); if (kit === who) { M = m; drawReminders(); } } catch { mailAsked = ''; }
+}
+async function setMail(on) {
+  try { M = await kit.ask('/mail', { do: 'set', on, tz: zone() }); drawReminders(M.on ? 'Reminders by email are on.' : 'Reminders by email are off.'); } catch (err) { drawReminders(err.message); }
+}
+async function testMail() {
+  try { const r = await kit.ask('/mail', { do: 'test', tz: zone() }); drawReminders(r.sent ? `Sent to ${r.email}. Look in your inbox, and in spam if it is not there.` : `It was not sent (${r.why || 'no reason given'}).`); } catch (err) { drawReminders(err.message); }
 }
 async function switchOn() {
-  const b = $('aRemind').querySelector('.btn'); b.disabled = true;
+  for (const b of [...$('aRemind').querySelectorAll('.btn'), ...$('mNudge').querySelectorAll('.btn')]) b.disabled = true;
   try {
-    if (await Notification.requestPermission() !== 'granted') { drawReminders('Notifications are blocked for this site. Allow them in your phone or browser settings, then try again.'); return; }
+    if (await Notification.requestPermission() !== 'granted') { drawReminders('Notifications are blocked for this site. Allow them in your phone or browser settings, then try again.', true); return; }
     const { key } = await kit.ask('/device', { do: 'key' });
     const { pushManager } = await worker();
     const old = await pushManager.getSubscription();
     if (old && text64(old.options.applicationServerKey || new ArrayBuffer(0)) !== key) await old.unsubscribe();
     const sub = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
-    const answer = await kit.ask('/device', { do: 'on', endpoint: sub.endpoint, p256dh: text64(sub.getKey('p256dh')), auth: text64(sub.getKey('auth')), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-    localStorage.setItem(MINE, kit.user.uid);
-    drawReminders(answer.sent ? 'We have sent you one now, so you can see that it works.' : 'Saved, but the first message did not go through. If none arrives before your watch, switch reminders off and on again.');
-  } catch (err) { drawReminders(err.code ? err.message : 'Reminders could not be switched on. Please try again, or use your calendar.'); }
+    const answer = await kit.ask('/device', { do: 'on', endpoint: sub.endpoint, p256dh: text64(sub.getKey('p256dh')), auth: text64(sub.getKey('auth')), tz: zone() });
+    localStorage.setItem(MINE, kit.user.uid); localStorage.removeItem(LATER);
+    drawReminders(answer.sent ? 'We have sent you one now, so you can see that it works.' : 'Saved, but the first message did not go through. If none arrives before your prayer time, turn reminders off and on again.');
+  } catch (err) { drawReminders(err.code ? err.message : 'Reminders could not be turned on. Please try again, or use your calendar.', true); }
 }
 async function off() {
   try {
     const sub = await (await navigator.serviceWorker.getRegistration('../'))?.pushManager.getSubscription();
     if (sub) { await kit.ask('/device', { do: 'off', endpoint: sub.endpoint }); await sub.unsubscribe(); }
-    localStorage.removeItem(MINE);
+    localStorage.removeItem(MINE); localStorage.setItem(LATER, kit.user.uid); // they have decided: no box
     drawReminders('Reminders are off for this device.');
   } catch (err) { drawReminders(err.message); }
 }
@@ -658,7 +693,7 @@ function redraw() {
   $('aJump').hidden = !kit.admin;
   for (const b of $('mTabs').children) b.hidden = !allowed(b.dataset.tab);
   $('mTabs').hidden = [...$('mTabs').children].filter((b) => !b.hidden).length < 2;
-  drawHome(); drawTimes();
+  drawHome(); drawTimes(); if (!$('mTimes').hidden) { drawNudge(); loadMail(); }
   if (V.slots) { gateAltar(); drawMine(); drawBoard(); drawAdmin(); }
   drawRequests();
   if (guides) gate('gGate', 'guide', V.guideOpen, 'the daily prayer guide');
@@ -722,7 +757,7 @@ function wire() {
 
 /** Called each time a member's home is shown. */
 export async function startAltar(lent) {
-  kit = lent; V = null; R = null; $('rList').replaceChildren(); $('rQueue').replaceChildren(); $('rNone').hidden = true; $('rForm').reset(); asked = Date.now(); G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
+  kit = lent; V = null; R = null; $('rList').replaceChildren(); $('rQueue').replaceChildren(); $('rNone').hidden = true; $('rForm').reset(); asked = Date.now(); G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; $('mNudge').hidden = true; M = null; mailAsked = ''; phoneOn = null; nudged = false; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
   wire();
   $('mTabs').hidden = true;
   startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id, days)}, ${dayNames(id, days, 'short')}`, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });
