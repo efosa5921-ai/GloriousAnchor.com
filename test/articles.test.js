@@ -126,6 +126,16 @@ test('slimArticle drops lookup fields and shortens summaries; capOutput limits p
   assert.equal(capOutput(many, 10, 1000).filter((x) => x.sourceId === 'a').length, 10);
 });
 
+test('an episode whose podcast gives no web page is still shown', () => {
+  const src = { id: 'pod', name: 'Pod', kind: 'audio', category: 'radio' };
+  const ep = (url, guid = 'not-a-link') => normaliseItem({ title: 'Ep', guid, pubDate: 'Thu, 31 Dec 2026 09:00:00 +0000', enclosure: { url, type: 'audio/mpeg' } }, src);
+  assert.equal(ep('https://traffic.megaphone.fm/END1.mp3').url, 'https://traffic.megaphone.fm/END1.mp3');
+  assert.equal(ep('https://t.subsplash.com/r/x.mp3?k=A&s=3').url, 'https://t.subsplash.com/r/x.mp3?k=A&s=3');
+  assert.equal(ep('https://www.buzzsprout.com/121969/episodes/2030-the-place.mp3').url, 'https://www.buzzsprout.com/121969/episodes/2030-the-place');
+  assert.equal(normaliseItem({ title: 'No link, no recording', guid: 'x' }, src), null);
+  assert.equal(normaliseItem({ title: 'News without a link', guid: 'x', enclosure: { url: 'https://ex.com/a.mp3', type: 'audio/mpeg' } }, { ...src, kind: 'news' }), null);
+});
+
 test('audio episodes carry their enclosure and duration', () => {
   const src = { id: 'pod', name: 'Pod', kind: 'audio', category: 'radio' };
   const ep = normaliseItem({ title: 'Ep 1', link: 'https://ex.com/ep1', pubDate: 'Mon, 13 Oct 2026 09:00:00 +0000', enclosure: { url: 'https://cdn.ex.com/ep1.mp3?utm_source=rss', type: 'audio/mpeg' }, itunes: { duration: '24:30' } }, src);

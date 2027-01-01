@@ -181,7 +181,7 @@ export function stripLeadingTitle(summary, title) {
 
 export function normaliseItem(item, source, feed) {
   const kind = KINDS.includes(source.kind) ? source.kind : 'news';
-  const url = cleanUrl(item.link || (typeof item.guid === 'string' ? item.guid : null));
+  const url = cleanUrl(item.link || (typeof item.guid === 'string' ? item.guid : null)) || (kind === 'audio' ? episodeUrl(item) : null);
   const bodyHtml = item.contentEncoded || item.content || item.description || item.summary || '';
   const mediaDesc = item.mediaGroup?.['media:description'];
   const bodyText = stripHtml(
@@ -224,6 +224,12 @@ export function normaliseItem(item, source, feed) {
     audio: kind === 'audio' ? audioEnclosure(item) : undefined,
     duration: kind === 'audio' ? parseDuration(item.itunes?.duration) : undefined,
   };
+}
+
+/** Many podcasts give no web page for an episode: Buzzsprout's is the recording's address without ".mp3"; otherwise the recording itself. */
+export function episodeUrl(item) {
+  const audio = audioEnclosure(item);
+  return audio && audio.replace(/^(https:\/\/www\.buzzsprout\.com\/\d+\/episodes\/[^/?]+)\.mp3(\?.*)?$/, '$1');
 }
 
 export function audioEnclosure(item) {

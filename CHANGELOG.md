@@ -9,7 +9,7 @@ summary: A running list of what has been added to the site, newest first.
 - **Easier sign-in for members.** In the [members' area](/members/), messages now stay in view while you fill in your profile, a mistyped email address no longer uses up your sign-in link, and a weak connection gets a plain message and a "Try again" button.
 - **Easier to read at night.** On the [prayer times page](/pray/), the "Check another time zone" box can now be read when your phone is in dark mode.
 - **Easier to use everywhere.** Every button now shows when you touch it, and buttons are bigger on phones. Words and buttons are clearer in dark mode and in light mode, the search box opens across the top of the page, and headlines stay on the page when your connection drops.
-- **Three more podcasts.** The Radio tab now carries The Endtime Show, The World and Everything in It, and the Prophecy Watchers podcast. The first and last are in Prophecy in the News too.
+- **Three more podcasts.** The Radio tab now carries The Endtime Show, The World and Everything in It, and the Prophecy Watchers podcast. The first and last are in Prophecy in the News too. Episodes from Jesus Image and Billy Graham's "GPS: God. People. Stories.", which had been missing, will show as new ones come out.
 
 ## 28 December 2026
 

@@ -39,7 +39,7 @@ export function renderSharePage(a, site, more = [], categoryLabel = '') {
   const image = previewImage(a, site);
   const hero = a.image ? `<a class="story__media" href="${esc(a.url)}" rel="noopener"><img class="article__hero" src="${esc(proxied(site.imageProxy, a.image, 960))}" data-alt="${esc(a.image)}" alt="" fetchpriority="high" onerror="if(this.dataset.alt&amp;&amp;this.src!==this.dataset.alt){this.src=this.dataset.alt}else{this.parentNode.remove()}"></a>` : '';
   const cta = a.kind === 'audio' && a.audio
-    ? `<audio class="story__audio" controls preload="none" src="${esc(a.audio)}"></audio>\n      <a class="btn btn--ghost story__cta" href="${esc(a.url)}" rel="noopener">Episode page at ${esc(who)} →</a>`
+    ? `<audio class="story__audio" controls preload="none" src="${esc(a.audio)}"></audio>\n      <a class="btn btn--ghost story__cta" href="${esc(a.url)}" rel="noopener">${a.url === a.audio ? 'Open the recording from' : 'Episode page at'} ${esc(who)} →</a>`
     : `<a class="btn story__cta" href="${esc(a.url)}" rel="noopener">${verb(a)} at ${esc(who)} →</a>`;
   const moreHtml = more.map((m) => cardHtml(m, { href: shareUrl(m, site), imageProxy: site.imageProxy, site, summary: false, date: false })).join('\n');
   return `<!doctype html>
