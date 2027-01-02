@@ -7,11 +7,13 @@
  * Everybody else simply prays: nothing is written about them here. Who was expected is noted at the moment a watch
  * begins, so changing one's watch afterwards does not change the past. What is kept is the bare facts (minutes), and
  * "late" or "absent" is worked out from them when somebody looks, so the rules can change without losing anything.
+ * Somebody who takes some hours of a watch is looked at for those hours only: `part`, in hours from its start.
  *
  * One document a day, altar/register-2027-01-31, and one with the names, altar/register-names. When a member deletes
  * their account the name goes, and what is left can no longer be tied to anybody.
  */
 import { Problem, getDoc, find, load, loadMany, change, deleteDoc } from './store.js';
+import { hoursOf } from './hours.js';
 
 const HOUR = 3600e3;
 const WAIT = 12 * 60e3; // after a watch: by then a lost "left" message has been put right by the upkeep
@@ -45,8 +47,9 @@ export function expected(book, start) {
   for (const [uid, since] of Object.entries(book.marked)) {
     const lead = book.slots[id]?.leader === uid; const p = book.people[uid];
     if (since > key || !(lead || p?.slots.includes(id))) continue;
-    const told = p?.away[id] === key ? Math.floor((start - new Date(p.noted?.[id] || start)) / 60e3) : -1;
-    who[uid] = { name: p?.name || book.slots[id]?.leaderName || '', country: p?.country || '', ...(lead ? { lead } : {}), ...(told >= 0 ? { told } : {}) };
+    const part = lead ? undefined : p?.part?.[id]; const mine = new Date(+start + hoursOf(lead ? null : p, id, book.length)[0] * HOUR);
+    const told = p?.away[id] === key ? Math.floor((mine - new Date(p.noted?.[id] || mine)) / 60e3) : -1;
+    who[uid] = { name: p?.name || book.slots[id]?.leaderName || '', country: p?.country || '', ...(lead ? { lead } : {}), ...(part ? { part } : {}), ...(told >= 0 ? { told } : {}) };
   }
   return who;
 }
@@ -75,7 +78,9 @@ export async function keepRegister(env, book, BOOK, now) {
   // A visit is filed under the day it began: the day before, the day of the watch and, when it runs past midnight, the day after.
   const visits = (await Promise.all([...new Set([+from - 24 * HOUR, +from, +end - 1].map((d) => new Date(d).toISOString().slice(0, 10)))].map((day) => find(env, 'attendance', { day })))).flat();
   const people = {};
-  for (const [uid, { name, country, ...p }] of Object.entries(item.who)) people[uid] = { ...p, ...presence(visits.filter((v) => v.uid === uid), from, end, now) };
+  for (const [uid, { name, country, ...p }] of Object.entries(item.who)) {
+    const [a, b] = p.part || [0, item.len]; people[uid] = { ...p, ...presence(visits.filter((v) => v.uid === uid), new Date(+from + a * HOUR), new Date(+from + b * HOUR), now) };
+  }
   await change(env, dayOf(item.at), { turns: {} }, (d) => { if (d.turns[item.at]) return false; d.turns[item.at] = { len: item.len, people, ...(item.skip ? { skip: true } : {}) }; });
   await change(env, 'register-names', { all: {} }, (n) => {
     let any = false;
@@ -99,8 +104,8 @@ export async function readMonth(env, month, rules) {
   const names = docs['register-names']?.all || {}; const people = {};
   for (const d of days) for (const [at, t] of Object.entries(docs[d]?.turns || {})) for (const [uid, p] of Object.entries(t.people)) {
     const x = people[uid] || (people[uid] = { uid, name: names[uid]?.name || 'Former member', country: names[uid]?.country || '', turns: [] });
-    const { fix, ...facts } = p;
-    x.turns.push({ at, len: t.len, ...facts, state: t.skip ? 'skip' : judge(p, t.len, rules), ...(fix ? { fixed: true } : {}) });
+    const { fix, part, ...facts } = p; const len = part ? part[1] - part[0] : t.len;
+    x.turns.push({ at, len, ...(part?.[0] ? { from: part[0] } : {}), ...facts, state: t.skip ? 'skip' : judge(p, len, rules), ...(fix ? { fixed: true } : {}) });
   }
   for (const x of Object.values(people)) x.turns.sort((a, b) => a.at.localeCompare(b.at));
   return Object.values(people).sort((a, b) => a.name.localeCompare(b.name));

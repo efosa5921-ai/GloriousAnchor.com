@@ -13,7 +13,7 @@ _Last updated 1 January 2027._
 |---|---|---|
 | News site, articles, church finder, quizzes, digest | Live, refreshed every hour | `scripts/build.js`, `src/` |
 | Members' sign-in, profiles, group links | Live, open to all | `src/members/members.js`, `scripts/lib/members.js` |
-| **Prayer altar**: members choose, change and swap weekly prayer times, for the weekdays, the weekend or single days; "Your prayer times" on every tab; pastors lead each one and can be let in first to offer; waiting lists; "I will miss the next one" | Live, open to every member since 1 January 2027 | `bridge/altar.js`, `src/members/altar.js` |
+| **Prayer altar**: members choose, change and swap weekly prayer times, for the weekdays, the weekend or single days, and for one hour, two or the whole three-hour watch; "Your prayer times" on every tab; pastors lead each one and can be let in first to offer; waiting lists; "I will miss the next one" | Live, open to every member since 1 January 2027 | `bridge/altar.js`, `src/members/altar.js` |
 | Prayer requests, notices, 31-day prayer guide, phone and email reminders, empty-room alert, own prayer record | Live, open to every member since 1 January 2027 | the same files |
 | **Register**: for the people an administrator puts on it, each prayer time present, late, absent or excused; corrections, rules, monthly download. Everybody else simply prays and is never marked | Live; only administrators see it | `bridge/register.js`, `src/members/altar.js` |
 | **Allowances**: the register worked out in units, in two payments a month (1st to 15th, 16th to the end), each with approval and download. Amounts are kept in the database only, never in this repository | Live; only administrators see it | `bridge/allowances.js`, `src/members/altar.js` |
@@ -111,6 +111,7 @@ the form on their sites, which has a robot check, so the owner sends those.
 - There is one founder, one international president, one leader of the pastors, one treasurer, one evangelism leader and one media leader in the whole organization. A role can be marked so ("Only one person in the whole organization"); the president's is not on the invitation's list.
 - Allowances are given twice a month (decided 2 January 2027): the 1st to the 15th, approved from the 16th, and the 16th to the end, approved from the 1st of the next month. The first must be approved before the second.
 - Everyone who receives an allowance belongs to one prayer watch, and to one only; they cannot take another. Those who only come to pray are free.
+- Only the leader of a watch keeps all three hours. Everybody else, the partners included, chooses one hour, two or three (owner, 2 January 2027; `bridge/hours.js`). Two partners may share a watch when their hours do not meet. An allowance that follows attendance goes with the hours: one hour of three is a third. That last rule was Claude's proposal; change it in `worth()` in `bridge/claims.js` if the owner says otherwise.
 - First name and last name are both required. Every group link is for every member (`membersApproval: false`).
 - "To confirm" on the altar page refreshes itself every minute while the page is open, and on coming back to it (2 January
   2027). Administrators are not yet told by email or phone when somebody asks.

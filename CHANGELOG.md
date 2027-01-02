@@ -4,6 +4,10 @@ author: The Glorious Anchor team
 summary: A running list of what has been added to the site, newest first.
 ---
 
+## 2 January 2027
+
+- **Pray for one hour, two or three.** On the prayer altar in the [members' area](/members/), you can now choose how long you will pray: one hour, two hours or a whole three-hour watch. Your reminder comes half an hour before your own hour. If you already have a time, nothing has changed; press **Change the day or hours** to shorten it.
+
 ## 1 January 2027
 
 - **Know Jesus.** A [new page](/know-jesus/) explains the good news of Jesus in four short steps, with a prayer, what to do next and 21 days in the Gospel of John. You can tell us you have given your life to Christ, or ask us to pray for you, without joining or signing in.

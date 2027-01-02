@@ -6,16 +6,18 @@
  *                  Administrators: who is waiting, confirming, refusing, the roles, and the link itself.
  *
  * Each time has one leader and one partner. `leads` is the leader's place; `single` on any other role is the partner's
- * place, so two different roles marked `single` cannot share a time.
+ * place, so two different roles marked `single` cannot share an hour. The leader takes the whole watch; everybody else may
+ * take some of its hours (hours.js), with that share of the units that follow attendance.
  *
  * Nothing happens by asking: only an administrator's confirmation puts somebody on the watch, on the register and among
  * those with units. The titles of the roles and their units are typed on the page and kept in altar/claims, which only
  * the bridge can read; they do not belong in this code. People who ask see the titles, never the units.
  *
- * altar/claims: { code, roles: [{ id, title, pray, weekend, fixed, leads, single }], all: { uid: { name, country, role, slot, days, at, state } } }
+ * altar/claims: { code, roles: [{ id, title, pray, weekend, fixed, leads, single }], all: { uid: { name, country, role, slot, days, hours, at, state } } }
  */
 import { Problem, getDoc, load, loadMany, change } from './store.js';
 import { BLANK } from './allowances.js';
+import { partFrom, hoursOf, overlap } from './hours.js';
 
 const EMPTY = { code: '', roles: [], all: {} };
 const no = (message, code = 'not-possible') => new Problem(409, code, message);
@@ -29,19 +31,20 @@ const holds = (book, uid) => [...new Set([...(book.people[uid]?.slots || []), ..
 const heldBy = (book, claims, role, uid) => Boolean(role?.only) && Object.entries(claims.all).some(([other, c]) => other !== uid && (c.state === 'confirmed' ? c.role : c.kept) === role.id && holds(book, other).length > 0);
 
 /** Why this role cannot be had at this time by this person, or '' when it can. `t` are the timetable's own tools. */
-function hindrance(book, claims, t, role, { slot, days }, uid) {
+function hindrance(book, claims, t, role, { slot, days, hours }, uid) {
   if (!role) return 'That role is no longer on the list.';
   if (heldBy(book, claims, role, uid)) return 'That role belongs to one person, who already has it.';
   if (!DAYS.includes(days) || !t.isSlot(book, slot) || !t.watches(slot, days).includes(slot)) return 'The timetable has changed since. Please choose the time again.';
-  const ids = t.watches(slot, days);
+  const ids = t.watches(slot, days); let mine; try { mine = (!role.leads && partFrom(hours, book.length)) || [0, book.length]; } catch { return 'The timetable has changed since. Please choose the time again.'; }
+  const meets = (theirs) => role.leads || overlap(mine, theirs);
   if (role.leads && ids.some((id) => book.slots[id]?.leader && book.slots[id].leader !== uid)) return 'Somebody else leads that time.';
   if (!role.leads && ids.some((id) => !book.people[uid]?.slots.includes(id) && Object.values(book.people).filter((p) => p.slots.includes(id)).length >= (book.slots[id]?.places || book.places))) return 'That time is full.';
   for (const [other, c] of Object.entries(claims.all)) {
     if (other === uid) continue;
     const clash = (id) => { const r = claims.roles.find((x) => x.id === id); return Boolean(r) && (role.leads ? Boolean(r.leads) : Boolean(role.single && r.single) && !r.leads); };
     // `kept`: the role somebody has until their new choice is confirmed.
-    if (clash(c.state === 'confirmed' ? c.role : c.kept) && holds(book, other).some((id) => ids.includes(id))) return 'Somebody already serves at that time.';
-    if (c.state === 'waiting' && clash(c.role) && t.watches(c.slot, c.days).some((id) => ids.includes(id))) return 'Somebody has already asked for that time.';
+    if (clash(c.state === 'confirmed' ? c.role : c.kept) && holds(book, other).some((id) => ids.includes(id) && meets(hoursOf(book.people[other], id, book.length)))) return 'Somebody already serves at that time.';
+    if (c.state === 'waiting' && clash(c.role) && t.watches(c.slot, c.days).some((id) => ids.includes(id)) && meets(c.hours || [0, book.length])) return 'Somebody has already asked for that time.';
   }
   return '';
 }
@@ -49,20 +52,25 @@ function hindrance(book, claims, t, role, { slot, days }, uid) {
 /** For somebody with the link, or who has asked before. */
 function forMember(book, claims, t, uid, code) {
   const mine = claims.all[uid]; const invited = Boolean(claims.code) && code === claims.code;
-  const own = !mine || mine.state === 'again' ? undefined : { title: claims.roles.find((r) => r.id === mine.role)?.title || '', slot: t.isSlot(book, mine.slot) ? mine.slot : undefined, days: mine.days, state: mine.state };
+  const own = !mine || mine.state === 'again' ? undefined : { title: claims.roles.find((r) => r.id === mine.role)?.title || '', slot: t.isSlot(book, mine.slot) ? mine.slot : undefined, days: mine.days, hours: mine.hours, state: mine.state };
   if (!invited) return { invited, mine: own, length: book.length };
   const hours = Array.from({ length: 24 / book.length }, (_, i) => String(i * book.length + book.first).padStart(2, '0'));
   const times = DAYS.flatMap((days) => hours.map((x) => ({ slot: `${days === 'weekend' ? 6 : 1}-${x}`, days })));
+  // The hours of a watch a role can still have: [] when none, nothing said when all of them.
+  const left = (r, x) => (!hindrance(book, claims, t, r, x, uid) ? null : r.leads || !r.single ? [] : Array.from({ length: book.length }, (_, n) => n).filter((n) => !hindrance(book, claims, t, r, { ...x, hours: [n, n + 1] }, uid)));
   return {
     invited, mine: own, length: book.length, roles: claims.roles.map((r) => ({ id: r.id, title: r.title, leads: r.leads, taken: heldBy(book, claims, r, uid) || undefined })),
-    times: times.map((x) => ({ ...x, closed: claims.roles.filter((r) => hindrance(book, claims, t, r, x, uid)).map((r) => r.id) })),
+    times: times.map((x) => { const some = claims.roles.map((r) => [r.id, left(r, x)]).filter(([, l]) => l); return { ...x, closed: some.filter(([, l]) => !l.length).map(([id]) => id), left: Object.fromEntries(some.filter(([, l]) => l.length)) }; }),
   };
 }
+
+/** The units that follow attendance: those of the role, or the part of them that goes with the hours taken. */
+function worth(role, c, length) { const all = c.days === 'weekend' ? role.weekend : role.pray; return c.hours && !role.leads ? Math.round((all * (c.hours[1] - c.hours[0]) * 100) / length) / 100 : all; }
 
 function forAdmin(book, claims, t) {
   const list = (state) => Object.entries(claims.all).filter(([, c]) => c.state === state).sort((a, b) => a[1].at.localeCompare(b[1].at)).map(([uid, c]) => {
     const role = claims.roles.find((r) => r.id === c.role); const had = holds(book, uid); const ids = t.isSlot(book, c.slot) ? t.watches(c.slot, c.days) : [];
-    return { uid, name: c.name, country: c.country, at: c.at, title: role?.title || '', leads: role?.leads || undefined, slot: ids.length ? c.slot : undefined, days: c.days, ...(state === 'waiting' ? { problem: hindrance(book, claims, t, role, c, uid) || undefined, only: role?.only || undefined, rivals: (role?.only && Object.entries(claims.all).filter(([other, x]) => other !== uid && x.state === 'waiting' && x.role === role.id).length) || undefined, gives: had.filter((id) => !ids.includes(id)), pray: role && (c.days === 'weekend' ? role.weekend : role.pray), fixed: role?.fixed } : {}) };
+    return { uid, name: c.name, country: c.country, at: c.at, title: role?.title || '', leads: role?.leads || undefined, slot: ids.length ? c.slot : undefined, days: c.days, hours: state === 'confirmed' ? book.people[uid]?.part?.[c.slot] : c.hours, ...(state === 'waiting' ? { problem: hindrance(book, claims, t, role, c, uid) || undefined, only: role?.only || undefined, rivals: (role?.only && Object.entries(claims.all).filter(([other, x]) => other !== uid && x.state === 'waiting' && x.role === role.id).length) || undefined, gives: had.filter((id) => !ids.includes(id)).map((id) => { const hours = book.people[uid]?.part?.[id]; return hours ? { id, hours } : id; }), pray: role && worth(role, c, book.length), fixed: role?.fixed } : {}) };
   });
   return { length: book.length, code: claims.code, roles: claims.roles, waiting: list('waiting'), confirmed: list('confirmed') };
 }
@@ -81,9 +89,10 @@ export async function claimsFor(env, who, body, t, now) {
       if (c.all[uid]?.state === 'confirmed') throw no('You are already confirmed. To change it, please speak to an administrator.');
       if (body.agreed !== true) throw no('Please tick the box about the record of your prayer times first.');
       const role = c.roles.find((r) => r.id === body.role); if (!role) throw no('Please choose your role.');
+      const hours = role.leads ? undefined : partFrom(body.hours, book.length);
       const wrong = hindrance(book, c, t, role, body, uid); if (wrong) throw no(`${wrong} Please choose another.`, 'full');
       if (!c.all[uid] && Object.keys(c.all).length >= 400) throw no('The list is full. Please speak to an administrator.');
-      c.all[uid] = { name: plain(who.profile.name, 80), country: plain(who.profile.country, 60), role: role.id, slot: body.slot, days: body.days, at: now.toISOString(), agreed: now.toISOString(), state: 'waiting', ...(c.all[uid]?.kept ? { kept: c.all[uid].kept } : {}) };
+      c.all[uid] = { name: plain(who.profile.name, 80), country: plain(who.profile.country, 60), role: role.id, slot: body.slot, days: body.days, ...(hours ? { hours } : {}), at: now.toISOString(), agreed: now.toISOString(), state: 'waiting', ...(c.all[uid]?.kept ? { kept: c.all[uid].kept } : {}) };
     });
     if (what === 'withdraw') await save((c) => {
       const x = c.all[uid]; if (!x || x.state === 'confirmed' || x.state === 'again') return false;
@@ -118,11 +127,11 @@ export async function claimsFor(env, who, body, t, now) {
     const role = claims.roles.find((r) => r.id === c.role);
     ({ data: latest } = await change(env, 'book', t.BOOK, (b) => {
       const wrong = hindrance(b, claims, t, role, c, body.uid); if (wrong) throw no(wrong);
-      t.place(b, who, { uid: body.uid, profile, slot: c.slot, days: c.days, leads: role.leads }, now);
+      t.place(b, who, { uid: body.uid, profile, slot: c.slot, days: c.days, leads: role.leads, hours: c.hours }, now);
       if (!b.marked[body.uid]) b.marked[body.uid] = now.toISOString();
     }));
     // Each step can safely be done again: if one of these fails, pressing Confirm once more finishes the work.
-    const pray = c.days === 'weekend' ? role.weekend : role.pray;
+    const pray = worth(role, c, book.length);
     await change(env, 'allowances', BLANK, (a) => {
       if (pray || role.fixed) a.people[body.uid] = { pray, fixed: role.fixed, group: c.days, name: plain(profile.name, 80) };
       else if (a.people[body.uid]) delete a.people[body.uid]; // a role without units: those of an earlier role do not stay

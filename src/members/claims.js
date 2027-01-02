@@ -77,10 +77,23 @@ function drawTimesFor() {
   })));
   box.replaceChildren(h('option', { value: '' }, !role ? 'Choose your role first' : open('weekdays') || open('weekend') ? 'Choose your prayer watch' : 'All taken: please tell whoever invited you'), ...(role ? [part('weekdays', 'Weekdays'), part('weekend', 'Weekend')].filter(Boolean) : []));
   box.value = was; if (!box.value || box.selectedOptions[0]?.disabled) box.value = '';
+  drawHours();
+}
+/** Whoever does not lead may take some of the hours of the watch; those that are gone are left out. */
+function drawHours() {
+  const box = $('cHours'); const was = box.value; const [days, slot] = $('cTime').value.split('|'); const all = lengthOf();
+  const role = C.roles.find((r) => r.id === $('cRole').value); const time = C.times.find((x) => x.days === days && x.slot === slot);
+  const few = Boolean(time && role && !role.leads && all > 1); $('cHoursRow').hidden = !few;
+  const left = time?.left?.[role?.id]; const free = ([a, b]) => !left || Array.from({ length: b - a }, (_, i) => a + i).every((n) => left.includes(n));
+  const list = few ? Array.from({ length: all }, (_, i) => all - i).flatMap((n) => Array.from({ length: all - n + 1 }, (_, a) => [a, a + n])).filter(free) : [];
+  box.replaceChildren(...list.map((x) => t.h('option', { value: x.join('-') }, `${x[1] - x[0] === all ? 'All ' : ''}${t.many(x[1] - x[0], 'hour')}: ${t.range(slot, days, x)}`)));
+  box.value = was; if (box.selectedIndex < 0) box.selectedIndex = 0;
   picked();
 }
+/** The hours chosen, or nothing for the whole watch. */
+function hours() { const x = $('cHoursRow').hidden ? [] : $('cHours').value.split('-').map(Number); return x.length === 2 && x[1] - x[0] < lengthOf() ? x : undefined; }
 /** The chosen time in full: a closed list on a phone cuts it short. */
-function picked() { const [days, slot] = $('cTime').value.split('|'); $('cPicked').textContent = slot ? `${t.said({ slot, days })}.` : ''; }
+function picked() { const [days, slot] = $('cTime').value.split('|'); $('cPicked').textContent = slot ? `${t.said({ slot, days, hours: hours() })}.` : ''; }
 let changing = false;
 function drawMine() {
   const box = $('cCard'); const mine = C?.mine; const { h, link } = t;
@@ -114,7 +127,7 @@ function drawAdmin() {
   const act = (body, done) => async () => { if (await call(body, done)) { drawAdmin(); if (body.do === 'confirm') t.reload(); } };
   const line = (p) => [h('strong', {}, p.name), h('span', { class: 'members__small' }, [emails.get(p.uid), p.country].filter(Boolean).join(' · ')), h('span', {}, `${p.title || 'No role'}${p.slot ? `: ${t.said(p)}` : ''}${p.leads ? ', leading' : ''}`)];
   $('cRows').replaceChildren(...L.waiting.map((p) => h('li', {}, ...line(p),
-    h('span', { class: 'members__small' }, `Confirming gives them ${number(p.pray)} for a full month of prayer times and ${number(p.fixed)} always, and puts them on the register.`),
+    h('span', { class: 'members__small' }, `${p.hours ? `They keep ${p.hours[1] - p.hours[0]} of the ${lengthOf()} hours. ` : ''}Confirming gives them ${number(p.pray)} for a full month of prayer times and ${number(p.fixed)} always, and puts them on the register.`),
     p.gives.length ? h('span', { class: 'altar__flag' }, `They give up what they have now: ${t.grouped(p.gives).map(t.said).join('; ')}.`) : null,
     p.only && !p.problem ? h('span', { class: 'altar__flag' }, `Only one person in the whole organization can be ${p.title}. Check the email address before you confirm.${p.rivals ? ` ${p.rivals === 1 ? 'Somebody else has' : `${p.rivals} others have`} asked for it too.` : ''}`) : null,
     p.problem ? h('span', { class: 'altar__flag' }, `${p.problem} Ask them to choose again.`) : null,
@@ -146,13 +159,13 @@ let wired = false;
 function wire() {
   if (wired) return; wired = true;
   $('cRetry').addEventListener('click', loadMine);
-  $('cRole').addEventListener('change', drawTimesFor); $('cTime').addEventListener('change', picked);
+  $('cRole').addEventListener('change', drawTimesFor); $('cTime').addEventListener('change', drawHours); $('cHours').addEventListener('change', picked);
   $('cForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target.elements; const [days, slot] = f.time.value.split('|');
     if (!f.role.value || !slot) { t.kit.say(f.role.value ? 'Please choose your prayer watch.' : 'Please choose your role.', true); return; }
     if (!f.agree.checked) { t.kit.say('Please tick the box about the record of your prayer times first.', true); return; }
     $('cSend').disabled = true; t.kit.say('Sending…');
-    if (await call({ do: 'ask', role: f.role.value, days, slot, agreed: true }, 'Thank you. An administrator will confirm it.')) { changing = false; f.agree.checked = false; drawMine(); window.scrollTo(0, 0); }
+    if (await call({ do: 'ask', role: f.role.value, days, slot, hours: hours(), agreed: true }, 'Thank you. An administrator will confirm it.')) { changing = false; f.agree.checked = false; drawMine(); window.scrollTo(0, 0); }
     $('cSend').disabled = false;
   });
   $('cWhich').addEventListener('change', pickRole);

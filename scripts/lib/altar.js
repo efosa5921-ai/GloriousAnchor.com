@@ -40,6 +40,10 @@ export const altarHome = () => `          <div id="hNotices"></div>
               </div>
               <label for="cTime">Your prayer watch <span class="members__opt">(in your own time)</span></label>
               <select id="cTime" name="time" required aria-describedby="cPicked"></select>
+              <div id="cHoursRow" hidden>
+                <label for="cHours">How many hours will you keep?</label>
+                <select id="cHours" name="hours" aria-describedby="cPicked"></select>
+              </div>
               <p class="members__small" id="cPicked" aria-live="polite"></p>
               <label class="members__check"><input type="checkbox" name="agree"> <span>I understand that a record is kept of whether I keep each of my prayer times, as the <a href="../privacy/#prayer-altar" target="_blank" rel="noopener">privacy notice</a> says. Only the administrators see it.</span></label>
               <button class="btn" type="submit" id="cSend">Send to an administrator</button>
@@ -64,7 +68,7 @@ export const altarNoticeForm = () => `          <form class="members__card" id="
 export const altarSections = () => `        <div id="tAltar" hidden>
           <div class="members__card">
             <h2>The prayer altar</h2>
-            <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week: the weekdays, the weekend, or single days. Weekdays and weekend are kept by different people, so choose one or the other.</p>
+            <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week: the weekdays, the weekend, or single days, and one hour or more. Whoever leads a watch keeps all of it. Weekdays and weekend are kept by different people, so choose one or the other.</p>
             <div id="aGate" hidden></div>
             <p class="altar__jump" id="aJump" hidden>Go to: <button type="button" class="members__link" data-to="aBoard">The times</button> <button type="button" class="members__link" data-to="aClaims" id="aJumpClaims">To confirm</button> <button type="button" class="members__link" data-to="aRegister">Register</button> <button type="button" class="members__link" data-to="aAllow">Allowances</button> <button type="button" class="members__link" data-to="aSetup">Set up</button></p>
             <h3>My prayer times</h3>
@@ -85,7 +89,11 @@ export const altarSections = () => `        <div id="tAltar" hidden>
               <button type="button" data-mode="weekend"><strong>Weekend</strong><small>Saturday and Sunday, GMT</small></button>
               <button type="button" data-mode="one"><strong>Single days</strong><small>One day at a time</small></button>
             </div>
-            <h3 class="altar__step">2. Which time?</h3>
+            <div id="aSpanBox" hidden>
+              <h3 class="altar__step">2. For how long?</h3>
+              <div class="altar__modes" id="aSpans" role="group" aria-label="For how long"></div>
+            </div>
+            <h3 class="altar__step" id="aWhich">2. Which time?</h3>
             <div class="altar__days" id="aDays" role="group" aria-label="Day of the week"></div>
             <h3 class="altar__dayname" id="aDayName"></h3>
             <ul class="altar__slots" id="aSlots"></ul>
@@ -115,7 +123,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
               <p class="members__tools" id="cLinkTools"></p>
             </details>
             <details class="altar__more"><summary>The roles to choose from</summary>
-              <p class="members__small">Those you invite see the names of the roles. They do not see the units.</p>
+              <p class="members__small">Those you invite see the names of the roles. They do not see the units. Whoever takes only some of the hours of a watch is given that part of the units for prayer times.</p>
               <form id="cRoles" novalidate>
                 <label for="cWhich">Role</label>
                 <select id="cWhich" name="which"></select>

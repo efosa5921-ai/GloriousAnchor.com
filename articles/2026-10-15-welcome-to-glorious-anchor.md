@@ -5,7 +5,7 @@ author: The Glorious Anchor team
 summary: One calm page for Christian news, teaching, video, podcasts and prophecy, a church finder near you, a daily digest and a Bible quiz. Here is how it works.
 image: https://gloriousanchor.com/assets/social.jpg
 keywords: Christian news aggregator, Christian news app, Christian teaching online, Christian podcasts, Bible quiz, find a church near me, Glorious Anchor, GAIN TV, GAIN Radio, Pentecostal news, charismatic Christian news, evangelistic ministries
-updated: 2027-01-01
+updated: 2027-01-02
 pinned: true
 ---
 
@@ -47,7 +47,7 @@ Glorious Anchor is part of the Glorious Anchor International Network, GAIN for s
 
 Members of GAIN have their own page. Tap **Members** at the top of the site, or open the [members' area](/members/), and sign in with your Google account or with a link sent to your email; there is no password to remember. After a short profile, press **Join the Prayer Room** to pray with us on Zoom at any time.
 
-The **prayer altar** is there too: choose a weekly prayer time, for the weekdays, the weekend or single days, shown on your own clock. You can change it, and say when you will miss one. We remind you by email half an hour before, and on your phone if you ask; you can turn off either. You can also ask others to pray for you, and follow a prayer guide for each day of the month.
+The **prayer altar** is there too: choose a weekly prayer time, for the weekdays, the weekend or single days, for one hour, two or three, shown on your own clock. You can change it, and say when you will miss one. We remind you by email half an hour before, and on your phone if you ask; you can turn off either. You can also ask others to pray for you, and follow a prayer guide for each day of the month.
 
 Your details are seen only by you and our administrators, and the [privacy notice](/privacy/) says what we keep and how to delete it.
 

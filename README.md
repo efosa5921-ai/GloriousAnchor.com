@@ -289,6 +289,9 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
   GMT of the first watch of a day, so the last one may run past midnight GMT; moving it moves everyone's watch with it), the places in each and how many one member may
   hold; then press Manage beside a time to name its leader, for one day, the weekday team, the weekend team or every day. A
   weekday team needs a limit of at least 5. Pastors can also offer to lead, and an administrator accepts.
+- **Hours within a watch** (`bridge/hours.js`): the leader keeps the whole watch; anybody else may take some of its hours,
+  kept as `people[uid].part[watch] = [from, to]` in hours from its start, and nothing for the whole watch. Reminders, the
+  register, the prayer clock, the partner's place and the units given on confirmation all go by those hours.
 - **The register** (`bridge/register.js`, `POST /register`, administrators only): for the people an administrator puts
   on it, whether each watch was kept. Everybody else simply prays and is never marked. Who is expected is noted when a
   watch begins (in `book.closing`), so later changes do not rewrite the past; about a quarter of an hour after it ends

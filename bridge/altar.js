@@ -24,6 +24,7 @@ import { allowancesFor, forgetAllowance } from './allowances.js';
 import { claimsFor, forgetClaim } from './claims.js';
 import { mailFor, queueMail, sendMail, forgetMail } from './mail.js';
 import { careDesk, tidyCare } from './care.js';
+import { partFrom, hoursOf, sameHours, setPart, tidyParts, fitPart } from './hours.js';
 
 const HOUR = 3600e3;
 const LENGTHS = [1, 2, 3, 4, 6];
@@ -40,7 +41,7 @@ export const BOOK = {
   open: false, requestsOpen: false, guideOpen: false, // each part is for administrators only until one of them opens it
   leadersOpen: false, // pastors may see the timetable and offer to lead, before it is open to every member
   slots: {}, // by watch: { leader, leaderName, name, places, offers: [{ uid, name, days }] }
-  people: {}, // by account: { name, country, slots, wants: [{ from, to, at }], away: { watch: start }, noted: { watch: when they told us }, news: [] }
+  people: {}, // by account: { name, country, slots, part: { watch: [from, to] } (hours.js), wants: [{ from, to, at, part }], away: { watch: start }, noted: { watch: when they told us }, news: [] }
   alert: [], // accounts to tell when the room is empty
   out: [], // messages waiting to be sent to phones
   mail: [], // watches whose reminders are waiting to be sent by email: [{ to, at }]
@@ -77,6 +78,7 @@ const person = (book, uid, profile) => {
 };
 /** Forget people who hold, want and are owed nothing. */
 function tidy(book) {
+  for (const p of Object.values(book.people)) tidyParts(p);
   for (const [uid, p] of Object.entries(book.people)) if (!p.slots.length && !p.wants.length && !p.news.length && !Object.keys(p.away).length) delete book.people[uid];
   for (const [id, s] of Object.entries(book.slots)) if (!s.leader && !s.name && !s.places && !s.offers?.length) delete book.slots[id];
 }
@@ -85,7 +87,7 @@ function tell(book, uid, news) {
   p.news = [...p.news, news].slice(-5);
   book.out.push({ to: [uid], ...news, until: new Date(Date.now() + 12 * HOUR).toISOString() });
 }
-const swap = (p, from, to) => { p.slots = [...p.slots.filter((s) => s !== from), to].sort(); if (from) delete p.away[from]; p.wants = p.wants.filter((w) => w.to !== to && !(from && w.from === from)); };
+const swap = (p, from, to, part) => { p.slots = [...p.slots.filter((s) => s !== from), to].sort(); setPart(p, to, part); if (from) delete p.away[from]; p.wants = p.wants.filter((w) => w.to !== to && !(from && w.from === from)); };
 
 /**
  * Give places to those waiting, first come first served, until nothing more can move: into a free place, or by
@@ -104,12 +106,12 @@ export function settle(book) {
       if ((w.from && !w.p.slots.includes(w.from)) || w.p.slots.includes(w.to) || book.slots[w.to]?.leader === w.uid || refused(w)) { w.p.wants = w.p.wants.filter((x) => x.to !== w.to); again = true; break; } // no longer makes sense
       if ((n[w.to] || 0) < placesIn(book, w.to)) {
         if (!w.from && w.p.slots.length >= book.most) continue;
-        swap(w.p, w.from, w.to); moved.push({ uid: w.uid, from: w.from, to: w.to }); again = true; break;
+        swap(w.p, w.from, w.to, w.part); moved.push({ uid: w.uid, from: w.from, to: w.to, hours: w.part }); again = true; break;
       }
       const other = w.from && waiting.find((x) => x.uid !== w.uid && x.from === w.to && x.to === w.from && x.p.slots.includes(x.from) && !w.p.slots.includes(x.from) && !x.p.slots.includes(w.from) && !refused(x));
       if (other) {
-        swap(w.p, w.from, w.to); swap(other.p, other.from, other.to);
-        moved.push({ uid: w.uid, from: w.from, to: w.to }, { uid: other.uid, from: other.from, to: other.to }); again = true; break;
+        swap(w.p, w.from, w.to, w.part); swap(other.p, other.from, other.to, other.part);
+        moved.push({ uid: w.uid, from: w.from, to: w.to, hours: w.part }, { uid: other.uid, from: other.from, to: other.to, hours: other.part }); again = true; break;
       }
     }
   }
@@ -121,18 +123,22 @@ export function settle(book) {
  * hours it covers; when only the start moves, every watch moves with its people, and stays on its day (in GMT).
  */
 function relength(book, length, first, now) {
-  const old = book.first;
+  const old = book.first; const was = book.length;
   const to = (id) => `${id[0]}-${String(Math.floor((Number(id.slice(2)) - old) / length) * length + first).padStart(2, '0')}`;
   const slots = {}; const heads = {};
   for (const [id, s] of Object.entries(book.slots)) if (s.leader) (heads[to(id)] = heads[to(id)] || new Set()).add(s.leader);
   if (Object.values(heads).some((x) => x.size > 1)) throw bad('Some watches that would become one have different leaders. Please take one of the two leaders off first, then change the length.');
   for (const [id, s] of Object.entries(book.slots).sort()) { const t = to(id); slots[t] = slots[t] ? { ...s, ...slots[t] } : s; }
   book.slots = slots; book.length = length; book.first = first;
+  // Somebody's hours stay the same hours of the day when the length changes, and the same part of the watch when only the start moves.
+  const fit = (id, part) => part && (was === length ? part : fitPart(part, Number(id.slice(2)) - Number(to(id).slice(2)), length));
   for (const [uid, p] of Object.entries(book.people)) {
+    const part = {}; const all = new Set(); for (const id of p.slots) { const t = to(id); const x = fit(id, p.part?.[id]); if (!x || part[t]) all.add(t); else part[t] = x; }
+    for (const t of all) delete part[t]; p.part = part;
     p.slots = [...new Set(p.slots.map(to))].filter((id) => slots[id]?.leader !== uid);
     const told = Object.entries(p.away).filter(([, at]) => new Date(at) > now); const noted = p.noted || {}; p.away = {}; p.noted = {}; // what they have told us still stands
     for (const [id, at] of told) { const d = new Date(at); d.setUTCHours(Number(to(id).slice(2))); p.away[to(id)] = d.toISOString(); if (noted[id]) p.noted[to(id)] = noted[id]; }
-    p.wants = p.wants.map((w) => ({ ...w, from: w.from && to(w.from), to: to(w.to) })).filter((w, i, all) => w.from !== w.to && !p.slots.includes(w.to) && all.findIndex((x) => x.to === w.to) === i);
+    p.wants = p.wants.map((w) => ({ ...w, from: w.from && to(w.from), to: to(w.to), part: fit(w.to, w.part) })).filter((w, i, all) => w.from !== w.to && !p.slots.includes(w.to) && all.findIndex((x) => x.to === w.to) === i);
   }
 }
 
@@ -164,7 +170,7 @@ function view(book, notices, { uid, profile, admin }, now) {
   const waits = {}; for (const p of Object.values(book.people)) for (const w of p.wants) waits[w.to] = (waits[w.to] || 0) + 1;
   const me = book.people[uid] || { slots: [], wants: [], away: {}, news: [] };
   const awayFrom = (p, id) => Boolean(p.away[id] && p.away[id] === nextStart(id, now, book.length).toISOString());
-  const inSlot = (id) => Object.entries(book.people).filter(([, p]) => p.slots.includes(id)).map(([who, p]) => ({ ...(admin ? { uid: who } : {}), name: p.name, country: p.country, away: awayFrom(p, id) || undefined })).sort((a, b) => a.name.localeCompare(b.name));
+  const inSlot = (id) => Object.entries(book.people).filter(([, p]) => p.slots.includes(id)).map(([who, p]) => ({ ...(admin ? { uid: who } : {}), name: p.name, country: p.country, hours: p.part?.[id], away: awayFrom(p, id) || undefined })).sort((a, b) => a.name.localeCompare(b.name));
   const ids = slotIds(book);
   return {
     ...base, length: book.length, first: book.first, places: book.places, most: book.most, pastor: isPastor(profile), joining: book.open || admin, settled: settled(book, { uid, admin }) || undefined,
@@ -172,8 +178,8 @@ function view(book, notices, { uid, profile, admin }, now) {
       const s = book.slots[id] || {};
       return { id, n: n[id] || 0, places: placesIn(book, id), waiting: waits[id] || undefined, leader: s.leaderName || undefined, name: s.name || undefined, offered: s.offers?.some((o) => o.uid === uid) || undefined, ...(admin ? { own: s.places, leaderId: s.leader || undefined, offers: s.offers?.length ? s.offers : undefined, people: inSlot(id) } : {}) };
     }),
-    mine: me.slots.filter((id) => ids.includes(id)).map((id) => ({ id, away: awayFrom(me, id) || undefined })),
-    wants: me.wants.map(({ from, to }) => ({ from: from || undefined, to })), news: me.news,
+    mine: me.slots.filter((id) => ids.includes(id)).map((id) => ({ id, hours: me.part?.[id], away: awayFrom(me, id) || undefined })),
+    wants: me.wants.map(({ from, to, part }) => ({ from: from || undefined, to, hours: part })), news: me.news,
     leads: ids.filter((id) => book.slots[id]?.leader === uid).map((id) => ({ id, away: awayFrom(me, id) || undefined, people: inSlot(id) })),
     ...(admin ? { alertMe: book.alert.includes(uid) } : {}),
   };
@@ -181,26 +187,30 @@ function view(book, notices, { uid, profile, admin }, now) {
 
 // What a member may do. Each changes the book and returns nothing, or false when there is nothing to change.
 const MEMBER = {
-  take(book, { uid, profile }, { slot }) {
-    const p = person(book, uid, profile);
+  take(book, { uid, profile }, { slot, hours }) {
+    const part = partFrom(hours, book.length); const p = person(book, uid, profile);
     if (p.slots.includes(slot) || book.slots[slot]?.leader === uid) throw bad('You already have that watch.');
     if (p.slots.length >= book.most) throw bad(`You can hold ${book.most} ${book.most === 1 ? 'watch' : 'watches'} at a time. Change one you have, or give one up first.`);
     if ((taken(book)[slot] || 0) >= placesIn(book, slot)) throw bad('That watch has just filled up. Choose another, or wait for a place in it.', 'full');
-    swap(p, null, slot);
+    swap(p, null, slot, part);
   },
-  /** Take the same hour on all the days of a team, in place of what is given up (`from`, on `fromDays`): all of it, or none. */
+  /**
+   * Take the same hours on all the days of a team, in place of what is given up (`from`, on `fromDays`): all of it, or
+   * none. For days they already have it changes only the hours.
+   */
   join(book, { uid, profile }, body) {
-    const p = person(book, uid, profile);
+    const part = partFrom(body.hours, book.length); const p = person(book, uid, profile);
     const given = body.from ? watches(body.from, teamOf(body, 'fromDays')).filter((id) => p.slots.includes(id)) : [];
     if (body.from && !given.length) throw bad('You no longer have the time you are changing from.');
     const kept = p.slots.filter((id) => !given.includes(id));
     const added = watches(body.slot, teamOf(body)).filter((id) => !kept.includes(id) && book.slots[id]?.leader !== uid);
-    if (!added.length || added.every((id) => given.includes(id)) && added.length === given.length) throw bad('You already have that time.');
+    const team = watches(body.slot, teamOf(body)).filter((id) => book.slots[id]?.leader !== uid); const other = team.some((id) => p.slots.includes(id) && !sameHours(p.part?.[id], part));
+    if (!other && (!added.length || added.every((id) => given.includes(id)) && added.length === given.length)) throw bad('You already have that time.');
     if (kept.length + added.length > book.most) throw bad(`You can hold ${book.most} ${book.most === 1 ? 'watch' : 'watches'} a week, and this would make ${kept.length + added.length}. Change the time you have, or give it up first.`);
     const n = taken(book);
     if (added.some((id) => !given.includes(id) && (n[id] || 0) >= placesIn(book, id))) throw bad('That time is full on one or more of those days. Choose another time, or choose single days.', 'full');
     for (const id of given) if (!added.includes(id)) delete p.away[id];
-    p.slots = [...kept, ...added].sort();
+    p.slots = [...kept, ...added].sort(); for (const id of team) setPart(p, id, part);
     p.wants = p.wants.filter((w) => !added.includes(w.to) && !(w.from && !p.slots.includes(w.from)));
   },
   leave(book, { uid }, body) {
@@ -210,18 +220,18 @@ const MEMBER = {
     p.wants = p.wants.filter((w) => !ids.includes(w.from));
   },
   /** Change one watch for another: at once when there is room, otherwise when a place comes free. */
-  move(book, { uid, profile }, { from, slot }) {
-    const p = person(book, uid, profile);
+  move(book, { uid, profile }, { from, slot, hours }) {
+    const part = partFrom(hours, book.length); const p = person(book, uid, profile);
     if (!p.slots.includes(from)) throw bad('You no longer have the watch you are changing from.');
     if (p.slots.includes(slot) || book.slots[slot]?.leader === uid) throw bad('You already have that watch.');
-    p.wants = [...p.wants.filter((w) => w.from !== from && w.to !== slot), { from, to: slot, at: Date.now() }];
+    p.wants = [...p.wants.filter((w) => w.from !== from && w.to !== slot), { from, to: slot, at: Date.now(), ...(part ? { part } : {}) }];
   },
   /** Wait for a place in a full watch, in addition to what they have. */
-  wait(book, { uid, profile }, { slot }) {
-    const p = person(book, uid, profile);
+  wait(book, { uid, profile }, { slot, hours }) {
+    const part = partFrom(hours, book.length); const p = person(book, uid, profile);
     if (p.slots.includes(slot) || book.slots[slot]?.leader === uid) throw bad('You already have that watch.');
     if (p.slots.length + p.wants.filter((w) => !w.from && w.to !== slot).length >= book.most) throw bad(`You can hold ${book.most} ${book.most === 1 ? 'watch' : 'watches'} at a time. To change one you have, press Change beside it.`);
-    p.wants = [...p.wants.filter((w) => w.to !== slot), { from: null, to: slot, at: Date.now() }];
+    p.wants = [...p.wants.filter((w) => w.to !== slot), { from: null, to: slot, at: Date.now(), ...(part ? { part } : {}) }];
   },
   unwait(book, { uid }, { slot }) {
     const p = book.people[uid];
@@ -298,22 +308,22 @@ const ADMIN = {
   },
   refuse(book, who, body) { for (const id of watches(body.slot, teamOf(body))) { const s = book.slots[id]; if (s) s.offers = (s.offers || []).filter((o) => o.uid !== body.uid); } },
   drop(book, who, body) {
-    const { slot, uid } = body; const days = teamOf(body);
+    const { slot, uid } = body; const days = teamOf(body); const hours = book.people[uid]?.part?.[slot];
     if (MEMBER.leave(book, { uid }, { slot, days }) === false) return false;
-    tell(book, uid, { kind: 'removed', slot, days });
+    tell(book, uid, { kind: 'removed', slot, days, hours });
   },
   alert(book, { uid }, { on }) { book.alert = [...book.alert.filter((x) => x !== uid), ...(on ? [uid] : [])]; },
 };
 
 /** Give somebody one time, to lead or to pray, in place of any they have: an administrator has confirmed what they asked for. */
-function place(book, admin, { uid, profile, slot, days, leads }, now) {
+function place(book, admin, { uid, profile, slot, days, leads, hours }, now) {
   const ids = watches(slot, days);
   for (const [id, s] of Object.entries(book.slots)) if (s.leader === uid && !(leads && ids.includes(id))) { delete s.leader; delete s.leaderName; }
-  const p = person(book, uid, profile); const had = p.slots;
-  p.wants = []; p.slots = leads ? [] : [...ids].sort(); for (const id of Object.keys(p.away)) if (!ids.includes(id)) delete p.away[id];
+  const p = person(book, uid, profile); const had = p.slots; const part = leads ? undefined : partFrom(hours, book.length); const other = !sameHours(p.part?.[slot], part);
+  p.wants = []; p.slots = leads ? [] : [...ids].sort(); p.part = {}; if (!leads) for (const id of ids) setPart(p, id, part); for (const id of Object.keys(p.away)) if (!ids.includes(id)) delete p.away[id];
   if (leads) ADMIN.leader(book, admin, { slot, days }, now, { uid, name: profile.name });
-  else if (ids.some((id) => !had.includes(id))) tell(book, uid, { kind: 'placed', slot, days });
-  for (const m of settle(book)) tell(book, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to });
+  else if (other || ids.some((id) => !had.includes(id))) tell(book, uid, { kind: 'placed', slot, days, hours: part });
+  for (const m of settle(book)) tell(book, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to, hours: m.hours });
   tidy(book);
 }
 
@@ -355,11 +365,13 @@ export async function claims(env, who, body, now = new Date()) {
 /** POST /care-desk */
 export async function desk(env, who, body) { who.admin = await isAdmin(env, who); return careDesk(env, who, body); }
 
-/** GET /watch. A watch counts as kept when its leader, or anybody on it, has not said they will miss the next one. */
+/** GET /watch. A watch counts as kept when its leader, or people who between them take all its hours, have not said they will miss the next one. */
 export const keptWatches = (book, now) => slotIds(book).filter((id) => {
   const next = nextStart(id, now, book.length).toISOString(); const comes = (uid) => book.people[uid]?.away?.[id] !== next;
   const leader = book.slots[id]?.leader;
-  return Boolean(leader && comes(leader)) || Object.entries(book.people).some(([uid, p]) => p.slots.includes(id) && comes(uid));
+  if (leader && comes(leader)) return true;
+  const there = Object.entries(book.people).filter(([uid, p]) => p.slots.includes(id) && comes(uid)).map(([, p]) => hoursOf(p, id, book.length));
+  return Array.from({ length: book.length }, (_, h) => h).every((h) => there.some(([a, b]) => a <= h && h < b));
 });
 export async function watchClock(env, now = new Date()) {
   return cached('watch', async () => {
@@ -410,7 +422,7 @@ export async function altar(env, who, body, now = new Date()) {
       if (body.slot === undefined && ['take', 'join', 'leave', 'move', 'wait', 'unwait', 'away', 'offer', 'slot', 'leader', 'refuse', 'drop'].includes(what)) throw bad('Please choose a watch.');
       if (act(b, who, body, now, chosen) === false) return false;
       if (['take', 'join', 'move', 'wait'].includes(what) && bothSets(b, who.uid)) throw bad('Weekday watches and weekend watches are kept by different people, so you can choose one or the other. To go over to the other, change or give up the time you have first.');
-      for (const m of settle(b)) if (!(m.uid === who.uid && (what === 'move' || what === 'wait') && m.to === body.slot)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to });
+      for (const m of settle(b)) if (!(m.uid === who.uid && (what === 'move' || what === 'wait') && m.to === body.slot)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to, hours: m.hours });
       tidy(b);
       return true;
     }));
@@ -553,11 +565,11 @@ async function push(env, keys, device, message, passes) {
 
 const at = (d, tz, long) => { const o = { hour: 'numeric', minute: '2-digit', ...(long ? { weekday: 'long' } : {}) }; try { return new Date(d).toLocaleString('en-US', { ...o, timeZone: tz || 'UTC' }); } catch { return `${new Date(d).toLocaleString('en-US', { ...o, timeZone: 'UTC' })} GMT`; } };
 /** The days of a team where the phone is: Monday 00:00 GMT is still Sunday evening in New York. */
-function teamDays({ slot, days }, tz, now) {
+function teamDays({ slot, days, hours }, tz, now) {
   if (days === 'daily') return 'Every day';
   const ids = watches(slot, days); const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // By the soonest day, and the same for all of them, so that a change of the clocks within the week cannot split a team.
-  const near = ids.map((id) => [id, nextStart(id, now)]).sort((a, b) => a[1] - b[1])[0]; const day = (zone) => names.indexOf(near[1].toLocaleDateString('en-US', { weekday: 'long', timeZone: zone }));
+  const near = ids.map((id) => [id, nextStart(id, now)]).sort((a, b) => a[1] - b[1])[0]; const day = (zone) => names.indexOf(new Date(+near[1] + (hours?.[0] || 0) * HOUR).toLocaleDateString('en-US', { weekday: 'long', timeZone: zone }));
   let local; try { local = day(tz || 'UTC'); } catch { local = day('UTC'); }
   const name = (id) => names[(Number(id[0]) + local - Number(near[0]) + 7) % 7];
   return `${name(ids[0])} ${days === 'weekend' ? 'and' : 'to'} ${name(ids[ids.length - 1])}`;
@@ -565,7 +577,8 @@ function teamDays({ slot, days }, tz, now) {
 /** A waiting message in plain words, with times in the time zone of the phone it is going to. */
 function words(item, tz, now) {
   const page = '/members/#altar';
-  const when = item.slot && (item.days ? `${teamDays(item, tz, now)}, ${at(nextStart(item.slot, now), tz)}` : at(nextStart(item.slot, now), tz, true));
+  const begins = item.slot && new Date(+nextStart(item.slot, now) + (item.hours?.[0] || 0) * HOUR); const long = item.hours ? ` (${item.hours[1] - item.hours[0]} ${item.hours[1] - item.hours[0] === 1 ? 'hour' : 'hours'})` : '';
+  const when = item.slot && (item.days ? `${teamDays(item, tz, now)}, ${at(begins, tz)}${long}` : `${at(begins, tz, true)}${long}`);
   if (item.kind === 'watch') return { title: 'Your prayer watch is about to begin', body: `It starts at ${at(item.at, tz)}. Open the members' area to join the Prayer Room.`, url: '/members/', tag: 'watch' };
   if (item.kind === 'empty') return { title: 'The Prayer Room is empty', body: `Nobody has come in for the watch that began at ${at(item.at, tz)}.`, url: '/members/', tag: 'empty' };
   if (item.kind === 'moved') return { title: 'You have your new prayer watch', body: `A place came free: ${when}, every week.`, url: page, tag: 'moved' };
@@ -631,15 +644,17 @@ export async function tick(env, now = new Date()) {
   if (!first) return ['no altar yet'];
   let book = { ...BOOK, ...first };
   if (book.open || book.leadersOpen || Object.keys(book.marked).length) { // those on the register are expected, whoever else may see the timetable
-    const len = book.length * HOUR; const start = begun(book, now); const next = new Date(+start + len);
-    if (next - now <= 30 * 60e3 && book.reminded !== next.toISOString()) {
-      const id = slotAt(next); const key = next.toISOString();
+    const len = book.length * HOUR; const start = begun(book, now);
+    // Each person is told half an hour before their own hours begin, which may be while the watch is going on.
+    const next = new Date(Math.floor(+now / HOUR) * HOUR + HOUR); const key = next.toISOString(); const of = begun(book, next); const into = Math.round((next - of) / HOUR);
+    const id = slotAt(of); const due = (b) => Object.entries(b.people).filter(([, p]) => p.slots.includes(id) && hoursOf(p, id, b.length)[0] === into && p.away[id] !== of.toISOString()).map(([uid]) => uid);
+    if (next - now <= 30 * 60e3 && book.reminded !== key && (!into || due(book).length)) {
       ({ data: book } = await change(env, 'book', BOOK, (b) => {
         if (b.reminded === key) return false;
         b.reminded = key;
         for (const p of Object.values(b.people)) for (const [s, when] of Object.entries(p.away)) if (new Date(when) < now - len) delete p.away[s];
-        const to = Object.entries(b.people).filter(([, p]) => p.slots.includes(id) && p.away[id] !== key).map(([uid]) => uid);
-        const leader = b.slots[id]?.leader; if (leader && b.people[leader]?.away[id] !== key) to.push(leader);
+        const to = due(b);
+        const leader = into ? '' : b.slots[id]?.leader; if (leader && b.people[leader]?.away[id] !== key) to.push(leader);
         for (const p of Object.values(b.people)) for (const s of Object.keys(p.noted || {})) if (!p.away[s]) delete p.noted[s];
         tidy(b);
         if (to.length) b.out.push({ to, kind: 'watch', at: key, until: new Date(+next + 10 * 60e3).toISOString() });
@@ -686,7 +701,7 @@ export async function forgetAltar(env, uid) {
     b.alert = b.alert.filter((x) => x !== uid);
     for (const m of b.mail || []) m.to = m.to.filter((x) => x !== uid);
     b.out = b.out.filter((o) => o.to === 'all' || (o.to = o.to.filter((x) => x !== uid)).length);
-    for (const m of settle(b)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to });
+    for (const m of settle(b)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to, hours: m.hours });
     tidy(b);
     return JSON.stringify(b) !== before;
   });
