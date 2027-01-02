@@ -28,10 +28,10 @@ test('only prayer times attended are counted, late ones in part, and what is alw
 test('the second payment settles what changed after the first was approved', () => {
   const p = { pray: 4, fixed: 0, group: 'weekdays' }; const pay = (turns, half, given, who = p) => work(who, turns, '2027-01', half, set, given);
   const first = pay(on(A), 1); const down = [...on(A), ...on(B.slice(1)), ...on(B.slice(0, 1), 'skip')]; // the room was down once, later in the month
-  const second = pay(down, 2, first.share); assert.equal(first.amount + second.amount, 400, 'nobody loses by it'); assert.ok(second.settled > 0);
-  const wrong = pay([...on(A.slice(1)), ...on(A.slice(0, 1), 'absent')], 1); const put = pay(on([...A, ...B]), 2, wrong.share); assert.equal(wrong.amount + put.amount, 400, 'an absence put right'); assert.equal(put.settled, 0.19);
-  assert.equal(pay(on([...A, ...B]), 2, first.share).settled, 0); assert.equal(pay(on(A.slice(0, 2)), 2, first.share).amount, 0, 'never below nothing');
-  assert.equal(pay(on([...A, ...B]), 2, first.share, { ...p, pray: 8 }).amount, Math.round((800 * 10) / 21), 'new units are not given backwards');
+  const second = pay(down, 2, { ...p, ...first }); assert.equal(first.amount + second.amount, 400, 'nobody loses by it'); assert.ok(second.settled > 0);
+  const wrong = pay([...on(A.slice(1)), ...on(A.slice(0, 1), 'absent')], 1); const put = pay(on([...A, ...B]), 2, { ...p, ...wrong }); assert.equal(wrong.amount + put.amount, 400, 'an absence put right'); assert.equal(put.settled, 0.19);
+  assert.equal(pay(on([...A, ...B]), 2, { ...p, ...first }).settled, 0); assert.equal(pay(on(A.slice(0, 2)), 2, { ...p, ...first }).amount, 0, 'never below nothing');
+  assert.equal(pay(on([...A, ...B]), 2, { ...p, ...first }, { ...p, pray: 8 }).amount, Math.round((800 * 10) / 21), 'new units are not given backwards');
 });
 
 test('from the Prayer Room to two approved payments, which later changes leave alone', async () => {

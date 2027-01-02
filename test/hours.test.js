@@ -1,6 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { altar, allowances, claims, register, tick, keptWatches, watches, BOOK } from '../bridge/altar.js';
+import { altar, allowances, claims, register, tick, keptWatches, keptHours, watches, BOOK } from '../bridge/altar.js';
 import { held } from '../bridge/store.js';
 import { partFrom, fitPart } from '../bridge/hours.js';
 import { fakeStore } from './fake-store.js';
@@ -20,7 +20,7 @@ const run = async (from, to) => { for (let t = +from; t <= +to; t += 2 * 60e3) a
 test('hours are whole, inside the watch, and nothing is kept for all of it', () => {
   assert.deepEqual([partFrom(undefined, 3), partFrom([0, 3], 3), partFrom([1, 2], 3)], [undefined, undefined, [1, 2]]);
   for (const v of [[0, 4], [2, 2], [-1, 1], [0.5, 1], ['0', '1'], [1], 'x', { 0: 0 }]) assert.throws(() => partFrom(v, 3), /choose your hours again/);
-  assert.deepEqual([fitPart([1, 2], 3, 6), fitPart([1, 2], 0, 1), fitPart([0, 1], 0, 1)], [[4, 5], undefined, undefined]);
+  assert.deepEqual([fitPart([1, 2], 3, 6), fitPart([1, 2], 0, 1), fitPart([0, 1], 0, 1), fitPart([1, 2], 1, 2)], [[4, 5], undefined, undefined, [1, 2]]);
 });
 
 test('one hour, two or three: chosen for a team, changed in place, and given up', async () => {
@@ -70,7 +70,7 @@ test('the register looks only at the hours somebody took', async () => {
 
 test('the prayer clock counts a watch as kept when all its hours are', () => {
   const book = { ...structuredClone(BOOK), length: 3, first: 2, people: { a: { slots: ['1-14', '2-14'], part: { '1-14': [0, 1], '2-14': [0, 1] }, away: {} }, b: { slots: ['1-14'], part: { '1-14': [1, 3] }, away: {} } } };
-  assert.deepEqual(keptWatches(book, E), ['1-14']);
+  assert.deepEqual(keptWatches(book, E), ['1-14']); assert.deepEqual(keptHours(book, E), ['1-14', '1-15', '1-16', '2-14'], 'and every hour that somebody has is shown');
 });
 
 test('a longer or shorter watch keeps the same hours of the day', async () => {
@@ -93,3 +93,58 @@ test('invited: a partner takes some hours, for that part of the units; another m
   await assert.rejects(act('ama', { do: 'join', slot: '1-14', days: 'weekdays' }), /given by an administrator/);
 });
 const roles3 = (...r) => r.map((x) => x.id);
+
+test('a shorter watch: everybody keeps the hour they begin at, leaders too, and is told only when something changed', async () => {
+  await fresh(); await act('boss', { do: 'leader', slot: '1-14', uid: P.boss.uid }); await act('ama', { do: 'take', slot: '1-14', hours: [0, 1] }); await act('kofi', { do: 'take', slot: '1-14', hours: [1, 2] }); await act('esi', { do: 'take', slot: '1-14', hours: [2, 3] });
+  await act('boss', { do: 'settings', length: 1, first: 0, places: 20, most: 5 }); assert.deepEqual([...await Promise.all(['ama', 'kofi', 'esi'].map(async (n) => mine(await act(n, { do: 'see' }))))], [['1-14'], ['1-15'], ['1-16']]);
+  const boss = await act('boss', { do: 'see' }); assert.deepEqual([boss.leads.map((l) => l.id), boss.news.at(-1).kind, (await act('ama', { do: 'see' })).news], [['1-14'], 'shifted', []]);
+});
+test('a longer watch never makes somebody take all of it who took a part', async () => {
+  await fresh(); await act('ama', { do: 'take', slot: '1-14', hours: [0, 1] }); await act('ama', { do: 'take', slot: '1-17', hours: [0, 1] }); await act('kofi', { do: 'take', slot: '1-14', hours: [0, 1] });
+  await act('boss', { do: 'settings', length: 6, first: 3, places: 20, most: 5 }); assert.deepEqual([mine(await act('kofi', { do: 'see' })), mine(await act('ama', { do: 'see' }))], [['1-09 5-6'], ['1-09 5-6', '1-15 2-3']]);
+});
+
+// Money: made-up units. February 2027 has twenty weekdays and eight days of weekends.
+const F = (d, t) => new Date(`2027-02-${String(d).padStart(2, '0')}T${t}:00Z`); const feb = (from, to, weekend = false) => Array.from({ length: to - from + 1 }, (_, i) => from + i).filter((d) => [0, 6].includes(F(d, '12:00').getUTCDay()) === weekend);
+const pay = (body, now) => allowances(s.env, P.boss, body, now); const near = (a, b, why) => assert.ok(Math.abs(a - b) < 0.011, `${why || ''} ${a} is not ${b}`);
+const came = async (d, from, to, length = 3) => { await tick(s.env, F(d, '14:02')); s.visit(`v${d}`, P.ama.uid, F(d, from).toISOString(), F(d, to).toISOString()); for (const m of [14, 16, 18]) await tick(s.env, F(d, `${14 + length}:${m}`)); };
+async function invited() {
+  await fresh(); await pay({ do: 'settings', unit: 100, currency: 'USD', rate: 1, late: 100, excused: 0 }, E); await claims(s.env, P.boss, { do: 'role', title: 'Partner', pray: 3, weekend: 1.5, fixed: 0, single: true }, E); const { code, roles: [r] } = await claims(s.env, P.boss, { do: 'link', on: true }, E);
+  return async (hours, now, days = 'weekdays') => { if (s.book().people[P.ama.uid]) await claims(s.env, P.boss, { do: 'again', uid: P.ama.uid }, now); await claims(s.env, P.ama, { do: 'ask', code, role: r.id, slot: days === 'weekend' ? '6-14' : '1-14', days, hours, agreed: true }, now); const x = (await claims(s.env, P.boss, { do: 'list' }, now)).waiting[0]; await claims(s.env, P.boss, { do: 'confirm', uid: x.uid, at: x.at }, now); };
+}
+const ama = async (half, now = F(28, '23:59')) => (await pay({ month: '2027-02', half }, now)).rows.find((x) => x.name === 'ama');
+
+test('prayer times kept before the hours were changed are worth what was agreed then', async () => {
+  const go = await invited(); await go(undefined, E); for (const d of feb(1, 10)) await came(d, '14:00', '17:00'); await go([0, 1], F(10, '20:00')); for (const d of feb(11, 28)) await came(d, '14:00', '15:00');
+  near((await ama(1)).units, (8 * 3 + 3) / 20); await pay({ do: 'approve', month: '2027-02', half: 1 }, F(16, '09:00')); near((await ama(2)).units, 9 / 20); assert.equal((await ama(2)).settled, 0);
+});
+test('from weekdays to the weekend in one month: each by its own full month', async () => {
+  const go = await invited(); await go(undefined, E); for (const d of feb(1, 10)) await came(d, '14:00', '17:00'); await go(undefined, F(10, '20:00'), 'weekend'); for (const d of feb(11, 28, true)) await came(d, '14:00', '17:00');
+  near((await ama(1)).units + (await ama(2)).units, (8 / 20) * 3 + (6 / 8) * 1.5);
+});
+test('one hour stays one hour when the watches become longer or shorter', async () => {
+  for (const length of [1, 6]) { const go = await invited(); await go([0, 1], E); await act('boss', { do: 'settings', length, first: 2 % length, places: 20, most: 5 }, new Date('2027-01-31T12:30:00Z')); for (const d of feb(1, 15)) await came(d, '14:00', '15:00', length); near((await ama(1)).units, 11 / 20, `length ${length}:`); }
+});
+test('units typed by hand: saving them again changes nothing, and mixed hours never come to more than the month', async () => {
+  await fresh(); await pay({ do: 'settings', unit: 100, currency: 'USD', rate: 1, late: 100, excused: 0 }, E); await register(s.env, P.boss, { do: 'mark', uid: P.ama.uid, on: true }, E); await pay({ do: 'person', uid: P.ama.uid, pray: 3, fixed: 0, group: 'weekdays' }, E); await act('ama', { do: 'join', slot: '1-14', days: 'weekdays', hours: [0, 1] });
+  for (const d of feb(1, 15)) await came(d, '14:00', '15:00'); const was = (await ama(1)).units; await pay({ do: 'person', uid: P.ama.uid, pray: 3, fixed: 1, group: 'weekdays' }, F(16, '09:00')); near((await ama(1)).units, was + 0.5);
+  await fresh(); await pay({ do: 'settings', unit: 100, currency: 'USD', rate: 1, late: 100, excused: 0 }, E); await act('ama', { do: 'join', slot: '1-14', days: 'weekdays' }); await act('ama', { do: 'join', slot: '1-14', hours: [0, 1] }); await register(s.env, P.boss, { do: 'mark', uid: P.ama.uid, on: true }, E); await pay({ do: 'person', uid: P.ama.uid, pray: 3, fixed: 0, group: 'weekdays' }, E);
+  for (const d of feb(1, 28)) await came(d, '14:00', '17:00'); near((await ama(1)).units + (await ama(2)).units, 3);
+});
+test('what is always given begins when somebody begins, and a first payment for nobody holds nothing up', async () => {
+  const go = await invited(); await go(undefined, F(18, '10:00')); await pay({ do: 'person', uid: P.ama.uid, pray: 3, fixed: 2, group: 'weekdays' }, F(18, '11:00'));
+  const now = new Date('2027-03-01T09:00:00Z'); const jan = await pay({ month: '2027-01', half: 2 }, now); assert.deepEqual([jan.rows, jan.halves], [[], ['none', 'none']]); await assert.rejects(pay({ do: 'approve', month: '2027-01', half: 2 }, now), /nothing to approve/);
+  const feb2 = await pay({ do: 'approve', month: '2027-02', half: 2 }, now); assert.ok(feb2.approved); assert.deepEqual([feb2.halves, feb2.rows[0].units], [['none', 'approved'], 1]);
+});
+test('somebody forgotten in the first payment is given both halves of what is always given', async () => {
+  await fresh(); await pay({ do: 'settings', unit: 100, currency: 'USD', rate: 1, late: 100, excused: 0 }, E); for (const n of ['ama', 'kofi']) await register(s.env, P.boss, { do: 'mark', uid: P[n].uid, on: true }, E); await pay({ do: 'person', uid: P.kofi.uid, pray: 0, fixed: 1, group: 'weekdays' }, E);
+  await pay({ do: 'approve', month: '2027-02', half: 1 }, F(16, '09:00')); await pay({ do: 'person', uid: P.ama.uid, pray: 0, fixed: 2, group: 'weekdays' }, F(17, '09:00')); assert.equal((await ama(2)).units, 2);
+});
+
+test('changed, confirmed or excused while the watch is on, before their own hour: the register goes by how it stands', async () => {
+  const seen = async () => (await register(s.env, P.boss, { do: 'see', month: '2027-02' }, F(1, '18:00'))).people[0].turns.map((t) => [t.state, t.len, t.from]);
+  let go = await invited(); await go(undefined, E); await tick(s.env, F(1, '14:02')); await go([2, 3], F(1, '14:40')); s.visit('a', P.ama.uid, F(1, '16:00').toISOString(), F(1, '17:00').toISOString()); await run(F(1, '17:14'), F(1, '17:18')); assert.deepEqual(await seen(), [['present', 1, 2]]);
+  go = await invited(); await tick(s.env, F(1, '14:02')); await go([2, 3], F(1, '14:40')); s.visit('a', P.ama.uid, F(1, '16:00').toISOString(), F(1, '17:00').toISOString()); await run(F(1, '17:14'), F(1, '17:18')); assert.deepEqual(await seen(), [['present', 1, 2]], 'their first prayer time counts');
+  go = await invited(); await register(s.env, P.boss, { do: 'rules', late: 5, stay: 50, notice: 1 }, E); await go([2, 3], E); await tick(s.env, F(1, '14:02')); await act('ama', { do: 'away', slot: '1-14', on: true }, F(1, '14:20')); await run(F(1, '17:14'), F(1, '17:18')); assert.deepEqual(await seen(), [['excused', 1, 2]]);
+  go = await invited(); await go([0, 1], E); await tick(s.env, F(1, '14:02')); s.visit('a', P.ama.uid, F(1, '14:00').toISOString(), F(1, '15:00').toISOString()); await go([2, 3], F(1, '15:10')); await run(F(1, '17:14'), F(1, '17:18')); assert.deepEqual(await seen(), [['present', 1, undefined]], 'somebody who has had their prayer time is not expected twice');
+});

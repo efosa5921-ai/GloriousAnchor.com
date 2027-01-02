@@ -46,12 +46,26 @@ export function expected(book, start) {
   const id = slotAt(start); const key = start.toISOString(); const who = {};
   for (const [uid, since] of Object.entries(book.marked)) {
     const lead = book.slots[id]?.leader === uid; const p = book.people[uid];
-    if (since > key || !(lead || p?.slots.includes(id))) continue;
+    if (!(lead || p?.slots.includes(id))) continue;
     const part = lead ? undefined : p?.part?.[id]; const mine = new Date(+start + hoursOf(lead ? null : p, id, book.length)[0] * HOUR);
+    if (since > mine.toISOString()) continue;
     const told = p?.away[id] === key ? Math.floor((mine - new Date(p.noted?.[id] || mine)) / 60e3) : -1;
     who[uid] = { name: p?.name || book.slots[id]?.leaderName || '', country: p?.country || '', ...(lead ? { lead } : {}), ...(part ? { part } : {}), ...(told >= 0 ? { told } : {}) };
   }
   return who;
+}
+
+/**
+ * Something about this person changed while a watch is going on. If their own hours in it have not begun, they are expected
+ * as it stands now: at the new hours, for the first time, or after telling us that they cannot come.
+ */
+export function recheck(book, uid, now) {
+  const start = begun(book, now); const key = start.toISOString(); if (!uid || (book.frozen !== key && now - start <= HOUR / 2)) return; // not noted yet: it will be, as it stands
+  const e = expected(book, start)[uid]; if (!e || +start + (e.part?.[0] || 0) * HOUR <= +now) return;
+  const item = book.closing.find((c) => c.at === key); const old = item?.who[uid];
+  if (old && +start + (old.part?.[1] || book.length) * HOUR <= +now) return; // they have had their prayer time
+  book.frozen = key;
+  if (item) item.who[uid] = e; else book.closing.push({ at: key, len: book.length, who: { [uid]: e } });
 }
 
 /** Every two minutes, before anything is sent: it cannot wait until a long notice has gone out. `BOOK` is the empty timetable. */
@@ -105,7 +119,7 @@ export async function readMonth(env, month, rules) {
   for (const d of days) for (const [at, t] of Object.entries(docs[d]?.turns || {})) for (const [uid, p] of Object.entries(t.people)) {
     const x = people[uid] || (people[uid] = { uid, name: names[uid]?.name || 'Former member', country: names[uid]?.country || '', turns: [] });
     const { fix, part, ...facts } = p; const len = part ? part[1] - part[0] : t.len;
-    x.turns.push({ at, len, ...(part?.[0] ? { from: part[0] } : {}), ...facts, state: t.skip ? 'skip' : judge(p, len, rules), ...(fix ? { fixed: true } : {}) });
+    x.turns.push({ at, len, ...(part?.[0] ? { from: part[0] } : {}), ...(part ? { of: t.len } : {}), ...facts, state: t.skip ? 'skip' : judge(p, len, rules), ...(fix ? { fixed: true } : {}) });
   }
   for (const x of Object.values(people)) x.turns.sort((a, b) => a.at.localeCompare(b.at));
   return Object.values(people).sort((a, b) => a.name.localeCompare(b.name));
@@ -119,7 +133,7 @@ export async function registerFor(env, who, body, BOOK, now) {
     if (!/^[A-Za-z0-9]{6,128}$/.test(body.uid)) throw new Problem(409, 'not-possible', 'Please choose somebody from the list.');
     if (body.on === true && !(await getDoc(env, `members/${body.uid}`, who.token))) throw new Problem(409, 'not-possible', 'That member has deleted their profile.');
     await change(env, 'book', BOOK, (b) => {
-      if (body.on === true) { if (b.marked[body.uid]) return false; b.marked[body.uid] = now.toISOString(); if (b.people[body.uid]) b.people[body.uid].wants = []; } else { if (!b.marked[body.uid]) return false; delete b.marked[body.uid]; }
+      if (body.on === true) { if (b.marked[body.uid]) return false; b.marked[body.uid] = now.toISOString(); if (b.people[body.uid]) b.people[body.uid].wants = []; recheck(b, body.uid, now); } else { if (!b.marked[body.uid]) return false; delete b.marked[body.uid]; }
       return true;
     });
   } else if (what === 'rules') {

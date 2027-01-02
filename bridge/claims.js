@@ -16,7 +16,8 @@
  * altar/claims: { code, roles: [{ id, title, pray, weekend, fixed, leads, single }], all: { uid: { name, country, role, slot, days, hours, at, state } } }
  */
 import { Problem, getDoc, load, loadMany, change } from './store.js';
-import { BLANK } from './allowances.js';
+import { BLANK, history, hoursKept } from './allowances.js';
+import { recheck } from './register.js';
 import { partFrom, hoursOf, overlap } from './hours.js';
 
 const EMPTY = { code: '', roles: [], all: {} };
@@ -129,11 +130,13 @@ export async function claimsFor(env, who, body, t, now) {
       const wrong = hindrance(b, claims, t, role, c, body.uid); if (wrong) throw no(wrong);
       t.place(b, who, { uid: body.uid, profile, slot: c.slot, days: c.days, leads: role.leads, hours: c.hours }, now);
       if (!b.marked[body.uid]) b.marked[body.uid] = now.toISOString();
+      recheck(b, body.uid, now);
     }));
     // Each step can safely be done again: if one of these fails, pressing Confirm once more finishes the work.
     const pray = worth(role, c, book.length);
     await change(env, 'allowances', BLANK, (a) => {
-      if (pray || role.fixed) a.people[body.uid] = { pray, fixed: role.fixed, group: c.days, name: plain(profile.name, 80) };
+      const old = a.people[body.uid]; const next = { pray, group: c.days, hours: hoursKept(latest, body.uid) };
+      if (pray || role.fixed) a.people[body.uid] = { ...next, fixed: role.fixed, name: plain(profile.name, 80), since: old?.since || latest.marked[body.uid], was: history(old, next, hoursKept(book, body.uid), now) };
       else if (a.people[body.uid]) delete a.people[body.uid]; // a role without units: those of an earlier role do not stay
       else return false;
     });

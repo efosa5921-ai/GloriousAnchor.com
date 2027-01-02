@@ -19,7 +19,7 @@
  * A watch is named by its day and hour in universal time: "1-03" is Monday 03:00 GMT. The page shows local time.
  */
 import { Problem, getDoc, load, change, cached } from './store.js';
-import { RULES, begun, expected, noteExpected, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
+import { RULES, begun, recheck, expected, noteExpected, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
 import { allowancesFor, forgetAllowance } from './allowances.js';
 import { claimsFor, forgetClaim } from './claims.js';
 import { mailFor, queueMail, sendMail, forgetMail } from './mail.js';
@@ -118,28 +118,42 @@ export function settle(book) {
   return moved;
 }
 
+/** When each person prays, as it stands: to see afterwards for whom it has changed. */
+function timesOf(book) {
+  const all = {}; const add = (uid, id, [a, b]) => { (all[uid] = all[uid] || []).push(`${id[0]} ${Number(id.slice(2)) + a}-${Number(id.slice(2)) + b}`); };
+  for (const [uid, p] of Object.entries(book.people)) for (const id of p.slots) add(uid, id, hoursOf(p, id, book.length));
+  for (const [id, s] of Object.entries(book.slots)) if (s.leader) add(s.leader, id, [0, book.length]);
+  return Object.fromEntries(Object.entries(all).map(([uid, x]) => [uid, x.sort().join()]));
+}
+
 /**
- * Change how long a watch lasts, or the hour the first one starts. A longer or shorter watch takes in the people of the
- * hours it covers; when only the start moves, every watch moves with its people, and stays on its day (in GMT).
+ * Change how long a watch lasts, or the hour the first one starts. With another length everybody goes to the watch that
+ * covers the hour they begin at now; when only the start moves, every watch moves with its people. Both stay on their
+ * day (in GMT), and whoever now prays at another time is told.
  */
 function relength(book, length, first, now) {
-  const old = book.first; const was = book.length;
-  const to = (id) => `${id[0]}-${String(Math.floor((Number(id.slice(2)) - old) / length) * length + first).padStart(2, '0')}`;
+  const old = book.first; const was = book.length; const before = timesOf(book);
+  const to = (id, after = 0) => { // `after`: the hour of the watch at which somebody begins
+    const h = Number(id.slice(2)); const at = was === length ? h - old + first : Math.max(0, Math.floor((Math.min(23, h + after) - first) / length)) * length + first;
+    return `${id[0]}-${String(at).padStart(2, '0')}`;
+  };
   const slots = {}; const heads = {};
   for (const [id, s] of Object.entries(book.slots)) if (s.leader) (heads[to(id)] = heads[to(id)] || new Set()).add(s.leader);
   if (Object.values(heads).some((x) => x.size > 1)) throw bad('Some watches that would become one have different leaders. Please take one of the two leaders off first, then change the length.');
   for (const [id, s] of Object.entries(book.slots).sort()) { const t = to(id); slots[t] = slots[t] ? { ...s, ...slots[t] } : s; }
   book.slots = slots; book.length = length; book.first = first;
   // Somebody's hours stay the same hours of the day when the length changes, and the same part of the watch when only the start moves.
-  const fit = (id, part) => part && (was === length ? part : fitPart(part, Number(id.slice(2)) - Number(to(id).slice(2)), length));
+  const fit = (id, part) => part && (was === length ? part : fitPart(part, Number(id.slice(2)) - Number(to(id, part[0]).slice(2)), length));
   for (const [uid, p] of Object.entries(book.people)) {
-    const part = {}; const all = new Set(); for (const id of p.slots) { const t = to(id); const x = fit(id, p.part?.[id]); if (!x || part[t]) all.add(t); else part[t] = x; }
-    for (const t of all) delete part[t]; p.part = part;
-    p.slots = [...new Set(p.slots.map(to))].filter((id) => slots[id]?.leader !== uid);
+    const mine = (id) => to(id, p.part?.[id]?.[0]); const all = {};
+    for (const id of p.slots) { const t = mine(id); const x = fit(id, p.part?.[id]) || [0, length]; all[t] = all[t] ? [Math.min(all[t][0], x[0]), Math.max(all[t][1], x[1])] : x; } // two times that are now in one watch: from the first to the last
+    p.slots = Object.keys(all).sort(); const had = p.part; p.part = {}; for (const [t, x] of Object.entries(all)) setPart(p, t, x[1] - x[0] === length ? undefined : x);
+    p.slots = p.slots.filter((id) => slots[id]?.leader !== uid);
     const told = Object.entries(p.away).filter(([, at]) => new Date(at) > now); const noted = p.noted || {}; p.away = {}; p.noted = {}; // what they have told us still stands
-    for (const [id, at] of told) { const d = new Date(at); d.setUTCHours(Number(to(id).slice(2))); p.away[to(id)] = d.toISOString(); if (noted[id]) p.noted[to(id)] = noted[id]; }
-    p.wants = p.wants.map((w) => ({ ...w, from: w.from && to(w.from), to: to(w.to), part: fit(w.to, w.part) })).filter((w, i, all) => w.from !== w.to && !p.slots.includes(w.to) && all.findIndex((x) => x.to === w.to) === i);
+    for (const [id, at] of told) { const d = new Date(at); const t = to(id, had?.[id]?.[0]); d.setUTCHours(Number(t.slice(2))); p.away[t] = d.toISOString(); if (noted[id]) p.noted[t] = noted[id]; }
+    p.wants = p.wants.map((w) => ({ ...w, from: w.from && to(w.from), to: to(w.to, w.part?.[0]), part: fit(w.to, w.part) })).filter((w, i, all) => w.from !== w.to && !p.slots.includes(w.to) && all.findIndex((x) => x.to === w.to) === i);
   }
+  for (const [uid, x] of Object.entries(timesOf(book))) if (before[uid] !== x) tell(book, uid, { kind: 'shifted' });
 }
 
 const isPastor = (profile) => ['Pastor', 'Head of ministry'].includes(profile.role) || (profile.teams || []).includes('pastors');
@@ -176,7 +190,8 @@ function view(book, notices, { uid, profile, admin }, now) {
     ...base, length: book.length, first: book.first, places: book.places, most: book.most, pastor: isPastor(profile), joining: book.open || admin, settled: settled(book, { uid, admin }) || undefined,
     slots: ids.map((id) => {
       const s = book.slots[id] || {};
-      return { id, n: n[id] || 0, places: placesIn(book, id), waiting: waits[id] || undefined, leader: s.leaderName || undefined, name: s.name || undefined, offered: s.offers?.some((o) => o.uid === uid) || undefined, ...(admin ? { own: s.places, leaderId: s.leader || undefined, offers: s.offers?.length ? s.offers : undefined, people: inSlot(id) } : {}) };
+      const filled = prayedAt(book, id); // said only when somebody prays at some of the hours and nobody at the others
+      return { id, n: n[id] || 0, filled: filled.length && filled.length < book.length ? filled : undefined, places: placesIn(book, id), waiting: waits[id] || undefined, leader: s.leaderName || undefined, name: s.name || undefined, offered: s.offers?.some((o) => o.uid === uid) || undefined, ...(admin ? { own: s.places, leaderId: s.leader || undefined, offers: s.offers?.length ? s.offers : undefined, people: inSlot(id) } : {}) };
     }),
     mine: me.slots.filter((id) => ids.includes(id)).map((id) => ({ id, hours: me.part?.[id], away: awayFrom(me, id) || undefined })),
     wants: me.wants.map(({ from, to, part }) => ({ from: from || undefined, to, hours: part })), news: me.news,
@@ -365,18 +380,27 @@ export async function claims(env, who, body, now = new Date()) {
 /** POST /care-desk */
 export async function desk(env, who, body) { who.admin = await isAdmin(env, who); return careDesk(env, who, body); }
 
-/** GET /watch. A watch counts as kept when its leader, or people who between them take all its hours, have not said they will miss the next one. */
-export const keptWatches = (book, now) => slotIds(book).filter((id) => {
-  const next = nextStart(id, now, book.length).toISOString(); const comes = (uid) => book.people[uid]?.away?.[id] !== next;
-  const leader = book.slots[id]?.leader;
-  if (leader && comes(leader)) return true;
+/** The hours of a watch, from its start, at which somebody prays: all of them when it has a leader. `comes`: who is counted. */
+function prayedAt(book, id, comes = () => true) {
+  const leader = book.slots[id]?.leader; const all = Array.from({ length: book.length }, (_, h) => h);
+  if (leader && comes(leader)) return all;
   const there = Object.entries(book.people).filter(([uid, p]) => p.slots.includes(id) && comes(uid)).map(([, p]) => hoursOf(p, id, book.length));
-  return Array.from({ length: book.length }, (_, h) => h).every((h) => there.some(([a, b]) => a <= h && h < b));
+  return all.filter((h) => there.some(([a, b]) => a <= h && h < b));
+}
+/** GET /watch: the hours of the week ("1-14") that somebody has promised and has not said they will miss the next time. */
+export const keptHours = (book, now) => slotIds(book).flatMap((id) => {
+  const next = nextStart(id, now, book.length); const at = next.toISOString();
+  return prayedAt(book, id, (uid) => book.people[uid]?.away?.[id] !== at).map((h) => slotAt(new Date(+next + h * HOUR)));
+}).sort();
+/** The watches all of whose hours are kept: what pages from before the hours were sent still read. */
+export const keptWatches = (book, now) => slotIds(book).filter((id) => {
+  const next = nextStart(id, now, book.length).toISOString();
+  return prayedAt(book, id, (uid) => book.people[uid]?.away?.[id] !== next).length === book.length;
 });
 export async function watchClock(env, now = new Date()) {
   return cached('watch', async () => {
     const book = { ...BOOK, ...((await load(env, 'book')).data || {}) };
-    return { token: book.open ? { open: true, length: book.length, first: book.first, kept: keptWatches(book, now) } : { open: false }, until: Date.now() + 60e3 };
+    return { token: book.open ? { open: true, length: book.length, first: book.first, kept: keptWatches(book, now), hours: keptHours(book, now) } : { open: false }, until: Date.now() + 60e3 };
   });
 }
 
@@ -422,6 +446,7 @@ export async function altar(env, who, body, now = new Date()) {
       if (body.slot === undefined && ['take', 'join', 'leave', 'move', 'wait', 'unwait', 'away', 'offer', 'slot', 'leader', 'refuse', 'drop'].includes(what)) throw bad('Please choose a watch.');
       if (act(b, who, body, now, chosen) === false) return false;
       if (['take', 'join', 'move', 'wait'].includes(what) && bothSets(b, who.uid)) throw bad('Weekday watches and weekend watches are kept by different people, so you can choose one or the other. To go over to the other, change or give up the time you have first.');
+      if (Object.hasOwn(MEMBER, what)) recheck(b, who.uid, now);
       for (const m of settle(b)) if (!(m.uid === who.uid && (what === 'move' || what === 'wait') && m.to === body.slot)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to, hours: m.hours });
       tidy(b);
       return true;
@@ -584,6 +609,7 @@ function words(item, tz, now) {
   if (item.kind === 'moved') return { title: 'You have your new prayer watch', body: `A place came free: ${when}, every week.`, url: page, tag: 'moved' };
   if (item.kind === 'leader') return { title: 'You are leading a prayer watch', body: `${when}, every week. See who is in your group.`, url: page, tag: 'leader' };
   if (item.kind === 'placed') return { title: 'You are on a prayer watch', body: `${when}, every week. Thank you for serving.`, url: page, tag: 'placed' };
+  if (item.kind === 'shifted') return { title: 'Your prayer time has changed', body: 'The prayer watches have new hours. Please look at your prayer time in the members\u2019 area.', url: page, tag: 'shifted' };
   if (item.kind === 'removed') return { title: 'Your prayer watch has changed', body: `You are no longer in the watch on ${when}. Please choose another.`, url: page, tag: 'removed' };
   if (item.kind === 'request') return { title: 'Your prayer request is up', body: 'Members can now see it and pray with you.', url: '/members/#requests', tag: 'request' };
   return { title: item.title, body: item.text, url: '/members/', tag: 'notice' };

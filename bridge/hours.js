@@ -20,5 +20,5 @@ export const sameHours = (a, b) => JSON.stringify(a || null) === JSON.stringify(
 export function setPart(p, id, part) { if (part) (p.part = p.part || {})[id] = part; else if (p.part) delete p.part[id]; }
 /** Hours of watches that somebody no longer has are forgotten. */
 export function tidyParts(p) { if (!p.part) return; for (const id of Object.keys(p.part)) if (!p.slots.includes(id)) delete p.part[id]; if (!Object.keys(p.part).length) delete p.part; }
-/** The same hours of the day in a watch of another length, `shift` hours after the start of the new one. */
-export function fitPart(part, shift, length) { const from = Math.max(0, part[0] + shift); const to = Math.min(length, part[1] + shift); return to > from && to - from < length ? [from, to] : undefined; }
+/** The same hours of the day in a watch of another length, `shift` hours after the start of the new one; the nearest ones when it does not reach so far. */
+export function fitPart(part, shift, length) { const from = Math.min(length - 1, Math.max(0, part[0] + shift)); const to = Math.max(from + 1, Math.min(length, part[1] + shift)); return to - from < length ? [from, to] : undefined; }

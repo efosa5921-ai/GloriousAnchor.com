@@ -90,6 +90,6 @@
       }));
     };
     const fail = (text) => { $('clockNow').textContent = text; };
-    get('/watch').then((w) => { if (!w.open) return fail('The prayer altar is not open just now.'); W = w; draw(); setInterval(draw, 30e3); }).catch(() => fail('We could not load the hours. Please check your connection and reload the page.'));
+    get('/watch').then((w) => { if (!w.open) return fail('The prayer altar is not open just now.'); W = w.hours ? { length: 1, first: 0, kept: w.hours } : w; draw(); setInterval(draw, 30e3); }).catch(() => fail('We could not load the hours. Please check your connection and reload the page.'));
   }
 })();
