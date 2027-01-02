@@ -90,7 +90,7 @@ test('changing the hours keeps what people have told us, takes the watch going o
   await run(T('04T04:01'), T('04T07:15')); assert.deepEqual([await turns('yaw', T('04T09:00')), await turns('ama', T('04T09:00'))], [['excused'], ['absent']]);
   await fresh(); await act('ama', { do: 'take', slot: '1-05' }); await mark('ama'); await allowances(s.env, P.boss, { do: 'person', uid: P.ama.uid, pray: 10, fixed: 0, group: 'weekdays' }, E);
   await run(T('04T05:01'), T('04T06:29')); await act('boss', { do: 'settings', length: 3, first: 1, places: 20, most: 5 }, T('04T06:30')); await run(T('04T06:31'), T('04T09:15'));
-  assert.deepEqual(await turns('ama', T('04T10:00')), ['skip']); assert.equal((await allowances(s.env, P.boss, { month: '2027-01' }, T('04T10:00'))).rows[0].times, 20);
+  assert.deepEqual(await turns('ama', T('04T10:00')), ['skip']); assert.equal((await allowances(s.env, P.boss, { month: '2027-01' }, T('04T10:00'))).rows[0].times, 10);
   await fresh(); await act('boss', { do: 'leader', slot: '1-02', uid: P.ama.uid }); await act('boss', { do: 'leader', slot: '1-05', uid: P.kofi.uid });
   await assert.rejects(act('boss', { do: 'settings', length: 6, first: 2, places: 20, most: 5 }), /different leaders/); assert.equal(s.book().length, 3);
 });

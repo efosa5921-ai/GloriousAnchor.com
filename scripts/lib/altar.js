@@ -162,12 +162,14 @@ export const altarSections = () => `        <div id="tAltar" hidden>
           </div>
           <div class="members__card" id="aAllow" hidden>
             <h2>Allowances</h2>
-            <p class="members__small">Only administrators see this card. It works out the month chosen in the register above. Nothing is paid from here.</p>
+            <p class="members__small">Only administrators see this card. It works out the month chosen in the register above, in two payments: the 1st to the 15th, and the 16th to the end. Together they come to the whole month. Nothing is paid from here.</p>
+            <label for="pHalf">Payment</label>
+            <select id="pHalf"></select>
             <h3 id="pMonth"></h3>
             <ul class="members__people" id="pRows"></ul>
             <p id="pNone" hidden>Nobody has units yet. Give people theirs below.</p>
             <p id="pTotal" hidden></p>
-            <button class="btn" type="button" id="pApprove" hidden>Approve this month</button>
+            <button class="btn" type="button" id="pApprove" hidden>Approve this payment</button>
             <button class="btn btn--ghost" type="button" id="pCsv" hidden>Download for a spreadsheet</button>
             <button class="members__link" type="button" id="pUndo" hidden>Take back the approval</button>
             <details class="altar__more"><summary>Give a person units</summary>
@@ -178,7 +180,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
                 <input id="pPray" name="pray" type="number" min="0" max="1000" step="0.01">
                 <label for="pFull">A full month is</label>
                 <select id="pFull" name="group"><option value="weekdays">Every weekday</option><option value="weekend">Every Saturday and Sunday</option><option value="daily">Every day</option></select>
-                <label for="pFixed">Units always given, whatever the attendance</label>
+                <label for="pFixed">Units always given in a month, whatever the attendance</label>
                 <input id="pFixed" name="fixed" type="number" min="0" max="1000" step="0.01" value="0">
                 <button class="btn" type="submit">Save</button>
                 <button class="members__link" type="button" id="pRemove" hidden>Take away their units</button>

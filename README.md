@@ -296,11 +296,12 @@ Prayer day and night, kept by members in weekly watches, each led by a pastor. I
   `altar/register-names`. Only bare facts are kept (minutes in the room, minutes after the start, notice given); present,
   late, absent and excused are worked out from the rules when somebody looks. An administrator can correct an entry,
   leave a watch out for everyone, and download a month. Kept for 400 days.
-- **Allowances** (`bridge/allowances.js`, `POST /allowances`, administrators only): what a month of the register comes to,
-  in units. A person has units shared over the prayer times of a full month and units always given. The value of a
+- **Allowances** (`bridge/allowances.js`, `POST /allowances`, administrators only): what the register comes to, in units, in two
+  payments a month: the 1st to the 15th and the 16th to the end (by when a watch began, in GMT). A person has units shared over the prayer times of a full month and units always given. The value of a
   unit, the rate and everybody's units are typed on the page and kept in `altar/allowances`; no amount belongs in this
   repository. Everyone with units belongs to one watch: the page warns when
-  somebody has none, more than one, or other days than their full month. A finished month can be approved, which keeps its figures as they stood. Nothing is paid from the site.
+  somebody has none, more than one, or other days than their full month. A finished payment can be approved, which keeps its figures as they stood; the
+  second is the whole month less what the first gave, so it also settles anything corrected since. Nothing is paid from the site.
 - **Serving on a watch** (`bridge/claims.js`, `src/members/claims.js`, `POST /claims`): an administrator sends a private link
   (`/members/#serve=...`). Whoever has it chooses a role and one watch and agrees to the record; an administrator presses
   Confirm, which puts them on the watch, on the register and among those with units, in place of any other watch they
