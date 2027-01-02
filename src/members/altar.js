@@ -2,7 +2,7 @@
    notices, reminders and each member's own record. Everything is decided by the bridge (bridge/altar.js); this page
    asks, and shows the answer. Page markup: scripts/lib/altar.js. */
 
-import { startClaims, showClaims, refreshClaims, refreshList, lengthOf } from './claims.js';
+import { startClaims, showClaims, refreshClaims, refreshList, serving, lengthOf } from './claims.js';
 
 const $ = (id) => document.getElementById(id);
 const HOUR = 3600e3;
@@ -325,6 +325,49 @@ function row(g) {
       extra.length ? h('span', { class: 'members__tools' }, extra) : null),
     h('div', { class: 'altar__do' }, actions),
     V.admin && managing === mark ? manage(g) : null);
+}
+
+/** Every time there is, for administrators: weekdays and weekend side by side, who leads, who is the partner, and what is free. */
+function drawGlance() {
+  const list = V?.admin && V.slots ? serving() : null; $('aGlance').hidden = !V?.admin || !V.slots; if ($('aGlance').hidden) return;
+  const served = new Map((list?.confirmed || []).filter((p) => !p.leads).map((p) => [p.uid, p])); const free = { weekdays: [0, 0], weekend: [0, 0] };
+  const at = (d, timeZone) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone }).replace(/:00(?=\s?[AP]M)/i, '');
+  const line = (kind, what, ...text) => h('p', { class: `is-${kind}` }, h('small', {}, what), ...text);
+  const cell = (x, days) => {
+    const ids = watches(`1-${x}`, days); const all = ids.map(slot); const out = []; const near = soonest(ids);
+    const brief = (part) => { const a = startOf(near, part); return `${at(a)} – ${at(new Date(+a + sized(part) * HOUR))}`; };
+    const asks = (list?.waiting || []).filter((p) => p.slot && watches(p.slot, p.days).some((id) => ids.includes(id))); const asked = (leads) => asks.filter((p) => Boolean(p.leads) === leads);
+    const say = (leads) => asked(leads).map((p) => line('asked', leads ? 'Leader: waiting for you' : 'Partner: waiting for you', p.name, p.hours ? h('span', {}, brief(p.hours)) : null));
+    const leaders = [...new Set(all.map((s) => s.leader).filter(Boolean))]; const unled = all.filter((s) => !s.leader);
+    const people = new Map(); for (const s of all) for (const p of s.people || []) people.set(p.uid, { ...p, on: [...(people.get(p.uid)?.on || []), s.id] });
+    const partners = [...people.values()].filter((p) => served.has(p.uid)); const others = people.size - partners.length;
+    const has = (p, i) => !p.hours || (p.hours[0] <= i && i < p.hours[1]);
+    const open = Array.from({ length: V.length }, (_, i) => i).filter((i) => !partners.some((p) => p.on.length === ids.length && has(p, i)) && !asked(false).some((p) => has(p, i)));
+    const gaps = open.reduce((g, i) => { const last = g.at(-1); if (last && last[1] === i) last[1] = i + 1; else g.push([i, i + 1]); return g; }, []);
+    if (unled.length && !asked(true).length) free[days][0] += 1;
+    if (list && open.length) free[days][1] += 1;
+    if (list && unled.length === all.length && open.length === V.length && !asks.length) out.push(line('free', 'Leader and partner', 'Free'));
+    else {
+      if (leaders.length) out.push(line('full', 'Leader', joined(leaders)));
+      if (unled.length && !asked(true).length) out.push(line('free', 'Leader', leaders.length ? `Free: ${joined(unled.map((s) => dayNames(s.id)))}` : 'Free'));
+      out.push(...say(true));
+      for (const p of partners) { const role = list.roles.find((r) => r.title === served.get(p.uid).title); out.push(line('full', role?.only ? role.title : 'Partner', p.name, p.hours ? h('span', {}, brief(p.hours)) : null)); }
+      out.push(...say(false));
+      if (!list) out.push(line('none', 'Partner', 'Loading…')); else if (open.length) out.push(line('free', 'Partner', 'Free', open.length < V.length ? h('span', {}, gaps.map(brief).join(', ')) : null));
+    }
+    if (others && list) out.push(line('none', `and ${many(others, 'other member')}`));
+    return h('td', {}, out);
+  };
+  const hours = [...new Set(V.slots.map((s) => s.id.slice(2)))].sort((a, b) => minute({ slot: `1-${a}`, days: 'weekdays' }) - minute({ slot: `1-${b}`, days: 'weekdays' }));
+  const zones = [['UTC', 'GMT'], ['Africa/Lagos', 'WAT']]; const now = new Date(); const here = at(now);
+  $('lRows').replaceChildren(...hours.map((x) => {
+    const a = startOf(soonest(watches(`1-${x}`, 'weekdays'))); const b = new Date(+a + V.length * HOUR);
+    return h('tr', {}, h('th', { scope: 'row' }, `${at(a)} – ${at(b)}`, ...zones.filter(([tz]) => at(now, tz) !== here).map(([tz, name]) => h('small', {}, `${at(a, tz)} – ${at(b, tz)} ${name}`))), cell(x, 'weekdays'), cell(x, 'weekend'));
+  }));
+  const say = ([l, p]) => (l || p ? `${many(l, 'watch', 'watches')} without a leader, ${p} with room for a partner` : 'every place is taken');
+  $('lSum').replaceChildren(...(list ? [h('strong', {}, 'Monday to Friday: '), `${say(free.weekdays)}. `, h('br'), h('strong', {}, 'Saturday and Sunday: '), `${say(free.weekend)}.`] : []));
+  const zone = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').split('/').pop().replace(/_/g, ' ');
+  $('lZone').textContent = `The times in bold are your own${zone ? ` (${zone})` : ''}. The days are those of GMT, so a late watch may fall on the day before or after where you are. WAT is the time in Nigeria.`;
 }
 
 /** An administrator's tools for one watch, or for a team. */
@@ -756,7 +799,7 @@ function redraw() {
   for (const b of $('mTabs').children) b.hidden = !allowed(b.dataset.tab);
   $('mTabs').hidden = [...$('mTabs').children].filter((b) => !b.hidden).length < 2;
   drawHome(); drawTimes(); if (!$('mTimes').hidden) { drawNudge(); loadMail(); }
-  if (V.slots) { gateAltar(); drawMine(); drawBoard(); drawAdmin(); }
+  if (V.slots) { gateAltar(); drawMine(); drawBoard(); drawGlance(); drawAdmin(); }
   drawRequests();
   if (guides) gate('gGate', 'guide', V.guideOpen, 'the daily prayer guide');
 }
@@ -825,7 +868,7 @@ export async function startAltar(lent) {
   kit = lent; V = null; R = null; Q = null; $('vList').replaceChildren(); $('rList').replaceChildren(); $('rQueue').replaceChildren(); $('rNone').hidden = true; $('rForm').reset(); asked = Date.now(); G = null; A = null; opened = ''; changing = null; managing = ''; $('mTimes').hidden = true; $('mNudge').hidden = true; M = null; mailAsked = ''; phoneOn = null; nudged = false; if ($('mKey')) { $('mKey').hidden = true; $('mKeyBox').hidden = true; $('mKeyShow').hidden = false; $('mKeyText').textContent = ''; } // never the last person's
   wire();
   $('mTabs').hidden = true;
-  startClaims({ h, link, button, kit, said, brief: ({ slot: id, days }) => `${range(id, days)}, ${dayNames(id, days, 'short')}${inGmt(id, days)}`, range, many, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });
+  startClaims({ h, link, button, kit, said, listed: () => drawGlance(), brief: ({ slot: id, days, hours }) => `${range(id, days, hours)}, ${dayNames(id, days, 'short', hours)}${inGmt(id, days, hours)}`, range, many, grouped, minute, reload: async () => { try { V = await kit.ask('/altar', { do: 'see' }); draw(); } catch { /* the page keeps what it had */ } register(); allowances(); } });
   for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== 'home';
   try { V = await kit.ask('/altar', { do: 'see' }); } catch (err) {
     // Members lose nothing they had: the rest of the page works. An administrator is told why.

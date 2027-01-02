@@ -8,6 +8,7 @@ summary: A running list of what has been added to the site, newest first.
 
 - **Pray for one hour, two or three.** On the prayer altar in the [members' area](/members/), you can now choose how long you will pray: one hour, two hours or a whole three-hour watch. Your reminder comes half an hour before your own hour. If you already have a time, nothing has changed; press **Change the day or hours** to shorten it.
 - **The prayer clock counts every hour.** When somebody prays for one hour of a watch, the [prayer clock](/prayer-clock/) now shows that hour as covered, and the members' area shows which hours still have nobody.
+- **How long first, then when.** If you are invited to serve on the prayer watch, the page now asks first how long you will pray, with one hour, two or three as buttons, and then shows only the times of that length.
 
 ## 1 January 2027
 

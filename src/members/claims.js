@@ -67,33 +67,33 @@ async function call(body, done) {
 
 // ---- the person invited -------------------------------------------------------------------------------------------
 
-/** The times for the chosen role, in the visitor's own hours; those that are gone cannot be picked. */
-function drawTimesFor() {
-  const box = $('cTime'); const was = box.value; const role = $('cRole').value; const { h } = t;
-  const open = (days) => C.times.some((x) => x.days === days && !x.closed.includes(role));
-  const only = open(meant().days) ? meant().days : ''; // when those days are full, the others are shown too
-  const part = (days, label) => (only && only !== days ? null : h('optgroup', { label }, C.times.filter((x) => x.days === days).sort((a, b) => t.minute(a) - t.minute(b)).map((x) => {
-    const gone = x.closed.includes(role); return h('option', { value: `${x.days}|${x.slot}`, disabled: gone }, `${t.brief(x)}${gone ? ' (taken)' : ''}`);
-  })));
-  box.replaceChildren(h('option', { value: '' }, !role ? 'Choose your role first' : open('weekdays') || open('weekend') ? 'Choose your prayer watch' : 'All taken: please tell whoever invited you'), ...(role ? [part('weekdays', 'Weekdays'), part('weekend', 'Weekend')].filter(Boolean) : []));
-  box.value = was; if (!box.value || box.selectedOptions[0]?.disabled) box.value = '';
-  drawHours();
+/** For how many hours: 0 until they say. Asked first, and never filled in for them, so that nobody thinks a whole watch is all there is. */
+let span = 0;
+const chosen = () => C.roles.find((r) => r.id === $('cRole').value);
+const shorter = () => Boolean(chosen() && !chosen().leads && lengthOf() > 1); // whoever leads keeps the whole watch
+function drawSpans() {
+  $('cSpanRow').hidden = !shorter(); if (!shorter()) return;
+  const all = lengthOf();
+  $('cSpans').replaceChildren(...Array.from({ length: all }, (_, i) => i + 1).map((n) => t.h('button', { type: 'button', class: n === span ? 'is-on' : '', 'aria-pressed': n === span ? 'true' : 'false', onclick: () => { span = n; drawTimesFor(); [...$('cSpans').children][n - 1].focus({ preventScroll: true }); } }, t.h('strong', {}, t.many(n, 'hour')), t.h('small', {}, n === all ? 'The whole watch' : 'Part of a watch'))));
 }
-/** Whoever does not lead may take some of the hours of the watch; those that are gone are left out. */
-function drawHours() {
-  const box = $('cHours'); const was = box.value; const [days, slot] = $('cTime').value.split('|'); const all = lengthOf();
-  const role = C.roles.find((r) => r.id === $('cRole').value); const time = C.times.find((x) => x.days === days && x.slot === slot);
-  const few = Boolean(time && role && !role.leads && all > 1); $('cHoursRow').hidden = !few;
-  const left = time?.left?.[role?.id]; const free = ([a, b]) => !left || Array.from({ length: b - a }, (_, i) => a + i).every((n) => left.includes(n));
-  const list = few ? Array.from({ length: all }, (_, i) => all - i).flatMap((n) => Array.from({ length: all - n + 1 }, (_, a) => [a, a + n])).filter(free) : [];
-  box.replaceChildren(...list.map((x) => t.h('option', { value: x.join('-') }, `${x[1] - x[0] === all ? 'All ' : ''}${t.many(x[1] - x[0], 'hour')}: ${t.range(slot, days, x)}`)));
-  box.value = was; if (box.selectedIndex < 0) box.selectedIndex = 0;
+/** The times for the chosen role and number of hours, in the visitor's own time; those that are gone cannot be picked. */
+function drawTimesFor() {
+  const box = $('cTime'); const was = box.value; const role = $('cRole').value; const { h } = t; const all = lengthOf();
+  drawSpans(); const ready = Boolean(role) && (!shorter() || span > 0); const n = shorter() ? span : all;
+  const parts = Array.from({ length: all - n + 1 }, (_, a) => (n === all ? undefined : [a, a + n]));
+  const gone = (x) => { const left = x.left?.[role]; const [a, b] = x.hours || [0, all]; return x.closed.includes(role) || Boolean(left && !Array.from({ length: b - a }, (_, i) => a + i).every((k) => left.includes(k))); };
+  const times = ready ? C.times.flatMap((x) => parts.map((hours) => ({ ...x, hours }))) : []; const open = (days) => times.some((x) => x.days === days && !gone(x));
+  const only = open(meant().days) ? meant().days : ''; // when those days are full, the others are shown too
+  const part = (days, label) => (only && only !== days ? null : h('optgroup', { label }, times.filter((x) => x.days === days).sort((a, b) => t.minute(a) - t.minute(b)).map((x) => h('option', { value: `${x.days}|${x.slot}|${x.hours ? x.hours.join('-') : ''}`, disabled: gone(x) }, `${t.brief(x)}${gone(x) ? ' (taken)' : ''}`))));
+  const any = open('weekdays') || open('weekend');
+  box.replaceChildren(h('option', { value: '' }, !role ? 'Choose your role first' : !ready ? 'First choose how long, above' : any ? 'Choose your prayer time' : n > 1 && shorter() ? 'All taken: try fewer hours' : 'All taken: please tell whoever invited you'), ...(ready ? [part('weekdays', 'Weekdays'), part('weekend', 'Weekend')].filter(Boolean) : []));
+  box.disabled = !ready; box.value = was; if (!box.value || box.selectedOptions[0]?.disabled) box.value = '';
   picked();
 }
-/** The hours chosen, or nothing for the whole watch. */
-function hours() { const x = $('cHoursRow').hidden ? [] : $('cHours').value.split('-').map(Number); return x.length === 2 && x[1] - x[0] < lengthOf() ? x : undefined; }
+/** What is chosen in the list: the days, the watch, and the hours of it when not all of them. */
+function wanted() { const [days, slot, x] = $('cTime').value.split('|'); return { days, slot, hours: x ? x.split('-').map(Number) : undefined }; }
 /** The chosen time in full: a closed list on a phone cuts it short. */
-function picked() { const [days, slot] = $('cTime').value.split('|'); $('cPicked').textContent = slot ? `${t.said({ slot, days, hours: hours() })}.` : ''; }
+function picked() { const x = wanted(); $('cPicked').textContent = x.slot ? `${t.said(x)}.` : ''; }
 let changing = false;
 function drawMine() {
   const box = $('cCard'); const mine = C?.mine; const { h, link } = t;
@@ -107,7 +107,7 @@ function drawMine() {
   $('cForm').hidden = !asking;
   const role = C.roles?.find((r) => r.id === meant().role && !r.taken); // the invitation names the role
   const what = mine ? `${mine.title}${mine.slot ? `: ${t.said(mine)}` : ''}` : '';
-  $('cState').replaceChildren(...(!mine ? [C.invited ? (role ? h('span', {}, 'Your role: ', h('strong', {}, role.title), '. Choose the one watch you will keep every week.') : 'Choose your role and the one watch you will keep every week.') : 'This invitation is no longer open. Please ask for a new link.']
+  $('cState').replaceChildren(...(!mine ? [C.invited ? (role ? h('span', {}, 'Your role: ', h('strong', {}, role.title), role.leads ? '. Choose the one watch you will lead every week.' : '. Choose how long you will pray, then your time. It is the same every week.') : 'Choose your role and the one watch you will keep every week.') : 'This invitation is no longer open. Please ask for a new link.']
     : mine.state === 'refused' ? [`Your request (${what}) was not confirmed. Please speak to an administrator${C.invited ? ', or choose again below' : ''}.`]
       : changing && C.invited ? [`You asked for ${what}. Choose again below. `, link('Keep it as it was', () => { changing = false; drawMine(); })]
       : [h('strong', {}, what), h('br'), 'Thank you, you have finished. There is nothing more to do. An administrator will confirm it, and your time will then appear at the top of this page. ',
@@ -123,6 +123,7 @@ function drawMine() {
 
 const number = (n) => `${n} ${n === 1 ? 'unit' : 'units'}`;
 function drawAdmin() {
+  t.listed();
   const { h, link, button } = t; const emails = new Map(t.kit.people().map((p) => [p.uid, p.email]));
   const act = (body, done) => async () => { if (await call(body, done)) { drawAdmin(); if (body.do === 'confirm') t.reload(); } };
   const line = (p) => [h('strong', {}, p.name), h('span', { class: 'members__small' }, [emails.get(p.uid), p.country].filter(Boolean).join(' · ')), h('span', {}, `${p.title || 'No role'}${p.slot ? `: ${t.said(p)}` : ''}${p.leads ? ', leading' : ''}`)];
@@ -159,13 +160,13 @@ let wired = false;
 function wire() {
   if (wired) return; wired = true;
   $('cRetry').addEventListener('click', loadMine);
-  $('cRole').addEventListener('change', drawTimesFor); $('cTime').addEventListener('change', drawHours); $('cHours').addEventListener('change', picked);
+  $('cRole').addEventListener('change', drawTimesFor); $('cTime').addEventListener('change', picked);
   $('cForm').addEventListener('submit', async (e) => {
-    e.preventDefault(); const f = e.target.elements; const [days, slot] = f.time.value.split('|');
-    if (!f.role.value || !slot) { t.kit.say(f.role.value ? 'Please choose your prayer watch.' : 'Please choose your role.', true); return; }
+    e.preventDefault(); const f = e.target.elements; const { days, slot, hours } = wanted();
+    if (!f.role.value || !slot) { t.kit.say(!f.role.value ? 'Please choose your role.' : shorter() && !span ? 'Please choose how long you will pray.' : 'Please choose your prayer time.', true); return; }
     if (!f.agree.checked) { t.kit.say('Please tick the box about the record of your prayer times first.', true); return; }
     $('cSend').disabled = true; t.kit.say('Sending…');
-    if (await call({ do: 'ask', role: f.role.value, days, slot, hours: hours(), agreed: true }, 'Thank you. An administrator will confirm it.')) { changing = false; f.agree.checked = false; drawMine(); window.scrollTo(0, 0); }
+    if (await call({ do: 'ask', role: f.role.value, days, slot, hours, agreed: true }, 'Thank you. An administrator will confirm it.')) { changing = false; f.agree.checked = false; drawMine(); window.scrollTo(0, 0); }
     $('cSend').disabled = false;
   });
   $('cWhich').addEventListener('change', pickRole);
@@ -189,12 +190,14 @@ export async function refreshList() {
   looked = Date.now(); const lent = t;
   try { const l = await t.kit.ask('/claims', { do: 'list' }); if (t === lent && !busy()) { L = l; drawAdmin(); } } catch { /* the page keeps what it had */ }
 }
+/** Who serves and who has asked to, for the administrators' table of all the times; nothing until the list has come. */
+export const serving = () => L && { roles: L.roles, confirmed: L.confirmed, waiting: L.waiting };
 /** How long a watch lasts, for somebody who may not see the timetable yet. */
 export const lengthOf = () => C?.length || L?.length || 3;
 
 /** Each time a member's home is shown. Asks only when there is a link, so that nobody else waits for it. */
 export async function startClaims(lent) {
-  t = lent; C = null; L = null; changing = false; failed = false; $('cForm').reset(); $('cCard').hidden = true; $('aClaims').hidden = true; wire();
+  t = lent; C = null; L = null; changing = false; span = 0; failed = false; $('cForm').reset(); $('cCard').hidden = true; $('aClaims').hidden = true; wire();
   if (t.kit.admin) focus = false; // opening the link to try it must not put an administrator's page away
   steps();
   if (!code()) return;

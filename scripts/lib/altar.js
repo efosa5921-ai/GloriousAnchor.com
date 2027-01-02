@@ -38,12 +38,12 @@ export const altarHome = () => `          <div id="hNotices"></div>
                 <label for="cRole">Your role</label>
                 <select id="cRole" name="role" required></select>
               </div>
-              <label for="cTime">Your prayer watch <span class="members__opt">(in your own time)</span></label>
-              <select id="cTime" name="time" required aria-describedby="cPicked"></select>
-              <div id="cHoursRow" hidden>
-                <label for="cHours">How many hours will you keep?</label>
-                <select id="cHours" name="hours" aria-describedby="cPicked"></select>
+              <div id="cSpanRow" hidden>
+                <p class="altar__ask" id="cSpanAsk">How long will you pray each time?</p>
+                <div class="altar__modes" id="cSpans" role="group" aria-labelledby="cSpanAsk"></div>
               </div>
+              <label for="cTime">Your prayer time <span class="members__opt">(in your own time)</span></label>
+              <select id="cTime" name="time" required aria-describedby="cPicked"></select>
               <p class="members__small" id="cPicked" aria-live="polite"></p>
               <label class="members__check"><input type="checkbox" name="agree"> <span>I understand that a record is kept of whether I keep each of my prayer times, as the <a href="../privacy/#prayer-altar" target="_blank" rel="noopener">privacy notice</a> says. Only the administrators see it.</span></label>
               <button class="btn" type="submit" id="cSend">Send to an administrator</button>
@@ -70,7 +70,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
             <h2>The prayer altar</h2>
             <p>Prayer day and night until the Lord returns, kept by our members. Each watch is led by one of our pastors. Choose a time you can keep every week: the weekdays, the weekend, or single days, and one hour or more. Whoever leads a watch keeps all of it. Weekdays and weekend are kept by different people, so choose one or the other.</p>
             <div id="aGate" hidden></div>
-            <p class="altar__jump" id="aJump" hidden>Go to: <button type="button" class="members__link" data-to="aBoard">The times</button> <button type="button" class="members__link" data-to="aClaims" id="aJumpClaims">To confirm</button> <button type="button" class="members__link" data-to="aRegister">Register</button> <button type="button" class="members__link" data-to="aAllow">Allowances</button> <button type="button" class="members__link" data-to="aSetup">Set up</button></p>
+            <p class="altar__jump" id="aJump" hidden>Go to: <button type="button" class="members__link" data-to="aGlance">All times</button> <button type="button" class="members__link" data-to="aBoard">Choose a time</button> <button type="button" class="members__link" data-to="aClaims" id="aJumpClaims">To confirm</button> <button type="button" class="members__link" data-to="aRegister">Register</button> <button type="button" class="members__link" data-to="aAllow">Allowances</button> <button type="button" class="members__link" data-to="aSetup">Set up</button></p>
             <h3>My prayer times</h3>
             <div id="aMine"></div>
             <div id="aRemind" class="altar__remind"></div>
@@ -79,6 +79,16 @@ export const altarSections = () => `        <div id="tAltar" hidden>
             <h2>The group you lead</h2>
             <p class="members__small">These members have chosen your time. Please keep their names within the group.</p>
             <div id="aLeads"></div>
+          </div>
+          <div class="members__card" id="aGlance" hidden>
+            <h2>All times at a glance</h2>
+            <p class="members__small">Only administrators see this card, because it has names. Green is taken, gold is waiting for you to confirm, and red is free.</p>
+            <p id="lSum"></p>
+            <table class="glance">
+              <thead><tr><th scope="col">Time</th><th scope="col">Monday to Friday</th><th scope="col">Saturday and Sunday</th></tr></thead>
+              <tbody id="lRows"></tbody>
+            </table>
+            <p class="members__small" id="lZone"></p>
           </div>
           <div class="members__card" id="aBoard">
             <h2 id="aBoardTitle">Choose your prayer time</h2>
