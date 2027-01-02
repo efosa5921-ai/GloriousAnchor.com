@@ -168,6 +168,14 @@ export async function showClaims() {
   $('aClaims').hidden = false;
   try { L = await t.kit.ask('/claims', { do: 'list' }); drawAdmin(); } catch (err) { $('cRows').replaceChildren(t.h('li', {}, `The list did not load: ${err.message}`)); $('cNone').hidden = true; }
 }
+/** The same list on a page left open, so that a new request shows without loading the page again. Quiet when it fails, and never while something in the card is being filled in. */
+let looked = 0;
+export async function refreshList() {
+  const busy = () => $('aClaims').contains(document.activeElement) && document.activeElement.matches('input, select');
+  if (!t || !L || Date.now() - looked < 20e3 || busy()) return;
+  looked = Date.now(); const lent = t;
+  try { const l = await t.kit.ask('/claims', { do: 'list' }); if (t === lent && !busy()) { L = l; drawAdmin(); } } catch { /* the page keeps what it had */ }
+}
 /** How long a watch lasts, for somebody who may not see the timetable yet. */
 export const lengthOf = () => C?.length || L?.length || 3;
 

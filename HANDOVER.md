@@ -111,6 +111,8 @@ the form on their sites, which has a robot check, so the owner sends those.
 - There is one founder, one international president, one leader of the pastors, one treasurer, one evangelism leader and one media leader in the whole organization. A role can be marked so ("Only one person in the whole organization"); the president's is not on the invitation's list.
 - Everyone who receives an allowance belongs to one prayer watch, and to one only; they cannot take another. Those who only come to pray are free.
 - First name and last name are both required. Every group link is for every member (`membersApproval: false`).
+- "To confirm" on the altar page refreshes itself every minute while the page is open, and on coming back to it (2 January
+  2027). Administrators are not yet told by email or phone when somebody asks.
 - Members get their Zoom link only from the Join button. 100 people in the room is enough for now.
 - The Prayer Room stays open to every member at any hour, whichever watch they belong to (owner, 2 January 2027). Only a
   person's own watch counts in the register. Do not limit the Join button to a member's watch.

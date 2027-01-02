@@ -2,7 +2,7 @@
    notices, reminders and each member's own record. Everything is decided by the bridge (bridge/altar.js); this page
    asks, and shows the answer. Page markup: scripts/lib/altar.js. */
 
-import { startClaims, showClaims, refreshClaims, lengthOf } from './claims.js';
+import { startClaims, showClaims, refreshClaims, refreshList, lengthOf } from './claims.js';
 
 const $ = (id) => document.getElementById(id);
 const HOUR = 3600e3;
@@ -761,6 +761,8 @@ function wire() {
   $('kForm').addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); keyState({ do: 'save', key: $('kKey').value }, 'The host key is saved.'); });
   $('kRemove').addEventListener('click', () => { if (confirm('Remove the host key? Leaders will not be able to use it until you enter it again.')) keyState({ do: 'remove' }, 'The host key is removed.'); });
   setInterval(() => { if (V && !document.hidden && !busy) drawTimes(); }, 30e3); // "in 25 minutes" keeps counting
+  const waiting = () => { if (V?.admin && !document.hidden && !busy && shown() === 'altar') refreshList(); }; // somebody invited may have just asked
+  setInterval(waiting, 60e3); document.addEventListener('visibilitychange', waiting);
   document.addEventListener('visibilitychange', () => { if (V && !document.hidden && !busy) { drawTimes(); refresh(); } });
   $('aJump').addEventListener('click', (e) => { const to = e.target.dataset.to; if (to) $(to).scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   $('aSettings').addEventListener('submit', (e) => {
