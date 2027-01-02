@@ -128,7 +128,7 @@ export async function claimsFor(env, who, body, t, now) {
     const role = claims.roles.find((r) => r.id === c.role);
     ({ data: latest } = await change(env, 'book', t.BOOK, (b) => {
       const wrong = hindrance(b, claims, t, role, c, body.uid); if (wrong) throw no(wrong);
-      t.place(b, who, { uid: body.uid, profile, slot: c.slot, days: c.days, leads: role.leads, hours: c.hours }, now);
+      t.place(b, who, { uid: body.uid, profile, slot: c.slot, days: c.days, leads: role.leads, partner: role.single && !role.leads, hours: c.hours }, now);
       if (!b.marked[body.uid]) b.marked[body.uid] = now.toISOString();
       recheck(b, body.uid, now);
     }));
@@ -145,6 +145,11 @@ export async function claimsFor(env, who, body, t, now) {
   return forAdmin(latest, claims, t);
 }
 
+/** The prayer partners, to be named as such to whoever leads their watch. Somebody who may choose again is still one until the new choice is confirmed. */
+export async function partnersIn(env) {
+  const c = { ...EMPTY, ...((await load(env, 'claims')).data || {}) }; const partner = new Set(c.roles.filter((r) => r.single && !r.leads).map((r) => r.id));
+  return new Set(Object.entries(c.all).filter(([, x]) => partner.has(x.state === 'confirmed' ? x.role : x.kept)).map(([uid]) => uid));
+}
 /** Somebody is deleting their account. */
 export async function forgetClaim(env, uid) {
   if (!(await load(env, 'claims')).data?.all?.[uid]) return;

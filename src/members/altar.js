@@ -175,6 +175,7 @@ function gateAltar() {
 function newsLine(n) {
   const when = V.slots.some((s) => s.id === n.slot) ? said({ slot: n.slot, days: n.days || (n.daily ? 'daily' : undefined), hours: n.hours }) : 'a watch';
   if (n.kind === 'shifted') return 'The prayer watches have new hours, so your prayer time has changed. Please look at it below.';
+  if (n.kind === 'partner') return `${n.name} is now your prayer partner: ${when}. Your group is listed below.`;
   if (n.kind === 'moved') return n.from ? `Your watch has been changed. You are now on ${when}.` : `A place came free. You are now on ${when}.`;
   if (n.kind === 'leader') return `You have been asked to lead the prayer watch: ${when}. Your group is listed below.`;
   if (n.kind === 'placed') return `You are confirmed on the prayer watch: ${when}. Thank you for serving.`;
@@ -233,7 +234,7 @@ function drawMine() {
     const people = new Map(); // one line for each person, whichever of the days they come
     for (const id of g.ids) for (const p of V.leads.find((l) => l.id === id).people) { const k = `${p.name}|${p.country}`; const x = people.get(k) || people.set(k, { ...p, on: [], misses: [], at: new Set() }).get(k); x.on.push(weekday(startOf(id), 'short')); if (p.hours) x.at.add(range(id, undefined, p.hours)); if (p.away) x.misses.push(weekday(startOf(id))); }
     return h('div', { class: 'altar__group' }, h('h3', {}, said(g)),
-      people.size ? h('ul', { class: 'members__people' }, [...people.values()].map((p) => h('li', {}, h('strong', {}, p.name), h('span', { class: 'members__small' }, [p.country, [...p.at].join(', '), p.on.length < g.ids.length ? p.on.join(', ') : '', p.misses.length ? `will miss ${joined(p.misses)}` : ''].filter(Boolean).join(' · '))))) : h('p', { class: 'members__small' }, 'Nobody has chosen this time yet.'));
+      people.size ? h('ul', { class: 'members__people' }, [...people.values()].map((p) => h('li', {}, h('strong', {}, p.name), h('span', { class: 'members__small' }, [p.partner ? 'Prayer partner' : '', p.country, [...p.at].join(', '), p.on.length < g.ids.length ? p.on.join(', ') : '', p.misses.length ? `will miss ${joined(p.misses)}` : ''].filter(Boolean).join(' · '))))) : h('p', { class: 'members__small' }, 'Nobody has chosen this time yet.'));
   }));
 }
 const missing = (id, hours) => h('span', { class: 'altar__flag' }, `You have told us you will miss ${weekday(startOf(id, hours))}. `, link('I can make it after all', () => altar({ do: 'away', slot: id, on: false }, 'Thank you. You are expected as usual.')));

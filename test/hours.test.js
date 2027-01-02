@@ -1,6 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { altar, allowances, claims, register, tick, keptWatches, keptHours, watches, BOOK } from '../bridge/altar.js';
+import { altar, allowances, claims, register, tick, keptWatches, keptHours, watches, forgetAltar, BOOK } from '../bridge/altar.js';
 import { held } from '../bridge/store.js';
 import { partFrom, fitPart } from '../bridge/hours.js';
 import { fakeStore } from './fake-store.js';
@@ -147,4 +147,12 @@ test('changed, confirmed or excused while the watch is on, before their own hour
   go = await invited(); await tick(s.env, F(1, '14:02')); await go([2, 3], F(1, '14:40')); s.visit('a', P.ama.uid, F(1, '16:00').toISOString(), F(1, '17:00').toISOString()); await run(F(1, '17:14'), F(1, '17:18')); assert.deepEqual(await seen(), [['present', 1, 2]], 'their first prayer time counts');
   go = await invited(); await register(s.env, P.boss, { do: 'rules', late: 5, stay: 50, notice: 1 }, E); await go([2, 3], E); await tick(s.env, F(1, '14:02')); await act('ama', { do: 'away', slot: '1-14', on: true }, F(1, '14:20')); await run(F(1, '17:14'), F(1, '17:18')); assert.deepEqual(await seen(), [['excused', 1, 2]]);
   go = await invited(); await go([0, 1], E); await tick(s.env, F(1, '14:02')); s.visit('a', P.ama.uid, F(1, '14:00').toISOString(), F(1, '15:00').toISOString()); await go([2, 3], F(1, '15:10')); await run(F(1, '17:14'), F(1, '17:18')); assert.deepEqual(await seen(), [['present', 1, undefined]], 'somebody who has had their prayer time is not expected twice');
+});
+
+test('a leader is told of a new prayer partner, and sees who in the group that is', async () => {
+  const go = await invited(); await act('boss', { do: 'leader', slot: '1-14', days: 'weekdays', uid: P.kofi.uid }); await act('kofi', { do: 'seen' }); await act('esi', { do: 'join', slot: '1-14', days: 'weekdays' }); await go([0, 1], E);
+  const v = await act('kofi', { do: 'see' }); assert.deepEqual(v.leads[0].people.map((p) => [p.name, p.partner]), [['ama', true], ['esi', undefined]]); assert.deepEqual(v.news, [{ kind: 'partner', name: 'ama', slot: '1-14', days: 'weekdays', hours: [0, 1] }]);
+  assert.ok(s.book().out.some((o) => o.kind === 'partner' && o.to[0] === P.kofi.uid)); assert.ok(!JSON.stringify(await act('esi', { do: 'see' })).includes('ama'), 'other members are told nothing');
+  await claims(s.env, P.boss, { do: 'again', uid: P.ama.uid }, E); assert.equal((await act('kofi', { do: 'see' })).leads[0].people[0].partner, true, 'still the partner until the new choice is confirmed');
+  await forgetAltar(s.env, P.ama.uid); assert.ok(!JSON.stringify(s.book()).includes('ama"')); assert.deepEqual((await act('kofi', { do: 'see' })).news, []);
 });

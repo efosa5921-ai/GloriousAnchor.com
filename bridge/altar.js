@@ -21,7 +21,7 @@
 import { Problem, getDoc, load, change, cached } from './store.js';
 import { RULES, begun, recheck, expected, noteExpected, keepRegister, clearRegister, registerFor, forgetRegister } from './register.js';
 import { allowancesFor, forgetAllowance } from './allowances.js';
-import { claimsFor, forgetClaim } from './claims.js';
+import { claimsFor, forgetClaim, partnersIn } from './claims.js';
 import { mailFor, queueMail, sendMail, forgetMail } from './mail.js';
 import { careDesk, tidyCare } from './care.js';
 import { partFrom, hoursOf, sameHours, setPart, tidyParts, fitPart } from './hours.js';
@@ -177,14 +177,14 @@ function bothSets(book, uid) {
 }
 
 /** What one person may see: the timetable without names, their own watches, and the people in a watch they lead. */
-function view(book, notices, { uid, profile, admin }, now) {
+function view(book, notices, { uid, profile, admin }, now, partners = new Set()) {
   const base = { admin, open: book.open, requestsOpen: book.requestsOpen, guideOpen: book.guideOpen, leadersOpen: book.leadersOpen, notices: (notices?.list || []).filter((x) => new Date(x.until) > now).map(({ id, title, text: t, at }) => ({ id, title, text: t, at })) };
   if (!sees(book, { uid, profile, admin })) return base;
   const n = taken(book);
   const waits = {}; for (const p of Object.values(book.people)) for (const w of p.wants) waits[w.to] = (waits[w.to] || 0) + 1;
   const me = book.people[uid] || { slots: [], wants: [], away: {}, news: [] };
   const awayFrom = (p, id) => Boolean(p.away[id] && p.away[id] === nextStart(id, now, book.length).toISOString());
-  const inSlot = (id) => Object.entries(book.people).filter(([, p]) => p.slots.includes(id)).map(([who, p]) => ({ ...(admin ? { uid: who } : {}), name: p.name, country: p.country, hours: p.part?.[id], away: awayFrom(p, id) || undefined })).sort((a, b) => a.name.localeCompare(b.name));
+  const inSlot = (id) => Object.entries(book.people).filter(([, p]) => p.slots.includes(id)).map(([who, p]) => ({ ...(admin ? { uid: who } : {}), name: p.name, country: p.country, hours: p.part?.[id], partner: partners.has(who) || undefined, away: awayFrom(p, id) || undefined })).sort((a, b) => a.name.localeCompare(b.name));
   const ids = slotIds(book);
   return {
     ...base, length: book.length, first: book.first, places: book.places, most: book.most, pastor: isPastor(profile), joining: book.open || admin, settled: settled(book, { uid, admin }) || undefined,
@@ -194,7 +194,7 @@ function view(book, notices, { uid, profile, admin }, now) {
       return { id, n: n[id] || 0, filled: filled.length && filled.length < book.length ? filled : undefined, places: placesIn(book, id), waiting: waits[id] || undefined, leader: s.leaderName || undefined, name: s.name || undefined, offered: s.offers?.some((o) => o.uid === uid) || undefined, ...(admin ? { own: s.places, leaderId: s.leader || undefined, offers: s.offers?.length ? s.offers : undefined, people: inSlot(id) } : {}) };
     }),
     mine: me.slots.filter((id) => ids.includes(id)).map((id) => ({ id, hours: me.part?.[id], away: awayFrom(me, id) || undefined })),
-    wants: me.wants.map(({ from, to, part }) => ({ from: from || undefined, to, hours: part })), news: me.news,
+    wants: me.wants.map(({ from, to, part }) => ({ from: from || undefined, to, hours: part })), news: me.news.map(({ about, ...n }) => n),
     leads: ids.filter((id) => book.slots[id]?.leader === uid).map((id) => ({ id, away: awayFrom(me, id) || undefined, people: inSlot(id) })),
     ...(admin ? { alertMe: book.alert.includes(uid) } : {}),
   };
@@ -331,13 +331,16 @@ const ADMIN = {
 };
 
 /** Give somebody one time, to lead or to pray, in place of any they have: an administrator has confirmed what they asked for. */
-function place(book, admin, { uid, profile, slot, days, leads, hours }, now) {
+function place(book, admin, { uid, profile, slot, days, leads, partner, hours }, now) {
   const ids = watches(slot, days);
   for (const [id, s] of Object.entries(book.slots)) if (s.leader === uid && !(leads && ids.includes(id))) { delete s.leader; delete s.leaderName; }
   const p = person(book, uid, profile); const had = p.slots; const part = leads ? undefined : partFrom(hours, book.length); const other = !sameHours(p.part?.[slot], part);
   p.wants = []; p.slots = leads ? [] : [...ids].sort(); p.part = {}; if (!leads) for (const id of ids) setPart(p, id, part); for (const id of Object.keys(p.away)) if (!ids.includes(id)) delete p.away[id];
   if (leads) ADMIN.leader(book, admin, { slot, days }, now, { uid, name: profile.name });
-  else if (other || ids.some((id) => !had.includes(id))) tell(book, uid, { kind: 'placed', slot, days, hours: part });
+  else if (other || ids.some((id) => !had.includes(id))) {
+    tell(book, uid, { kind: 'placed', slot, days, hours: part });
+    if (partner) for (const leader of new Set(ids.map((id) => book.slots[id]?.leader).filter(Boolean))) tell(book, leader, { kind: 'partner', name: text(profile.name, 80), about: uid, slot, days, hours: part });
+  }
   for (const m of settle(book)) tell(book, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to, hours: m.hours });
   tidy(book);
 }
@@ -452,7 +455,7 @@ export async function altar(env, who, body, now = new Date()) {
       return true;
     }));
   }
-  return view(book, notices, who, now);
+  return view(book, notices, who, now, Object.values(book.slots).some((s) => s.leader === who.uid) ? await partnersIn(env) : undefined);
 }
 
 /** POST /register: administrators only. */
@@ -610,6 +613,7 @@ function words(item, tz, now) {
   if (item.kind === 'leader') return { title: 'You are leading a prayer watch', body: `${when}, every week. See who is in your group.`, url: page, tag: 'leader' };
   if (item.kind === 'placed') return { title: 'You are on a prayer watch', body: `${when}, every week. Thank you for serving.`, url: page, tag: 'placed' };
   if (item.kind === 'shifted') return { title: 'Your prayer time has changed', body: 'The prayer watches have new hours. Please look at your prayer time in the members\u2019 area.', url: page, tag: 'shifted' };
+  if (item.kind === 'partner') return { title: 'A prayer partner has joined you', body: `${item.name} prays with you: ${when}, every week.`, url: page, tag: 'partner' };
   if (item.kind === 'removed') return { title: 'Your prayer watch has changed', body: `You are no longer in the watch on ${when}. Please choose another.`, url: page, tag: 'removed' };
   if (item.kind === 'request') return { title: 'Your prayer request is up', body: 'Members can now see it and pray with you.', url: '/members/#requests', tag: 'request' };
   return { title: item.title, body: item.text, url: '/members/', tag: 'notice' };
@@ -725,6 +729,7 @@ export async function forgetAltar(env, uid) {
     delete b.people[uid]; delete b.marked[uid]; for (const c of b.closing) delete c.who[uid];
     for (const s of Object.values(b.slots)) { if (s.leader === uid) { delete s.leader; delete s.leaderName; } if (s.offers) s.offers = s.offers.filter((o) => o.uid !== uid); }
     b.alert = b.alert.filter((x) => x !== uid);
+    for (const p of Object.values(b.people)) p.news = p.news.filter((n) => n.about !== uid); b.out = b.out.filter((o) => o.about !== uid); // their name, as it was told to the leader
     for (const m of b.mail || []) m.to = m.to.filter((x) => x !== uid);
     b.out = b.out.filter((o) => o.to === 'all' || (o.to = o.to.filter((x) => x !== uid)).length);
     for (const m of settle(b)) tell(b, m.uid, { kind: 'moved', from: m.from || undefined, slot: m.to, hours: m.hours });
