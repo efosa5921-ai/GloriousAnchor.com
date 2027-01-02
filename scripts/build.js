@@ -596,7 +596,8 @@ async function main() {
     // logo that looks terrible stretched across a card, so news and blog items simply go without.
     const feedImage = (r.source.kind === 'audio' && (r.feed.itunes?.image || r.feed.image?.url)) || null;
     for (const item of items) {
-      const article = normaliseItem(item, r.source, r.feed);
+      let article = null;
+      try { article = normaliseItem(item, r.source, r.feed); } catch (err) { console.warn(`  ⚠ ${r.source.id}: one item could not be read and was left out (${err.message})`); } // one odd item must never stop the whole site
       if (article) { if (!article.image && feedImage) article.image = feedImage; fresh.push(article); kept++; }
     }
     const st = { id: r.source.id, name: r.source.name, ok: true, count: kept };

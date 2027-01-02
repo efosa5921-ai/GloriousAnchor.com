@@ -128,7 +128,7 @@ export const altarSections = () => `        <div id="tAltar" hidden>
                 <label for="cFixed">Units always given, whatever the attendance</label>
                 <input id="cFixed" name="fixed" type="number" min="0" max="1000" step="0.01">
                 <label class="members__check"><input type="checkbox" name="leads"> <span>Leads the watch</span></label>
-                <label class="members__check"><input type="checkbox" name="single"> <span>Only one person with this role at each time</span></label>
+                <label class="members__check"><input type="checkbox" name="single"> <span>Takes the prayer partner's place, one at each time</span></label>
                 <label class="members__check"><input type="checkbox" name="only"> <span>Only one person in the whole organization has this role</span></label>
                 <button class="btn" type="submit">Save</button>
                 <button class="members__link" type="button" id="cRemove" hidden>Remove this role</button>

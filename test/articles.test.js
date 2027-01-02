@@ -9,6 +9,13 @@ test('cleanUrl strips tracking params and hash, rejects non-http', () => {
   assert.equal(cleanUrl(null), null);
 });
 
+test('a tag that holds other tags never stops the build', () => {
+  const bare = (o) => Object.assign(Object.create(null), o); // as the feed reader makes them
+  assert.equal(stripHtml(bare({ $: bare({ a: '1' }), _: 'Jane <b>Doe</b>' })), 'Jane Doe'); assert.equal(stripHtml(bare({ name: ['Jane Doe'] })), 'Jane Doe');
+  assert.equal(stripHtml(bare({ 'a:link': [bare({})] })), ''); assert.equal(stripHtml([bare({ _: 'One' }), 'Two']), 'One');
+  const a = normaliseItem({ title: 'T', link: 'https://x/1', isoDate: '2026-10-10T12:00:00Z', creator: bare({ 'a:link': [bare({})] }) }, { id: 'x', name: 'X', category: 'news', kind: 'news' }, {}); assert.equal(a.title, 'T'); assert.equal(a.author, null);
+});
+
 test('stripHtml removes tags and decodes entities', () => {
   assert.equal(stripHtml('<p>It&#8217;s <b>bold</b> &amp; &quot;quoted&quot;</p>'), 'It’s bold & "quoted"');
   assert.equal(stripHtml('<script>x()</script>hi'), 'hi');

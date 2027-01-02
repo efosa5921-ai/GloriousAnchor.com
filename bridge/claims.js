@@ -5,6 +5,9 @@
  *   POST /claims   with the link's code: the roles and times to choose from, asking, taking it back.
  *                  Administrators: who is waiting, confirming, refusing, the roles, and the link itself.
  *
+ * Each time has one leader and one partner. `leads` is the leader's place; `single` on any other role is the partner's
+ * place, so two different roles marked `single` cannot share a time.
+ *
  * Nothing happens by asking: only an administrator's confirmation puts somebody on the watch, on the register and among
  * those with units. The titles of the roles and their units are typed on the page and kept in altar/claims, which only
  * the bridge can read; they do not belong in this code. People who ask see the titles, never the units.
@@ -35,7 +38,7 @@ function hindrance(book, claims, t, role, { slot, days }, uid) {
   if (!role.leads && ids.some((id) => !book.people[uid]?.slots.includes(id) && Object.values(book.people).filter((p) => p.slots.includes(id)).length >= (book.slots[id]?.places || book.places))) return 'That time is full.';
   for (const [other, c] of Object.entries(claims.all)) {
     if (other === uid) continue;
-    const clash = (id) => { const r = claims.roles.find((x) => x.id === id); return Boolean(r) && (role.leads ? Boolean(r.leads) : Boolean(role.single) && r.id === role.id); };
+    const clash = (id) => { const r = claims.roles.find((x) => x.id === id); return Boolean(r) && (role.leads ? Boolean(r.leads) : Boolean(role.single && r.single) && !r.leads); };
     // `kept`: the role somebody has until their new choice is confirmed.
     if (clash(c.state === 'confirmed' ? c.role : c.kept) && holds(book, other).some((id) => ids.includes(id))) return 'Somebody already serves at that time.';
     if (c.state === 'waiting' && clash(c.role) && t.watches(c.slot, c.days).some((id) => ids.includes(id))) return 'Somebody has already asked for that time.';

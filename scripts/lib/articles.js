@@ -22,9 +22,13 @@ export function cleanUrl(raw) {
   }
 }
 
+/** A feed's tag may arrive as text, a list, or a tag holding other tags ({ _: 'text', $: {…}, name: […] }): the words in it, or ''. */
+const words = (v) => (v == null || typeof v !== 'object' ? String(v ?? '') : Array.isArray(v) ? words(v[0]) : words(v._ ?? v.name));
+
 export function stripHtml(html) {
+  html = words(html || '');
   if (!html) return '';
-  return String(html)
+  return html
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '')
     .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')

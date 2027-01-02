@@ -52,6 +52,12 @@ test('one leader and one of a paired role at each time; others may join them; th
   await no(ask('boss', 'Cook', '1-14', 'daily'), /timetable has changed/); await no(ask('boss', 'Cook', '1-14', 'weekend'), /timetable has changed/);
 });
 
+test('different roles that take the partner\'s place share one place at each time', async () => {
+  await fresh(); const r = await go('boss', { do: 'role', title: 'Purser', pray: 2, weekend: 1, fixed: 2, single: true, only: true }); role.Purser = r.roles.find((x) => x.title === 'Purser').id;
+  await ask('ama', 'Captain'); await confirm('ama'); await ask('kofi', 'Mate'); await no(ask('esi', 'Purser'), /already asked/); await confirm('kofi'); await no(ask('esi', 'Purser'), /already serves/);
+  await ask('esi', 'Purser', '1-17'); await confirm('esi'); await no(ask('yaw', 'Mate', '1-17'), /already serves/); await ask('yaw', 'Captain', '1-17'); await confirm('yaw'); // its leader may still come
+});
+
 test('one watch only: what they had before is given up, and an administrator confirms exactly what they saw', async () => {
   await fresh(); await altar(s.env, P.boss, { do: 'leader', slot: '1-02', days: 'weekdays', uid: P.ama.uid }, now);
   await ask('ama', 'Mate'); const seen = (await go('boss', { do: 'list' })).waiting[0]; assert.deepEqual(seen.gives, ['1-02', '2-02', '3-02', '4-02', '5-02']);

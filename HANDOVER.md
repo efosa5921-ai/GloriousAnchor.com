@@ -113,6 +113,9 @@ the form on their sites, which has a robot check, so the owner sends those.
 - First name and last name are both required. Every group link is for every member (`membersApproval: false`).
 - "To confirm" on the altar page refreshes itself every minute while the page is open, and on coming back to it (2 January
   2027). Administrators are not yet told by email or phone when somebody asks.
+- The treasurer, evangelism leader and media leader are also the prayer partners of the watches they choose (owner, 2 January
+  2027): each fills the partner's one place there. On a role this is the box "Takes the prayer partner's place".
+- A feed item that cannot be read is left out with a ⚠ line; it no longer stops the whole build (it did on 2 January 2027).
 - Members get their Zoom link only from the Join button. 100 people in the room is enough for now.
 - The Prayer Room stays open to every member at any hour, whichever watch they belong to (owner, 2 January 2027). Only a
   person's own watch counts in the register. Do not limit the Join button to a member's watch.
